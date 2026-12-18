@@ -1,0 +1,65 @@
+@import 'tailwindcss';
+@import '@fontsource-variable/fraunces';
+@import '@fontsource-variable/plus-jakarta-sans';
+
+@theme {
+  /* Brand palette */
+  --color-lavender: #d8d4fa;
+  --color-lavender-light: #eae6fc;
+  --color-soft-purple: #b9a8ea;
+  --color-deep-purple: #7564a8;
+  --color-deep-purple-dark: #5b4c8a;
+  --color-canvas: #f8f7fc;
+  --color-ink: #302b3d;
+  --color-ink-soft: #6b6480;
+  --color-line: #e6e2f3;
+
+  /* Support colors (states, notifications, categories) */
+  --color-mint: #bfe8d6;
+  --color-mint-ink: #2f6b55;
+  --color-peach: #ffd9c7;
+  --color-peach-ink: #8a4a2c;
+  --color-butter: #fbeeb8;
+  --color-butter-ink: #7a6215;
+  --color-sky: #cfe3fb;
+  --color-sky-ink: #2d5a8c;
+  --color-rose: #f9cfdc;
+  --color-rose-ink: #8c2f4c;
+
+  --font-display: 'Fraunces Variable', Georgia, serif;
+  --font-sans: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
+
+  --radius-card: 1.25rem;
+  --shadow-soft: 0 1px 2px rgb(48 43 61 / 0.04), 0 8px 24px -12px rgb(117 100 168 / 0.25);
+}
+
+@layer base {
+  html {
+    -webkit-tap-highlight-color: transparent;
+    text-size-adjust: 100%;
+  }
+  body {
+    @apply bg-canvas text-ink font-sans antialiased;
+  }
+  h1,
+  h2,
+  h3 {
+    @apply font-display;
+    font-optical-sizing: auto;
+  }
+  :focus-visible {
+    @apply outline-2 outline-offset-2 outline-deep-purple;
+  }
+  button {
+    cursor: pointer;
+  }
+}
+
+@utility card {
+  @apply rounded-[var(--radius-card)] bg-white border border-line;
+  box-shadow: var(--shadow-soft);
+}
+
+@utility pb-safe {
+  padding-bottom: env(safe-area-inset-bottom);
+}

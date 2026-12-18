@@ -1,0 +1,112 @@
+import { useCallback, useEffect, useRef, useState } from 'react'
+import { useNavigate } from 'react-router-dom'
+import { emptyOrderData, ordersRepo } from '@/db/repos'
+import type { Order, UUID } from '@/db/types'
+
+export type OrderForm = Pick<
+  Order,
+  'clientId' | 'category' | 'serviceId' | 'items' | 'platforms' | 'palette' | 'referenceFileIds' | 'notes' | 'totalPrice'
+>
+
+const FIELDS: (keyof OrderForm)[] = [
+  'clientId',
+  'category',
+  'serviceId',
+  'items',
+  'platforms',
+  'palette',
+  'referenceFileIds',
+  'notes',
+  'totalPrice',
+]
+
+function pick(o: Order): OrderForm {
+  return Object.fromEntries(FIELDS.map((k) => [k, o[k]])) as OrderForm
+}
+
+/**
+ * Wizard state that persists itself: as soon as a client is chosen a `draft`
+ * order is created in IndexedDB, and every later change is autosaved (debounced).
+ * A refresh never loses the commission being entered.
+ */
+export function useOrderDraft(orderId: UUID | undefined, initialClientId?: UUID) {
+  const navigate = useNavigate()
+  const [form, setForm] = useState<OrderForm | null>(orderId ? null : { ...emptyOrderData(initialClientId ?? '') })
+  const [order, setOrder] = useState<Order | null>(null)
+  const [saving, setSaving] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
+  const idRef = useRef<UUID | undefined>(orderId)
+  const creating = useRef<Promise<Order> | null>(null)
+  const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
+  const latest = useRef<OrderForm | null>(form)
+
+  // Load existing order.
+  useEffect(() => {
+    if (!orderId) return
+    // Draft just created by this hook (URL switched new → edit): keep in-memory state.
+    if (idRef.current === orderId && latest.current) return
+    idRef.current = orderId
+    ordersRepo.get(orderId).then((o) => {
+      if (!o) return
+      setOrder(o)
+      setForm(pick(o))
+      latest.current = pick(o)
+    })
+  }, [orderId])
+
+  const persist = useCallback(async () => {
+    const f = latest.current
+    if (!f || !f.clientId) return
+    setSaving('saving')
+    try {
+      if (!idRef.current) {
+        creating.current ??= ordersRepo.create({ ...emptyOrderData(f.clientId), ...f })
+        const created = await creating.current
+        idRef.current = created.id
+        setOrder(created)
+        navigate(`/commissions/${created.id}/edit`, { replace: true })
+      } else {
+        await ordersRepo.update(idRef.current, f)
+        const o = await ordersRepo.get(idRef.current)
+        if (o) setOrder(o)
+      }
+      setSaving('saved')
+    } catch (e) {
+      console.error(e)
+      setSaving('error')
+    }
+  }, [navigate])
+
+  const update = useCallback(
+    (patch: Partial<OrderForm> | ((f: OrderForm) => Partial<OrderForm>)) => {
+      setForm((prev) => {
+        if (!prev) return prev
+        const next = { ...prev, ...(typeof patch === 'function' ? patch(prev) : patch) }
+        latest.current = next
+        return next
+      })
+      clearTimeout(timer.current)
+      timer.current = setTimeout(persist, 350)
+    },
+    [persist],
+  )
+
+  /** Flush pending changes now (before navigating away / final save). */
+  const flush = useCallback(async () => {
+    clearTimeout(timer.current)
+    await persist()
+    return idRef.current
+  }, [persist])
+
+  // Save on unmount if something is pending.
+  useEffect(
+    () => () => {
+      if (timer.current) {
+        clearTimeout(timer.current)
+        void persist()
+      }
+    },
+    [persist],
+  )
+
+  return { form, order, update, flush, saving, orderId: idRef.current }
+}
