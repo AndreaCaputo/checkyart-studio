@@ -1,3 +1,5 @@
+import { useLiveQuery } from 'dexie-react-hooks'
+import { db } from '@/db/db'
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { Download, Upload, HardDrive, Hash, Info, ShieldCheck, Palette, LayoutGrid, FileOutput } from 'lucide-react'
 import { PaletteLibrary } from './PaletteLibrary'
@@ -17,7 +19,7 @@ import {
   summarizeBackup,
   type BackupDocument,
 } from '@/db/backup'
-import { getCodePrefixes, setCodePrefixes } from '@/db/codes'
+import { getCodePrefixes, setCodePrefixes, PREFIX_RE } from '@/db/codes'
 import { CATEGORY_LABEL, type Category, type CodePrefixes } from '@/db/types'
 import { downloadBlob, formatBytes, formatDate } from '@/lib/download'
 import { Button } from '@/ui/Button'
@@ -204,6 +206,7 @@ function StorageSection() {
 function CodesSection() {
   const toast = useToast()
   const [p, setP] = useState<CodePrefixes | null>(null)
+  const services = useLiveQuery(() => db.services.toArray(), [])
   useEffect(() => {
     getCodePrefixes().then(setP)
   }, [])
@@ -251,6 +254,14 @@ function CodesSection() {
         onClick={async () => {
           const all = [p.client, p.order, p.template, p.service, ...Object.values(p.catalog)]
           if (all.some((x) => !x)) return toast('Nessun prefisso può essere vuoto.', 'error')
+          // Default asset prefixes produce real asset codes: same rules as a service prefix.
+          // (Only custom/badge are used for codes; the YCH one is just a suggestion for new services.)
+          for (const [k, x] of Object.entries(p.catalog)) {
+            if (!PREFIX_RE.test(x)) return toast(`${x}: servono 2–6 lettere maiuscole (es. CST).`, 'error')
+            if (k === 'ych') continue
+            const clash = services?.find((s) => s.status !== 'archived' && s.prefix === x)
+            if (clash) return toast(`Il prefisso ${x} è già usato dal servizio "${clash.name}".`, 'error')
+          }
           await setCodePrefixes(p)
           toast('Prefissi salvati.')
         }}

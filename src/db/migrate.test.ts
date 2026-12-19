@@ -153,3 +153,31 @@ describe('default asset prefixes', () => {
     expect([e.code, b.code]).toEqual(['FRE001', 'BAD001'])
   })
 })
+
+describe('stale rows written by a 1.0 tab after the upgrade', () => {
+  it('are repaired on the next open; v3 rows are left alone', async () => {
+    const dbName = name()
+    await seedV2(dbName)
+    const db = new CheckyartDB(dbName)
+    await db.open()
+    // The artist edits the prefix in 2.0…
+    await db.services.update('s1', { prefix: 'SUM' })
+    db.close()
+    // …while an old tab (v2 schema) keeps writing 1.0-shaped rows.
+    const old = new Dexie(dbName)
+    old.version(2).stores({ clients: 'id', catalogItems: 'id', services: 'id', orders: 'id', counters: 'key' })
+    await old.open()
+    await old.table('catalogItems').put({ ...meta('i9'), code: 'YSU009', category: 'ych', name: 'Late', description: '', tags: [], status: 'active' })
+    await old.table('services').put({ ...meta('s9'), code: 'SRV-009', category: 'ych', name: 'Late YCH', description: '', price: 5, catalogItemIds: ['i9'], status: 'active' })
+    await old.table('counters').put({ key: 'catalog:ych|YSU', value: 9 })
+    old.close()
+
+    const again = new CheckyartDB(dbName)
+    await again.open()
+    expect((await again.services.get('s1'))!.prefix).toBe('SUM')
+    expect(await again.services.get('s9')).toMatchObject({ prefix: 'YSU', categoryId: SEED_CATEGORY_IDS.ych, status: 'open', schemaVersion: 3 })
+    expect((await again.catalogItems.get('i9'))!.assetType).toBe('emote')
+    expect(await again.counters.get('catalog:ych|YSU')).toBeUndefined()
+    expect(await peekAssetCode('YSU', again)).toBe('YSU010')
+  })
+})

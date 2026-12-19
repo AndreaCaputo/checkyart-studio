@@ -166,3 +166,29 @@ export function migrateTablesToV3(tables: Tables, now = new Date().toISOString()
     counters: migrateCounters(tables.counters ?? [], rawItems, prefixes),
   }
 }
+
+/**
+ * Rows written in the old shape after the upgrade (a 1.0 tab left open keeps writing into
+ * the v3 database). Returns only what needs rewriting; v3 rows are never touched, so an
+ * artist's later edits (e.g. a changed prefix) survive.
+ */
+export function repairStaleRows(tables: Tables): Tables {
+  const stale = (r: Row) => (r.schemaVersion ?? 1) < SCHEMA_V3
+  const out: Tables = {}
+  const items = tables.catalogItems ?? []
+  const services = tables.services ?? []
+  const itemsById = new Map(items.map((i) => [i.id, i]))
+  const servicesById = new Map(services.map((x) => [x.id, x]))
+  const prefixes = readPrefixes(tables.settings ?? [])
+  const pick = (name: string, fn: (r: Row, i: number) => Row) => {
+    const rows = (tables[name] ?? []).filter(stale)
+    if (rows.length) out[name] = rows.map(fn)
+  }
+  pick('clients', (c) => migrateClient(c))
+  pick('catalogItems', (i) => migrateCatalogItem(i))
+  pick('services', (x, i) => migrateService(x, services.length + i, prefixes, itemsById))
+  pick('orders', (o) => migrateOrder(o, servicesById, itemsById))
+  const counters = tables.counters ?? []
+  if (counters.some((c) => String(c.key).startsWith('catalog:'))) out.counters = migrateCounters(counters, items, prefixes)
+  return out
+}

@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import { migrateTablesToV3, seedCategories, type Tables } from './migrate'
+import { migrateTablesToV3, repairStaleRows, seedCategories, type Tables } from './migrate'
 import type {
   CatalogItem,
   Client,
@@ -67,6 +67,19 @@ export class CheckyartDB extends Dexie {
         await tx.table('counters').clear()
         await tx.table('counters').bulkPut(out.counters)
       })
+    // A 1.0 tab left open can still write old-shaped rows after the upgrade: fix them on open.
+    this.on('ready', (vipDb) => {
+      const names = ['clients', 'catalogItems', 'services', 'orders', 'counters', 'settings']
+      return vipDb.transaction('rw', names, async () => {
+        const tables: Tables = {}
+        for (const n of names) tables[n] = await vipDb.table(n).toArray()
+        const fixed = repairStaleRows(tables)
+        for (const [n, rows] of Object.entries(fixed)) {
+          if (n === 'counters') await vipDb.table(n).clear()
+          await vipDb.table(n).bulkPut(rows)
+        }
+      })
+    })
     // Fresh installs skip upgrades: seed the default categories here.
     this.on('populate', (tx) => {
       tx.table('categories').bulkAdd(seedCategories(new Date().toISOString()))

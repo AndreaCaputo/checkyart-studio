@@ -7,6 +7,7 @@ import type { Deadline, RushLevel } from '@/db/types'
 
 /** Calendar date (YYYY-MM-DD) of `now` in `tz`. */
 export function dateIn(tz: string, now: Date = new Date()): string {
+  if (Number.isNaN(now.getTime())) return '' // a damaged date never crashes a page
   try {
     return new Intl.DateTimeFormat('en-CA', { timeZone: tz, year: 'numeric', month: '2-digit', day: '2-digit' }).format(now)
   } catch {

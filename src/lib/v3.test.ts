@@ -65,3 +65,10 @@ describe('queue', () => {
     expect(q).toMatchObject({ active: 2, waiting: 1, free: 1, full: false })
   })
 })
+
+import { dateIn as dateInSafe } from './time'
+describe('damaged dates', () => {
+  it('dateIn returns an empty string instead of throwing', () => {
+    expect(dateInSafe('Europe/Rome', new Date('t'))).toBe('')
+  })
+})
