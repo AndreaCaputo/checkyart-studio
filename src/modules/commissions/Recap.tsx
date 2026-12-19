@@ -1,38 +1,42 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useMemo } from 'react'
-import { AlertCircle, CheckCircle2, Cloud, Loader2, Sparkles } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Cloud, Loader2, Minus, Sparkles } from 'lucide-react'
 import { db } from '@/db/db'
-import { CATEGORY_LABEL, PLATFORM_LABEL } from '@/db/types'
+import { PLATFORM_LABEL, PRIVACY_LABEL, RUSH_LABEL } from '@/db/types'
+import { formatEUR, priceOrder } from '@/lib/pricing'
+import { daysRemaining, dueLabel, formatDateLong } from '@/lib/time'
+import { assetTypeLabel } from '@/modules/export/platformSpecs'
 import { Button } from '@/ui/Button'
-import { Input } from '@/ui/Field'
-import { Swatch, Tag, Thumb } from '@/ui/misc'
-import { computeTotal, validateOrder } from './logic'
-import type { OrderForm } from './useOrderDraft'
+import { Swatch } from '@/ui/misc'
+import { effectivePlatforms, groupCart, removeLine, type PlatformOption, type StepKey, type ValidationIssue, STEPS } from './logic'
+import type { StepProps } from './wizardTypes'
 
+/** Always-visible order recap: compact, grouped by service, with the full price breakdown. */
 export function Recap({
   form,
+  update,
   saving,
   orderCode,
-  onTotalChange,
+  options,
+  issues,
+  busy,
+  onGo,
   onSave,
   onSaveAndTemplate,
-  busy,
-}: {
-  form: OrderForm
+}: StepProps & {
   saving: 'idle' | 'saving' | 'saved' | 'error'
   orderCode?: string
-  onTotalChange: (v: number | undefined) => void
+  options: PlatformOption[]
+  issues: ValidationIssue[]
+  busy: boolean
+  onGo: (k: StepKey) => void
   onSave: () => void
   onSaveAndTemplate: () => void
-  busy: boolean
 }) {
   const client = useLiveQuery(() => (form.clientId ? db.clients.get(form.clientId) : undefined), [form.clientId])
-  const service = useLiveQuery(() => (form.serviceId ? db.services.get(form.serviceId) : undefined), [form.serviceId])
-  const catalogIds = form.items.map((i) => i.catalogItemId).filter((x): x is string => !!x)
-  const catalog = useLiveQuery(() => db.catalogItems.bulkGet(catalogIds), [catalogIds.join(',')])
-  const byId = useMemo(() => new Map((catalog ?? []).filter((c) => !!c).map((c) => [c!.id, c!])), [catalog])
-  const suggested = computeTotal(form.items, service, byId)
-  const issues = validateOrder(form)
+  const groups = groupCart(form.items)
+  const price = priceOrder(form)
+  const platforms = effectivePlatforms(form.platforms, options)
+  const days = form.deadline ? daysRemaining(form.deadline) : undefined
 
   return (
     <aside className="card overflow-hidden">
@@ -44,77 +48,119 @@ export function Recap({
         <p className="font-display text-2xl font-semibold mt-1">{orderCode ?? 'Nuova commissione'}</p>
       </div>
 
-      <dl className="px-5 py-4 grid gap-3 text-sm">
-        <Row label="Cliente">{client ? `#${client.code} · ${client.displayName}` : <Missing />}</Row>
-        <Row label="Categoria">{CATEGORY_LABEL[form.category]}</Row>
-        <Row label="Servizio">{service?.name ?? <span className="text-ink-soft">—</span>}</Row>
-        <div>
-          <dt className="text-xs font-semibold text-ink-soft mb-1.5">
-            Asset selezionati <span className="text-deep-purple">({form.items.length})</span>
-          </dt>
-          <dd>
-            {form.items.length === 0 ? (
-              <Missing />
-            ) : (
-              <ul className="grid gap-1.5 max-h-64 overflow-y-auto pr-1">
-                {form.items.map((it) => (
-                  <li key={it.id} className="flex items-center gap-2">
-                    {it.catalogItemId ? (
-                      <Thumb fileId={byId.get(it.catalogItemId)?.imageFileId} className="size-8" />
-                    ) : (
-                      <span className="grid place-items-center size-8 rounded-lg bg-lavender-light text-[10px] font-bold text-deep-purple">{it.code}</span>
-                    )}
-                    <span className="min-w-0 flex-1 truncate">
-                      <span className="font-mono text-[11px] text-deep-purple mr-1.5">{it.code}</span>
-                      {it.name || <em className="text-ink-soft">senza nome</em>}
-                      {it.tier && <span className="text-ink-soft"> · {it.tier}</span>}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </dd>
-        </div>
-        <Row label="Quantità">{form.items.length}</Row>
-        <Row label="Piattaforme">
-          {form.platforms.length ? (
-            <span className="flex flex-wrap gap-1 justify-end">{form.platforms.map((p) => <Tag key={p}>{PLATFORM_LABEL[p]}</Tag>)}</span>
+      <dl className="px-5 py-4 grid gap-3.5 text-sm">
+        <Section label="Client" onEdit={() => onGo('client')}>
+          {client ? (
+            <span>
+              <span className="font-semibold">{client.name}</span> <span className="font-mono text-xs text-deep-purple">{client.code}</span>
+            </span>
           ) : (
             <Missing />
           )}
-        </Row>
-        <Row label="Palette">
-          {form.palette.length ? (
-            <span className="flex flex-wrap gap-1 justify-end">{form.palette.map((c) => <Swatch key={c.id} hex={c.hex} size="size-5" />)}</span>
+        </Section>
+
+        <Section label={`Services & Assets · ${form.items.length}`} onEdit={() => onGo('assets')}>
+          {groups.length === 0 ? (
+            <Missing />
+          ) : (
+            <ul className="grid gap-2.5 max-h-72 overflow-y-auto pr-1">
+              {groups.map((g) => (
+                <li key={g.key}>
+                  <p className="flex justify-between gap-2 font-semibold">
+                    <span>{g.serviceName}</span>
+                    <span className="tabular-nums text-ink-soft font-normal">{formatEUR(g.subtotal)}</span>
+                  </p>
+                  <ul className="mt-0.5 grid gap-0.5">
+                    {g.rows.map((r) => (
+                      <li key={r.key} className="group flex items-center gap-2 text-ink-soft">
+                        <span className="flex-1 min-w-0">
+                          <span className="text-ink">{r.name || <em>senza nome</em>}</span> · <span className="font-mono text-xs text-deep-purple">{r.code}</span>
+                          {r.qty > 1 && <span className="font-semibold text-ink"> × {r.qty}</span>}
+                        </span>
+                        <button
+                          type="button"
+                          aria-label={`Togli un ${r.name}`}
+                          title="Togli uno"
+                          onClick={() => update((f) => ({ items: removeLine(f.items, r.ids[r.ids.length - 1]) }))}
+                          className="grid place-items-center size-7 rounded-full text-ink-soft hover:bg-rose hover:text-rose-ink"
+                        >
+                          <Minus className="size-3.5" />
+                        </button>
+                      </li>
+                    ))}
+                  </ul>
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+
+        <Section label="Platforms" onEdit={() => onGo('platforms')}>
+          {platforms.length === 0 ? (
+            <Missing />
+          ) : (
+            <ul className="grid gap-1.5">
+              {platforms.map((p) => (
+                <li key={p}>
+                  <span className="font-semibold uppercase text-xs tracking-wide">{PLATFORM_LABEL[p]}</span>
+                  {options
+                    .find((o) => o.platform === p)!
+                    .formats.map((f) => (
+                      <span key={f.assetType} className="block text-ink-soft">
+                        {assetTypeLabel(p, f.assetType)}: {f.sizes}
+                      </span>
+                    ))}
+                </li>
+              ))}
+            </ul>
+          )}
+        </Section>
+
+        <Section label="Deadline" onEdit={() => onGo('details')}>
+          {form.deadline && days !== undefined ? (
+            <span>
+              {formatDateLong(form.deadline.date)} · <span className={days < 0 ? 'text-rose-ink font-semibold' : 'text-ink-soft'}>{dueLabel(days).label}</span>
+            </span>
           ) : (
             <span className="text-ink-soft">—</span>
           )}
-        </Row>
-        <Row label="Reference">{form.referenceFileIds.length || '—'}</Row>
-        {form.notes && (
-          <div>
-            <dt className="text-xs font-semibold text-ink-soft mb-1">Note</dt>
-            <dd className="text-ink-soft line-clamp-3">{form.notes}</dd>
-          </div>
-        )}
-        <div className="border-t border-line pt-3">
-          <dt className="text-xs font-semibold text-ink-soft mb-1.5">Totale indicativo (€)</dt>
-          <dd className="flex items-center gap-2">
-            <Input
-              type="number"
-              min={0}
-              step="0.01"
-              aria-label="Totale indicativo"
-              placeholder={suggested !== undefined ? String(suggested) : 'non configurato'}
-              value={form.totalPrice ?? ''}
-              onChange={(e) => onTotalChange(e.target.value === '' ? undefined : Number(e.target.value))}
-              className="font-display text-lg font-semibold"
-            />
-            {suggested !== undefined && form.totalPrice !== suggested && (
-              <Button size="sm" variant="ghost" onClick={() => onTotalChange(suggested)}>
-                Usa €{suggested}
-              </Button>
+        </Section>
+        <div className="grid grid-cols-2 gap-3">
+          <Section label="Rush">
+            {RUSH_LABEL[form.rush]}
+            {price.rush > 0 && <span className="block text-ink-soft">+{price.rushPct}% · {formatEUR(price.rush)}</span>}
+          </Section>
+          <Section label="Commercial">
+            {form.commercial ? (
+              <>
+                Sì<span className="block text-ink-soft">+{price.commercialPct}% · {formatEUR(price.commercial)}</span>
+              </>
+            ) : (
+              'No'
             )}
+          </Section>
+        </div>
+        <Section label="Privacy">
+          {PRIVACY_LABEL[form.privacy.option]}
+          {price.privacy > 0 && <span className="text-ink-soft"> · {formatEUR(price.privacy)}</span>}
+        </Section>
+        {form.palette.length > 0 && (
+          <Section label="Palette">
+            <span className="flex flex-wrap gap-1">{form.palette.map((c) => <Swatch key={c.id} hex={c.hex} size="size-5" />)}</span>
+          </Section>
+        )}
+
+        <div className="border-t border-line pt-3">
+          <dt className="text-[11px] font-bold uppercase tracking-widest text-ink-soft mb-1">Total</dt>
+          <dd className="grid grid-cols-[1fr_auto] gap-y-0.5 text-ink-soft">
+            <span>Base</span>
+            <span className="tabular-nums text-right">{formatEUR(price.base)}</span>
+            {price.commercial > 0 && (<><span>+ Commercial</span><span className="tabular-nums text-right">{formatEUR(price.commercial)}</span></>)}
+            {price.privacy > 0 && (<><span>+ Privacy fee</span><span className="tabular-nums text-right">{formatEUR(price.privacy)}</span></>)}
+            {price.rush > 0 && (<><span>+ Rush</span><span className="tabular-nums text-right">{formatEUR(price.rush)}</span></>)}
+            {price.overridden && (<><span>Calcolato</span><span className="tabular-nums text-right line-through">{formatEUR(price.computed)}</span></>)}
+            <span className="font-display text-2xl font-semibold text-ink mt-1">{price.overridden ? 'Prezzo concordato' : 'Total'}</span>
+            <span className="font-display text-2xl font-semibold text-ink tabular-nums text-right mt-1">{formatEUR(price.total)}</span>
           </dd>
         </div>
       </dl>
@@ -123,8 +169,10 @@ export function Recap({
         {issues.length > 0 && (
           <ul className="text-xs text-butter-ink bg-butter/60 rounded-xl p-3 grid gap-1">
             {issues.map((i) => (
-              <li key={i.message} className="flex gap-1.5">
-                <AlertCircle className="size-3.5 shrink-0 mt-0.5" /> Step {i.step}: {i.message}
+              <li key={i.message}>
+                <button type="button" onClick={() => onGo(i.step)} className="flex gap-1.5 text-left hover:underline">
+                  <AlertCircle className="size-3.5 shrink-0 mt-0.5" /> {STEPS.find((s) => s.key === i.step)?.label}: {i.message}
+                </button>
               </li>
             ))}
           </ul>
@@ -140,11 +188,18 @@ export function Recap({
   )
 }
 
-function Row({ label, children }: { label: string; children: React.ReactNode }) {
+function Section({ label, onEdit, children }: { label: string; onEdit?: () => void; children: React.ReactNode }) {
   return (
-    <div className="flex items-start justify-between gap-3">
-      <dt className="text-xs font-semibold text-ink-soft pt-0.5">{label}</dt>
-      <dd className="text-right font-medium min-w-0">{children}</dd>
+    <div>
+      <dt className="flex items-center justify-between text-[11px] font-bold uppercase tracking-widest text-ink-soft mb-0.5">
+        {label}
+        {onEdit && (
+          <button type="button" onClick={onEdit} className="normal-case tracking-normal font-semibold text-deep-purple hover:underline">
+            Modifica
+          </button>
+        )}
+      </dt>
+      <dd>{children}</dd>
     </div>
   )
 }

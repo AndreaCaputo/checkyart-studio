@@ -1,18 +1,11 @@
 import { useEffect, useState } from 'react'
 import { Modal } from '@/ui/Modal'
 import { Button } from '@/ui/Button'
-import { Field, Input, Textarea } from '@/ui/Field'
 import { useToast } from '@/ui/Toast'
 import { clientsRepo } from '@/db/repos'
 import type { Client } from '@/db/types'
-import {
-  PLATFORM_SUGGESTIONS,
-  emptyValues,
-  toClientData,
-  validateClient,
-  type ClientErrors,
-  type ClientFormValues,
-} from './clientLogic'
+import { emptyValues, hasErrors, toClientData, validateClient, type ClientErrors, type ClientFormValues } from './clientLogic'
+import { ClientFields } from './ClientFields'
 
 export function ClientFormModal({
   open,
@@ -40,17 +33,17 @@ export function ClientFormModal({
   const set = <K extends keyof ClientFormValues>(k: K, val: ClientFormValues[K]) => setV((p) => ({ ...p, [k]: val }))
 
   async function save() {
+    if (busy) return
     const errs = validateClient(v)
     setErrors(errs)
-    if (Object.keys(errs).length) return
+    if (hasErrors(errs)) return
     setBusy(true)
     try {
       const data = toClientData(v)
       let saved: Client
       if (client) {
         await clientsRepo.update(client.id, data)
-        saved = { ...client, ...data }
-        saved = (await clientsRepo.get(client.id)) ?? saved
+        saved = (await clientsRepo.get(client.id)) ?? { ...client, ...data }
       } else {
         saved = await clientsRepo.create(data)
       }
@@ -67,6 +60,7 @@ export function ClientFormModal({
     <Modal
       open={open}
       onClose={onClose}
+      size="lg"
       title={client ? `Modifica ${client.code}` : 'New Client'}
       footer={
         <>
@@ -80,39 +74,12 @@ export function ClientFormModal({
       }
     >
       <form
-        className="grid gap-4"
         onSubmit={(e) => {
           e.preventDefault()
           void save()
         }}
       >
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Username *" error={errors.username} hint="Senza @">
-            <Input value={v.username} onChange={(e) => set('username', e.target.value)} autoFocus />
-          </Field>
-          <Field label="Nome visualizzato *" error={errors.displayName}>
-            <Input value={v.displayName} onChange={(e) => set('displayName', e.target.value)} />
-          </Field>
-        </div>
-        <Field label="Piattaforma di origine" hint="Scegli un suggerimento o scrivi liberamente">
-          <Input value={v.platform} onChange={(e) => set('platform', e.target.value)} list="client-platforms" />
-          <datalist id="client-platforms">
-            {PLATFORM_SUGGESTIONS.map((p) => (
-              <option key={p} value={p} />
-            ))}
-          </datalist>
-        </Field>
-        <div className="grid gap-4 sm:grid-cols-2">
-          <Field label="Email" error={errors.email}>
-            <Input type="email" value={v.email} onChange={(e) => set('email', e.target.value)} />
-          </Field>
-          <Field label="Discord">
-            <Input value={v.discord} onChange={(e) => set('discord', e.target.value)} />
-          </Field>
-        </div>
-        <Field label="Note">
-          <Textarea value={v.notes} onChange={(e) => set('notes', e.target.value)} placeholder="Preferenze, tono, scadenze ricorrenti…" />
-        </Field>
+        <ClientFields v={v} set={set} errors={errors} showEmail autoFocus />
         <button type="submit" className="hidden" aria-hidden tabIndex={-1} />
       </form>
     </Modal>

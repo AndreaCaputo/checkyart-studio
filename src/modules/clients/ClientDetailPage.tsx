@@ -2,23 +2,27 @@ import { copyText } from '@/lib/clipboard'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Archive, ArchiveRestore, ArrowLeft, Copy, Mail, MessageCircle, Palette, Pencil, Plus, ScrollText, UserX } from 'lucide-react'
+import { Archive, ArchiveRestore, ArrowLeft, Copy, Mail, MessageCircle, Palette, Pencil, Plus, ScrollText, Trash2, UserX } from 'lucide-react'
 import { db } from '@/db/db'
 import { clientsRepo } from '@/db/repos'
-import { CATEGORY_LABEL } from '@/db/types'
 import { Button } from '@/ui/Button'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
+import { Modal } from '@/ui/Modal'
+import { Checkbox } from '@/ui/Field'
 import { EmptyState, StatusPill, Swatch, Tag } from '@/ui/misc'
 import { useToast } from '@/ui/Toast'
 import { ClientFormModal } from './ClientFormModal'
-import { formatDate, initials } from './clientLogic'
+import { ClientLinkChips } from './ClientLinks'
+import { clientName, formatDate, initials } from './clientLogic'
 
 export function ClientDetailPage() {
   const { id = '' } = useParams()
   const nav = useNavigate()
   const toast = useToast()
   const [editing, setEditing] = useState(false)
-  const [confirming, setConfirming] = useState(false)
+  const [deleteInfo, setDeleteInfo] = useState<{ orders: number } | null>(null)
+  const [understood, setUnderstood] = useState(false)
+  const [busy, setBusy] = useState(false)
 
   const client = useLiveQuery(async () => (await db.clients.get(id)) ?? null, [id])
   const orders = useLiveQuery(async () => (await db.orders.where('clientId').equals(id).reverse().sortBy('createdAt')) ?? [], [id])
@@ -43,8 +47,29 @@ export function ClientDetailPage() {
   async function toggleArchive() {
     if (!client) return
     await clientsRepo.setArchived(client.id, !client.archived)
-    setConfirming(false)
-    toast(client.archived ? 'Cliente ripristinato' : 'Cliente archiviato', 'success')
+    setDeleteInfo(null)
+    toast(client.archived ? 'Cliente ripristinato' : 'Cliente archiviato (lo trovi in Archived)', 'success')
+  }
+
+  async function askDelete() {
+    if (!client) return
+    setUnderstood(false)
+    setDeleteInfo({ orders: await clientsRepo.orderCount(client.id) })
+  }
+
+  async function doDelete(withOrders: boolean) {
+    if (!client) return
+    setBusy(true)
+    try {
+      const name = clientName(client)
+      await clientsRepo.remove(client.id, withOrders ? { withOrders: true } : {})
+      toast(withOrders ? `Cliente ${name} e commissioni eliminati` : `Cliente ${name} eliminato`, 'success')
+      nav('/clients')
+    } catch (e) {
+      toast(e instanceof Error ? e.message : 'Eliminazione non riuscita', 'error')
+      setBusy(false)
+      setDeleteInfo(null)
+    }
   }
 
   return (
@@ -55,16 +80,17 @@ export function ClientDetailPage() {
 
       <section className="card p-6 sm:p-8 flex flex-col gap-6 md:flex-row md:items-start">
         <span className="grid place-items-center size-24 shrink-0 rounded-full bg-lavender text-deep-purple font-display text-3xl font-semibold">
-          {initials(client.displayName)}
+          {initials(clientName(client))}
         </span>
         <div className="flex-1 min-w-0">
           <p className="font-mono text-xs font-bold tracking-widest text-ink-soft">{client.code}</p>
-          <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight break-words">{client.displayName}</h1>
-          <p className="text-ink-soft">@{client.username}</p>
+          <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight break-words">{clientName(client)}</h1>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            <Tag>{client.platform}</Tag>
             {client.archived && <Tag tone="plain">Archived</Tag>}
             <span className="text-xs text-ink-soft">Cliente dal {formatDate(client.createdAt)}</span>
+          </div>
+          <div className="mt-4">
+            <ClientLinkChips links={client.links} />
           </div>
           <dl className="mt-4 grid gap-2 text-sm">
             {client.email && (
@@ -76,7 +102,7 @@ export function ClientDetailPage() {
             {client.discord && (
               <div className="flex items-center gap-2">
                 <MessageCircle className="size-4 text-soft-purple" />
-                <span className="break-all">{client.discord}</span>
+                <span className="break-all">Discord: {client.discord}</span>
               </div>
             )}
           </dl>
@@ -92,14 +118,17 @@ export function ClientDetailPage() {
             Modifica
           </Button>
           {client.archived ? (
-            <Button variant="ghost" icon={<ArchiveRestore className="size-4" />} onClick={() => setConfirming(true)}>
+            <Button variant="ghost" icon={<ArchiveRestore className="size-4" />} onClick={() => void toggleArchive()}>
               Ripristina
             </Button>
           ) : (
-            <Button variant="ghost" icon={<Archive className="size-4" />} onClick={() => setConfirming(true)}>
-              Archivia
+            <Button variant="ghost" icon={<Archive className="size-4" />} onClick={() => void toggleArchive()}>
+              Archive
             </Button>
           )}
+          <Button variant="ghost" className="!text-rose-ink hover:!bg-rose/40" icon={<Trash2 className="size-4" />} onClick={() => void askDelete()}>
+            Delete
+          </Button>
         </div>
       </section>
 
@@ -121,7 +150,7 @@ export function ClientDetailPage() {
                   className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 min-h-[56px] hover:bg-lavender-light/60"
                 >
                   <span className="font-mono text-sm font-bold text-deep-purple w-24">{o.code}</span>
-                  <span className="text-sm flex-1 min-w-[8rem]">{CATEGORY_LABEL[o.category]}</span>
+                  <span className="text-sm flex-1 min-w-[8rem]">{[...new Set(o.items.map((i) => i.serviceName))].join(' · ') || '—'}</span>
                   <span className="text-sm text-ink-soft">{formatDate(o.createdAt)}</span>
                   <span className="text-sm text-ink-soft tabular-nums">{o.items.length} asset</span>
                   <StatusPill status={o.status} />
@@ -171,18 +200,57 @@ export function ClientDetailPage() {
 
       <ClientFormModal open={editing} client={client} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />
       <ConfirmDialog
-        open={confirming}
-        title={client.archived ? 'Ripristinare il cliente?' : 'Archiviare il cliente?'}
-        confirmLabel={client.archived ? 'Ripristina' : 'Archivia'}
-        onConfirm={() => void toggleArchive()}
-        onCancel={() => setConfirming(false)}
+        open={deleteInfo?.orders === 0}
+        title="Eliminare il cliente?"
+        confirmLabel="Elimina definitivamente"
+        danger
+        busy={busy}
+        onConfirm={() => void doDelete(false)}
+        onCancel={() => setDeleteInfo(null)}
       >
         <p>
-          {client.archived
-            ? 'Tornerà nell’elenco dei clienti attivi.'
-            : 'Il cliente sparirà dall’elenco attivo, ma lo storico delle commissioni resta intatto. Potrai ripristinarlo in qualsiasi momento.'}
+          <b>{clientName(client)}</b> verrà eliminato per sempre, insieme alle sue palette. Non ha commissioni collegate. L’azione non si può annullare.
         </p>
+        {!client.archived && <p>Se vuoi solo toglierlo dall’elenco, usa Archive: è reversibile.</p>}
       </ConfirmDialog>
+
+      <Modal
+        open={!!deleteInfo && deleteInfo.orders > 0}
+        onClose={() => !busy && setDeleteInfo(null)}
+        title="Questo cliente ha delle commissioni"
+        footer={
+          <>
+            <Button variant="ghost" onClick={() => setDeleteInfo(null)} disabled={busy}>
+              Annulla
+            </Button>
+            {!client.archived && (
+              <Button icon={<Archive className="size-4" />} onClick={() => void toggleArchive()} disabled={busy}>
+                Archivia (consigliato)
+              </Button>
+            )}
+            <Button variant="danger" icon={<Trash2 className="size-4" />} disabled={busy || !understood} onClick={() => void doDelete(true)}>
+              Elimina cliente e {deleteInfo?.orders} commissioni
+            </Button>
+          </>
+        }
+      >
+        <div className="grid gap-4 text-sm">
+          <p>
+            <b>{clientName(client)}</b> ha <b>{deleteInfo?.orders}</b> {deleteInfo?.orders === 1 ? 'commissione collegata' : 'commissioni collegate'}.
+          </p>
+          <div className="rounded-2xl bg-mint/40 text-mint-ink p-3">
+            <b>Archivia</b>: il cliente sparisce dall’elenco attivo, ma storico e commissioni restano intatti e potrai ripristinarlo.
+          </div>
+          <div className="rounded-2xl bg-rose/40 text-rose-ink p-3">
+            <b>Elimina</b>: cancella per sempre cliente, palette e tutte le sue commissioni (con le immagini di riferimento). Non si può annullare.
+          </div>
+          <Checkbox
+            label={`Ho capito: elimina anche le ${deleteInfo?.orders} commissioni`}
+            checked={understood}
+            onChange={setUnderstood}
+          />
+        </div>
+      </Modal>
     </div>
   )
 }

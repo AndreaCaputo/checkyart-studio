@@ -1,0 +1,16 @@
+# Checkyart Studio 2.0 — brief per chi sviluppa un modulo
+
+Leggi prima `docs/AGENT_BRIEF.md` (regole che restano valide) e questo file. La specifica completa è stata data dall'artista; qui ne trovi le parti utili ai moduli.
+
+## Modello dati v3 (già implementato e testato: NON modificare `src/db/*`, `src/lib/pricing.ts`, `src/lib/time.ts`, `src/lib/queue.ts`)
+- Gerarchia: **Category** (`db.categories`: name, kind `ych|custom`, sortOrder, archived) → **Service** (categoryId, prefix, assetType `emote|badge`, status `open|closed|draft|archived`, sortOrder, slots?, price per asset, catalogItemIds ordinati = asset collegati, coverFileId) → **Asset** (`db.catalogItems`: code stabile, name, assetType, description, notes, price? override opzionale, status `active|archived`, imageFileId).
+- Un asset può stare in più servizi (`Service.catalogItemIds`), il suo codice non cambia mai. Categorie seed: YCH, CUSTOM, BADGES.
+- **Codici asset** = PREFISSO DEL SERVIZIO + numero (YSU001). `nextAssetCode(prefix)` (riserva), `peekAssetCode(prefix)` (anteprima, non riserva), `validatePrefix(prefix, { serviceId })` → messaggio errore o null. Il codice si assegna solo al salvataggio (`catalogRepo.create(data, { prefix?, serviceIds? })`).
+- Repos (`src/db/repos.ts`): `categoriesRepo` (create/update/reorder/remove), `catalogRepo` (create, update, setArchived, servicesOf, setServices = sposta/associa, replaceImage, remove = elimina definitivo sicuro, withImageHash), `servicesRepo` (create, update [valida prefisso], setStatus, reorder(ids), moveToCategory, duplicate, remove), `clientsRepo` (create({name, links, discord, email, notes}), update, setArchived, orderCount, remove(id, { withOrders })).
+- File: `saveFile(blob, kind, name)` calcola l'hash per kind `catalog`/`reference`; `hashBlob(blob)` per controllare prima di salvare; `catalogRepo.withImageHash(hash)` trova asset con la stessa immagine.
+- Client: `name` (obbligatorio), `links: { vgen?, twitch?, instagram?, other: string[] }`, `discord?` (username), `email?`, `notes`, `archived`. I vecchi `username/displayName/platform` sono deprecati: non usarli.
+- Ordini: `items[]` = carrello; ogni riga ha `serviceId, serviceName, assetType, kind, unitPrice` (snapshot), `code`, `name`. Ordine: `deadline?: { date: 'YYYY-MM-DD', tz }`, `rush: standard|week|express`, `commercial`, `privacy {option, notes}`, `pricingRules` (snapshot), `priceOverride?`, `totalPrice` (= totale finale, usalo per il fatturato), `statusHistory [{status, at}]`.
+- Utility: `priceOrder(order)` e `formatEUR` (`@/lib/pricing`), `daysRemaining(deadline)`, `dueLabel(days)`, `dateIn(tz)`, `formatClock(tz)`, `tzOffsetLabel(tz)`, `listTimeZones()` (`@/lib/time`), `queueByService(services, orders)` (`@/lib/queue`), `getArtistProfile/setArtistProfile`, `getPricingRules/setPricingRules` (`@/db/settings`).
+
+## Principi UX (dalla specifica)
+Mantieni il design system lavanda. Migliora gerarchia, spaziature, leggibilità, hover/active, feedback. Evita card enormi con poche info, testi troncati con "…" quando c'è spazio, modali che interrompono flussi semplici (preferisci form inline, side panel, dropdown), conferme inutili, scroll verticale eccessivo. Conferma solo per azioni distruttive. Empty state curati, loading state. Uso quotidiano su PC e iPad (touch ≥ 44px).

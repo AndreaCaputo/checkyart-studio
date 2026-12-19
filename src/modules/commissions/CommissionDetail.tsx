@@ -6,7 +6,8 @@ import { Archive, Download, Image as ImageIcon, LayoutGrid, Pencil, Scissors, Sp
 import { db } from '@/db/db'
 import { ordersRepo } from '@/db/repos'
 import {
-  CATEGORY_LABEL,
+  RUSH_LABEL,
+  PRIVACY_LABEL,
   ORDER_STATUS_LABEL,
   ORDER_STATUSES,
   PLATFORM_LABEL,
@@ -19,6 +20,8 @@ import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { Select } from '@/ui/Field'
 import { StatusPill, Swatch, Tag, Thumb } from '@/ui/misc'
 import { PageHeader } from '@/ui/PageHeader'
+import { formatEUR, priceOrder } from '@/lib/pricing'
+import { daysRemaining, dueLabel, formatDateLong } from '@/lib/time'
 import { useToast } from '@/ui/Toast'
 
 function Panel({ title, children, action }: { title: string; children: React.ReactNode; action?: React.ReactNode }) {
@@ -65,7 +68,7 @@ export function CommissionDetail() {
       </div>
     )
 
-  const { order, client, service, templates, sliceSets, deliverables, catalog } = data
+  const { order, client, templates, sliceSets, deliverables, catalog } = data
   const latestTemplate = templates?.[0]
 
   async function setStatus(s: OrderStatus) {
@@ -77,8 +80,8 @@ export function CommissionDetail() {
     <>
       <PageHeader
         eyebrow={`Commission · ${order.code}`}
-        title={client?.displayName ?? 'Cliente rimosso'}
-        description={`${order.items.length} × ${CATEGORY_LABEL[order.category]}${service ? ` · ${service.name}` : ''} · creata il ${formatDate(order.createdAt)}, modificata il ${formatDate(order.updatedAt)}`}
+        title={client?.name ?? 'Cliente rimosso'}
+        description={`${order.items.length} asset · ${[...new Set(order.items.map((i) => i.serviceName))].join(', ') || '—'} · creata il ${formatDate(order.createdAt)}, modificata il ${formatDate(order.updatedAt)}`}
         actions={
           <>
             <Link to={`/commissions/${order.id}/edit`}>
@@ -212,10 +215,17 @@ export function CommissionDetail() {
 
           <Panel title="Dettagli">
             <dl className="grid gap-2.5 text-sm">
-              <div className="flex justify-between gap-2"><dt className="text-ink-soft">Cliente</dt><dd>{client ? <Link className="font-semibold text-deep-purple" to={`/clients/${client.id}`}>#{client.code} · {client.displayName}</Link> : '—'}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-ink-soft">Cliente</dt><dd>{client ? <Link className="font-semibold text-deep-purple" to={`/clients/${client.id}`}>{client.name} · {client.code}</Link> : '—'}</dd></div>
               <div className="flex justify-between gap-2"><dt className="text-ink-soft">Piattaforme</dt><dd className="flex gap-1 flex-wrap justify-end">{order.platforms.map((p) => <Tag key={p}>{PLATFORM_LABEL[p]}</Tag>)}</dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-ink-soft">Totale indicativo</dt><dd className="font-semibold">{order.totalPrice !== undefined ? `€${order.totalPrice}` : '—'}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-ink-soft">Deadline</dt><dd className="text-right">{order.deadline ? <>{formatDateLong(order.deadline.date)}<span className="block text-xs text-ink-soft">{dueLabel(daysRemaining(order.deadline)).label} · {order.deadline.tz}</span></> : '—'}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-ink-soft">Rush</dt><dd>{RUSH_LABEL[order.rush ?? 'standard']}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-ink-soft">Commercial</dt><dd>{order.commercial ? 'Sì' : 'No'}</dd></div>
+              <div className="flex justify-between gap-2"><dt className="text-ink-soft">Privacy</dt><dd className="text-right">{PRIVACY_LABEL[order.privacy?.option ?? 'public']}{order.privacy?.notes && <span className="block text-xs text-ink-soft">{order.privacy.notes}</span>}</dd></div>
             </dl>
+          </Panel>
+
+          <Panel title="Pricing">
+            <PriceBreakdownList order={order} />
           </Panel>
 
           <Panel title="Palette">
@@ -269,5 +279,29 @@ export function CommissionDetail() {
         <p>L'operazione non può essere annullata.</p>
       </ConfirmDialog>
     </>
+  )
+}
+
+/** Snapshot breakdown: the rules stored on the order, not today's settings. */
+function PriceBreakdownList({ order }: { order: import('@/db/types').Order }) {
+  const p = priceOrder(order)
+  const row = (label: string, v: number) => (
+    <div className="flex justify-between gap-2">
+      <dt className="text-ink-soft">{label}</dt>
+      <dd className="tabular-nums">{formatEUR(v)}</dd>
+    </div>
+  )
+  return (
+    <dl className="grid gap-1.5 text-sm">
+      {row(`Base (${order.items.length} asset)`, p.base)}
+      {p.commercial > 0 && row(`+ Commercial (${p.commercialPct}%)`, p.commercial)}
+      {p.privacy > 0 && row('+ Privacy fee (NDA)', p.privacy)}
+      {p.rush > 0 && row(`+ Rush (${p.rushPct}%)`, p.rush)}
+      {p.overridden && row('Calcolato', p.computed)}
+      <div className="flex justify-between gap-2 border-t border-line pt-2 mt-1 font-display text-xl font-semibold">
+        <dt>{p.overridden ? 'Prezzo concordato' : 'Total'}</dt>
+        <dd className="tabular-nums">{formatEUR(p.total)}</dd>
+      </div>
+    </dl>
   )
 }

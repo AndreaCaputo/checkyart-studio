@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react'
-import { useNavigate, useSearchParams } from 'react-router-dom'
+import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Plus, BookUser, SearchX } from 'lucide-react'
 import { db } from '@/db/db'
@@ -8,7 +8,8 @@ import { Button } from '@/ui/Button'
 import { SearchInput } from '@/ui/Field'
 import { EmptyState, Tabs, Tag } from '@/ui/misc'
 import { ClientFormModal } from './ClientFormModal'
-import { filterClients, formatDate, initials, orderStats, type ClientFilter } from './clientLogic'
+import { ClientLinkChips } from './ClientLinks'
+import { clientName, filterClients, formatDate, initials, orderStats, type ClientFilter } from './clientLogic'
 
 const TONES = ['lavender', 'mint', 'peach', 'sky', 'butter', 'rose'] as const
 const toneFor = (s: string) => TONES[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % TONES.length]
@@ -53,7 +54,7 @@ export function ClientsListPage() {
       />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center mb-6">
-        <SearchInput value={query} onChange={setQuery} placeholder="Cerca per nome, @username, codice, Discord, email…" className="flex-1" />
+        <SearchInput value={query} onChange={setQuery} placeholder="Cerca per nome, codice, Discord, link…" className="flex-1" />
         <Tabs
           value={filter}
           onChange={setFilter}
@@ -85,31 +86,30 @@ export function ClientsListPage() {
             const s = stats.get(c.id)
             const tone = toneFor(c.code)
             return (
-              <li key={c.id}>
-                <button
-                  type="button"
-                  onClick={() => nav(`/clients/${c.id}`)}
-                  className={`card group w-full text-left p-4 min-h-[44px] flex gap-4 items-center transition-transform hover:-translate-y-0.5 hover:border-soft-purple ${c.archived ? 'opacity-70' : ''}`}
-                >
+              <li
+                key={c.id}
+                className={`card p-4 flex flex-col gap-3 transition-transform hover:-translate-y-0.5 hover:border-soft-purple ${c.archived ? 'opacity-70' : ''}`}
+              >
+                <Link to={`/clients/${c.id}`} className="group flex gap-4 items-center min-h-[44px]">
                   <span className={`grid place-items-center size-14 shrink-0 rounded-full font-display text-xl font-semibold ${AVATAR[tone]}`}>
-                    {initials(c.displayName)}
+                    {initials(clientName(c))}
                   </span>
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2">
                       <span className="font-mono text-[11px] font-bold tracking-wider text-ink-soft">{c.code}</span>
                       {c.archived && <Tag tone="plain">Archived</Tag>}
                     </span>
-                    <span className="block font-display text-lg font-semibold leading-tight truncate">{c.displayName}</span>
-                    <span className="block text-sm text-ink-soft truncate">@{c.username}</span>
-                    <span className="mt-2 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft">
-                      <Tag tone={tone}>{c.platform}</Tag>
+                    <span className="block font-display text-lg font-semibold leading-tight truncate group-hover:text-deep-purple">{clientName(c)}</span>
+                    {c.discord && <span className="block text-sm text-ink-soft truncate">Discord: {c.discord}</span>}
+                    <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft">
                       <span>
                         <b className="text-ink tabular-nums">{s?.count ?? 0}</b> ordini
                       </span>
                       <span>Ultimo: {formatDate(s?.last)}</span>
                     </span>
                   </span>
-                </button>
+                </Link>
+                <ClientLinkChips links={c.links} max={4} />
               </li>
             )
           })}

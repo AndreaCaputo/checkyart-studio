@@ -1,53 +1,167 @@
-/** Pure commission logic (no React, no DB). */
-import type { CatalogItem, Category, Order, OrderItem, Platform, Service } from '@/db/types'
-
+/** Pure commission logic (no React, no DB): cart, platforms, validation, colors. */
+import type {
+  AssetType,
+  CatalogItem,
+  CategoryKind,
+  ExportFormatPreset,
+  Order,
+  OrderItem,
+  Platform,
+  Service,
+} from '@/db/types'
+import { PLATFORMS } from '@/db/types'
 import { uuid } from '@/db/records'
 
 export const uid = uuid
 
-/** Build an order item from a catalog design. */
-export function itemFromCatalog(c: CatalogItem, extra: Partial<OrderItem> = {}): OrderItem {
-  return { id: uid(), catalogItemId: c.id, code: c.code, name: c.name, notes: '', ...extra }
+/* ---------------- Wizard steps ---------------- */
+
+export const STEPS = [
+  { key: 'client', label: 'Client' },
+  { key: 'assets', label: 'Services & Assets' },
+  { key: 'platforms', label: 'Platforms' },
+  { key: 'details', label: 'Details & Pricing' },
+  { key: 'review', label: 'Review' },
+] as const
+export type StepKey = (typeof STEPS)[number]['key']
+export const stepIndex = (k: string | null): number => Math.max(0, STEPS.findIndex((s) => s.key === k))
+
+/* ---------------- Cart ---------------- */
+
+/** Price of one asset of a service: per-asset override, else the service price. */
+export const unitPriceOf = (asset: Pick<CatalogItem, 'price'> | undefined, service: Pick<Service, 'price'> | undefined) =>
+  asset?.price ?? service?.price ?? 0
+
+/** A cart line for a catalog asset, snapshotting service, type and price. */
+export function lineFromAsset(asset: CatalogItem, service: Service | undefined, kind: CategoryKind): OrderItem {
+  const assetType = service?.assetType ?? asset.assetType
+  return {
+    id: uid(),
+    catalogItemId: asset.id,
+    code: asset.code,
+    name: asset.name,
+    notes: '',
+    serviceId: service?.id,
+    serviceName: service?.name ?? 'Senza servizio',
+    assetType,
+    kind,
+    unitPrice: unitPriceOf(asset, service),
+  }
 }
 
-/** Codes for free-form items: E01, E02… (custom) or B01… (badges). Renumbers in order. */
-export function renumberFreeItems(items: OrderItem[], category: Category): OrderItem[] {
-  const prefix = category === 'badge' ? 'B' : 'E'
-  let n = 0
+/** A free-form line (custom expression / badge without a catalog design). */
+export function freeLine(service: Service | undefined, kind: CategoryKind, assetType: AssetType, name: string): OrderItem {
+  return {
+    id: uid(),
+    code: '',
+    name,
+    notes: '',
+    serviceId: service?.id,
+    serviceName: service?.name ?? (assetType === 'badge' ? 'Custom Badges' : 'Custom Emotes'),
+    assetType,
+    kind,
+    unitPrice: service?.price ?? 0,
+  }
+}
+
+/** Codes for free-form lines: E01, E02… for emotes and B01… for badges, in cart order. */
+export function renumberFreeItems(items: OrderItem[]): OrderItem[] {
+  const n = { emote: 0, badge: 0 }
   return items.map((it) => {
     if (it.catalogItemId) return it
-    n++
-    return { ...it, code: `${prefix}${String(n).padStart(2, '0')}` }
+    const k = it.assetType === 'badge' ? 'badge' : 'emote'
+    n[k]++
+    return { ...it, code: `${k === 'badge' ? 'B' : 'E'}${String(n[k]).padStart(2, '0')}` }
   })
 }
 
-/** Resize a custom-expression list to `count`, keeping existing rows. */
-export function resizeCustomItems(items: OrderItem[], count: number): OrderItem[] {
-  const c = Math.max(0, Math.min(200, Math.floor(count) || 0))
-  const next = items.slice(0, c)
-  while (next.length < c) next.push({ id: uid(), code: '', name: `Emote ${next.length + 1}`, notes: '' })
-  return renumberFreeItems(next, 'custom')
+/** Badge lines get a default tier label (Level1…) when they have none. */
+export function withDefaultTiers(items: OrderItem[]): OrderItem[] {
+  let n = 0
+  return items.map((it) => {
+    if (it.assetType !== 'badge') return it
+    n++
+    return it.tier ? it : { ...it, tier: `Level${n}`, variant: it.variant ?? '' }
+  })
 }
 
-/** Badge tiers: default labels Level1..n when empty. */
-export function defaultTierLabel(index: number): string {
-  return `Level${index + 1}`
+const normalize = (items: OrderItem[]) => withDefaultTiers(renumberFreeItems(items))
+
+/** Add a line. Repeating the same design is allowed (Eating × 2). */
+export const addLine = (items: OrderItem[], line: OrderItem) => normalize([...items, line])
+
+/** Remove one unit of an asset from a service (the most recently added). */
+export function removeOne(items: OrderItem[], catalogItemId: string, serviceId: string | undefined): OrderItem[] {
+  for (let i = items.length - 1; i >= 0; i--) {
+    if (items[i].catalogItemId === catalogItemId && items[i].serviceId === serviceId)
+      return normalize(items.filter((_, j) => j !== i))
+  }
+  return items
 }
 
-/**
- * Toggle a catalog design in the selection. Unless duplicates are allowed,
- * the same design can't be added twice to one order.
- */
-export function toggleCatalogItem(
-  items: OrderItem[],
-  c: CatalogItem,
-  opts: { allowDuplicates?: boolean; category: Category },
-): OrderItem[] {
-  const existing = items.filter((i) => i.catalogItemId === c.id)
-  if (existing.length && !opts.allowDuplicates) return items.filter((i) => i.catalogItemId !== c.id)
-  const extra: Partial<OrderItem> =
-    opts.category === 'badge' ? { tier: defaultTierLabel(items.length), variant: '' } : {}
-  return [...items, itemFromCatalog(c, extra)]
+export const removeLine = (items: OrderItem[], id: string) => normalize(items.filter((i) => i.id !== id))
+export const removeService = (items: OrderItem[], serviceId: string | undefined) =>
+  normalize(items.filter((i) => i.serviceId !== serviceId))
+export const patchLine = (items: OrderItem[], id: string, patch: Partial<OrderItem>) =>
+  items.map((i) => (i.id === id ? { ...i, ...patch } : i))
+
+export function countOf(items: OrderItem[], catalogItemId: string, serviceId: string | undefined): number {
+  return items.filter((i) => i.catalogItemId === catalogItemId && i.serviceId === serviceId).length
+}
+
+export interface CartRow {
+  key: string
+  catalogItemId?: string
+  code: string
+  name: string
+  qty: number
+  ids: string[]
+  unitPrice: number
+  assetType: AssetType
+}
+
+export interface CartGroup {
+  key: string
+  serviceId?: string
+  serviceName: string
+  kind: CategoryKind
+  rows: CartRow[]
+  subtotal: number
+  count: number
+}
+
+/** Cart grouped by service; the same design repeated becomes one row with qty. */
+export function groupCart(items: OrderItem[]): CartGroup[] {
+  const groups = new Map<string, CartGroup>()
+  for (const it of items) {
+    const gk = `${it.serviceId ?? '-'}|${it.serviceName}`
+    let g = groups.get(gk)
+    if (!g) {
+      g = { key: gk, serviceId: it.serviceId, serviceName: it.serviceName, kind: it.kind, rows: [], subtotal: 0, count: 0 }
+      groups.set(gk, g)
+    }
+    g.subtotal += it.unitPrice
+    g.count++
+    const rk = it.catalogItemId ? `a:${it.catalogItemId}` : `f:${it.id}`
+    const row = g.rows.find((r) => r.key === rk)
+    if (row) {
+      row.qty++
+      row.ids.push(it.id)
+    } else {
+      g.rows.push({
+        key: rk,
+        catalogItemId: it.catalogItemId,
+        code: it.code,
+        name: it.name,
+        qty: 1,
+        ids: [it.id],
+        unitPrice: it.unitPrice,
+        assetType: it.assetType,
+      })
+    }
+  }
+  for (const g of groups.values()) g.subtotal = Math.round(g.subtotal * 100) / 100
+  return [...groups.values()]
 }
 
 export function moveItem<T>(list: T[], from: number, to: number): T[] {
@@ -58,48 +172,56 @@ export function moveItem<T>(list: T[], from: number, to: number): T[] {
   return next
 }
 
-/**
- * Indicative total: service price × quantity when the service has a price,
- * otherwise the sum of catalog item prices. Undefined when nothing is priced.
- */
-export function computeTotal(
-  items: OrderItem[],
-  service: Service | undefined,
-  catalogById: Map<string, CatalogItem>,
-): number | undefined {
-  if (!items.length) return undefined
-  if (service?.price !== undefined && service.price !== null) return round2(service.price * items.length)
-  let sum = 0
-  let any = false
-  for (const it of items) {
-    const p = it.catalogItemId ? catalogById.get(it.catalogItemId)?.price : undefined
-    if (p !== undefined && p !== null) {
-      sum += p
-      any = true
-    }
-  }
-  return any ? round2(sum) : undefined
+/* ---------------- Platforms (depend on the cart) ---------------- */
+
+export interface PlatformOption {
+  platform: Platform
+  formats: { assetType: AssetType; sizes: string; maxFileKB?: number }[]
 }
 
-const round2 = (n: number) => Math.round(n * 100) / 100
-
-export interface ValidationIssue {
-  step: number
-  message: string
+/** Platforms that have an export format for at least one asset type in the cart. */
+export function platformOptions(items: Pick<OrderItem, 'assetType'>[], specs: ExportFormatPreset[]): PlatformOption[] {
+  const types = [...new Set(items.map((i) => i.assetType))].sort() as AssetType[]
+  return PLATFORMS.map((platform) => ({
+    platform,
+    formats: types.flatMap((assetType) => {
+      const s = specs.find((x) => x.platform === platform && x.assetType === assetType)
+      return s ? [{ assetType, sizes: s.sizes.map((z) => z.label).join(' / ') + ' px', maxFileKB: s.maxFileKB }] : []
+    }),
+  })).filter((o) => o.formats.length > 0)
 }
 
-export function validateOrder(o: Pick<Order, 'clientId' | 'items' | 'platforms'>): ValidationIssue[] {
-  const issues: ValidationIssue[] = []
-  if (!o.clientId) issues.push({ step: 1, message: 'Seleziona un cliente.' })
-  if (!o.items.length) issues.push({ step: 3, message: 'Aggiungi almeno un asset.' })
-  if (o.items.some((i) => !i.name.trim())) issues.push({ step: 3, message: 'Ogni asset deve avere un nome.' })
-  if (!o.platforms.length) issues.push({ step: 4, message: 'Seleziona almeno una piattaforma.' })
-  return issues
-}
+/** Selected platforms that are still relevant for the cart. */
+export const effectivePlatforms = (selected: Platform[], options: PlatformOption[]) =>
+  selected.filter((p) => options.some((o) => o.platform === p))
 
 export function togglePlatform(list: Platform[], p: Platform): Platform[] {
   return list.includes(p) ? list.filter((x) => x !== p) : [...list, p]
 }
+
+/* ---------------- Validation ---------------- */
+
+export interface ValidationIssue {
+  step: StepKey
+  message: string
+}
+
+export function validateOrder(
+  o: Pick<Order, 'clientId' | 'items' | 'platforms' | 'privacy'>,
+  options?: PlatformOption[],
+): ValidationIssue[] {
+  const issues: ValidationIssue[] = []
+  if (!o.clientId) issues.push({ step: 'client', message: 'Seleziona un cliente.' })
+  if (!o.items.length) issues.push({ step: 'assets', message: 'Aggiungi almeno un asset al carrello.' })
+  if (o.items.some((i) => !i.name.trim())) issues.push({ step: 'assets', message: 'Ogni asset deve avere un nome.' })
+  const platforms = options ? effectivePlatforms(o.platforms, options) : o.platforms
+  if (o.items.length && !platforms.length) issues.push({ step: 'platforms', message: 'Seleziona almeno una piattaforma.' })
+  if (o.privacy.option === 'other' && !o.privacy.notes.trim())
+    issues.push({ step: 'details', message: 'Descrivi la condizione di privacy "Other".' })
+  return issues
+}
+
+/* ---------------- Colors ---------------- */
 
 /** Normalize user-typed hex: "b9a8ea" / "#B9A8EA" / "#abc" → "#B9A8EA". Returns null if invalid. */
 export function normalizeHex(input: string): string | null {
@@ -107,3 +229,6 @@ export function normalizeHex(input: string): string | null {
   if (/^[0-9a-f]{3}$/i.test(h)) h = h.split('').map((c) => c + c).join('')
   return /^[0-9a-f]{6}$/i.test(h) ? `#${h.toUpperCase()}` : null
 }
+
+export const rgbToHex = (r: number, g: number, b: number) =>
+  '#' + [r, g, b].map((v) => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0')).join('').toUpperCase()
