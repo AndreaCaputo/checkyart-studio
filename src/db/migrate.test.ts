@@ -142,3 +142,14 @@ describe('asset codes and integrity (v3)', () => {
     expect(await dflt.orders.get('ox')).toBeUndefined()
   })
 })
+
+describe('default asset prefixes', () => {
+  it('assets without a service use the prefixes saved in Settings', async () => {
+    const { setCodePrefixes, getCodePrefixes } = await import('./codes')
+    const p = await getCodePrefixes()
+    await setCodePrefixes({ ...p, catalog: { ...p.catalog, custom: 'FRE', badge: 'BAD' } })
+    const e = await catalogRepo.create({ name: 'Loose', assetType: 'emote' })
+    const b = await catalogRepo.create({ name: 'Loose badge', assetType: 'badge' })
+    expect([e.code, b.code]).toEqual(['FRE001', 'BAD001'])
+  })
+})

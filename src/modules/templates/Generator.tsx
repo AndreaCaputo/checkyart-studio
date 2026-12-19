@@ -23,7 +23,7 @@ import {
   type CellInput,
   type GeneratorSettings,
 } from './layout'
-import { assetCountLabel, assetKind, assetTypeForItems, defaultCell, fileSafe, resizeCells } from './labels'
+import { assetCountLabel, assetKind, assetKinds, assetTypeForItems, defaultCell, fileSafe, resizeCells } from './labels'
 import { renderTemplatePng, type RenderData } from './render'
 import { SettingsForm, NumberInput } from './SettingsForm'
 import { TemplatePreview } from './TemplatePreview'
@@ -146,7 +146,7 @@ export function Generator({ source }: { source: Source }) {
   const layout = useMemo(() => layoutTemplate(settings, cells), [settings, cells])
   const kind = assetKind(settings.assetType)
   const assetLabel = assetCountLabel(n, settings.assetType)
-  const formatLines = useMemo(() => (specs ? formatsLabel(specs, platforms, kind) : []), [specs, platforms, kind])
+  const formatLines = useMemo(() => (specs ? assetKinds(settings.assetType).flatMap((k) => formatsLabel(specs, platforms, k)) : []), [specs, platforms, settings.assetType])
 
   const renderData: RenderData | null = useMemo(
     () =>

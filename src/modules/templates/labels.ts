@@ -14,6 +14,13 @@ export function assetTypeForItems(items: Pick<OrderItem, 'assetType' | 'kind'>[]
   return items.every((i) => i.kind === 'custom') ? 'Custom Emotes' : 'Emotes'
 }
 
+/** Kinds named by an asset type text: "Emotes & Badges" → both (mixed carts). */
+export function assetKinds(assetType: string): ('emote' | 'badge')[] {
+  const badge = /badge/i.test(assetType)
+  const emote = /emote|emoji/i.test(assetType)
+  return badge && emote ? ['emote', 'badge'] : [badge ? 'badge' : 'emote']
+}
+
 /** 'badge' when the asset type mentions badges, else 'emote' (drives formatsLabel). */
 export function assetKind(assetType: string): 'emote' | 'badge' {
   return /badge/i.test(assetType) ? 'badge' : 'emote'

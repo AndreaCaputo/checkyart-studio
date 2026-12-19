@@ -296,7 +296,10 @@ export function ServicePicker({
                 role="option"
                 aria-selected={on}
                 onPointerDown={(e) => e.preventDefault()}
-                onClick={() => toggle(s.id)}
+                onClick={() => {
+                  toggle(s.id)
+                  setQuery('')
+                }}
                 className={`flex items-center gap-3 rounded-xl px-3 min-h-11 text-sm cursor-pointer hover:bg-lavender-light ${on ? 'font-semibold text-deep-purple' : ''}`}
               >
                 <span className={`grid place-items-center size-5 rounded-md border ${on ? 'bg-deep-purple border-deep-purple text-white' : 'border-line bg-white'}`}>

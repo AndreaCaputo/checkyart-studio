@@ -126,3 +126,12 @@ describe('initials', () => {
     expect(initials('')).toBe('?')
   })
 })
+
+describe('platform handles with dots', () => {
+  it('treats a dotted single token as a handle in a platform field', () => {
+    expect(normalizePlatformUrl('instagram', 'lunavt.art')).toBe('https://instagram.com/lunavt.art')
+    expect(normalizePlatformUrl('instagram', '@luna.vt')).toBe('https://instagram.com/luna.vt')
+    expect(normalizePlatformUrl('twitch', 'twitch.tv/luna')).toBe('https://twitch.tv/luna')
+    expect(normalizePlatformUrl('vgen', 'https://vgen.co/luna')).toBe('https://vgen.co/luna')
+  })
+})

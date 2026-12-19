@@ -211,3 +211,12 @@ describe('helpers', () => {
     expect(resizeCells(r, 1)).toEqual(edited)
   })
 })
+
+import { assetKinds as kindsOf } from './labels'
+describe('mixed carts', () => {
+  it('names both kinds so the header lists emote and badge formats', () => {
+    expect(kindsOf('Emotes & Badges')).toEqual(['emote', 'badge'])
+    expect(kindsOf('Sub Badges')).toEqual(['badge'])
+    expect(kindsOf('YCH Emotes')).toEqual(['emote'])
+  })
+})

@@ -9,15 +9,20 @@ export function Field({
   error,
   children,
   className = '',
+  group = false,
 }: {
+  /** Render a <div role="group"> instead of a <label>: needed for widgets with buttons
+   * inside (a label forwards every click to its first button). */
+  group?: boolean
   label: string
   hint?: string
   error?: string
   children: ReactNode
   className?: string
 }) {
+  const Tag = group ? 'div' : 'label'
   return (
-    <label className={`grid gap-1.5 text-sm ${className}`}>
+    <Tag role={group ? 'group' : undefined} aria-label={group ? label : undefined} className={`grid gap-1.5 text-sm ${className}`}>
       <span className="font-semibold text-ink">{label}</span>
       {children}
       {error ? (
@@ -25,7 +30,7 @@ export function Field({
       ) : (
         hint && <span className="text-xs text-ink-soft">{hint}</span>
       )}
-    </label>
+    </Tag>
   )
 }
 

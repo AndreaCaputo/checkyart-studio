@@ -4,7 +4,7 @@
  * Reads for live UIs: use `useLiveQuery(() => db.table...)` directly.
  */
 import { db } from './db'
-import { nextAssetCode, nextCode, validatePrefix, PREFIX_RE } from './codes'
+import { getCodePrefixes, nextAssetCode, nextCode, validatePrefix, PREFIX_RE } from './codes'
 import { newRecord, nowISO, touch, uuid } from './records'
 import { deleteFiles } from './files'
 import {
@@ -17,6 +17,7 @@ import {
   type ServiceCategory,
 } from './types'
 import type {
+  CodePrefixes,
   Order,
   OrderStatus,
   PaletteColor,
@@ -128,8 +129,10 @@ export type NewAssetData = Pick<CatalogItem, 'name' | 'assetType'> &
   Partial<Pick<CatalogItem, 'description' | 'notes' | 'price' | 'tags' | 'status' | 'imageFileId'>>
 
 /** Default prefix for an asset created outside any service. */
-export const fallbackAssetPrefix = (assetType: CatalogItem['assetType']) =>
-  assetType === 'badge' ? DEFAULT_CODE_PREFIXES.catalog.badge : DEFAULT_CODE_PREFIXES.catalog.custom
+export const fallbackAssetPrefix = (
+  assetType: CatalogItem['assetType'],
+  prefixes: Pick<CodePrefixes, 'catalog'> = DEFAULT_CODE_PREFIXES,
+) => (assetType === 'badge' ? prefixes.catalog.badge : prefixes.catalog.custom)
 
 export const catalogRepo = {
   /**
@@ -139,7 +142,7 @@ export const catalogRepo = {
   async create(data: NewAssetData, opts: { prefix?: string; serviceIds?: UUID[] } = {}) {
     let prefix = opts.prefix
     if (!prefix && opts.serviceIds?.length) prefix = (await db.services.get(opts.serviceIds[0]))?.prefix
-    prefix ??= fallbackAssetPrefix(data.assetType)
+    prefix ??= fallbackAssetPrefix(data.assetType, await getCodePrefixes())
     const rec: CatalogItem = newRecord({
       description: '',
       notes: '',

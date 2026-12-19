@@ -76,6 +76,16 @@ export class CheckyartDB extends Dexie {
 
 export const db = new CheckyartDB()
 
+// Another tab (or a newer app version) is upgrading the database: this tab's code is
+// now out of date and must not keep writing old-shaped rows. Close and reload.
+if (typeof window !== 'undefined') {
+  db.on('versionchange', () => {
+    db.close()
+    window.location.reload()
+    return false
+  })
+}
+
 /** All table names, in a stable order (used by backup/restore). */
 export const TABLE_NAMES = [
   'categories',

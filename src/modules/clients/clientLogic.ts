@@ -62,7 +62,10 @@ export function normalizeUrl(input: string): string | null {
 export function normalizePlatformUrl(kind: 'vgen' | 'twitch' | 'instagram', input: string): string | null {
   const s = input.trim()
   if (!s) return ''
-  if (/^@?[\w.-]+$/.test(s) && !/\.[a-z]{2,}$/i.test(s)) return PLATFORM_BASE[kind] + s.replace(/^@/, '')
+  // In a platform field a single token is a handle, dots included ("luna.art" on Instagram),
+  // unless it is the platform's own domain.
+  const host = new URL(PLATFORM_BASE[kind]).hostname
+  if (/^@?[\w.-]+$/.test(s) && !s.toLowerCase().replace(/^www\./, '').startsWith(host)) return PLATFORM_BASE[kind] + s.replace(/^@/, '')
   return normalizeUrl(s)
 }
 

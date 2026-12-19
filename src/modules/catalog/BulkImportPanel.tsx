@@ -3,6 +3,7 @@ import { Upload } from 'lucide-react'
 import { peekAssetCode } from '@/db/codes'
 import { saveFile } from '@/db/files'
 import { catalogRepo, fallbackAssetPrefix } from '@/db/repos'
+import { useCodePrefixes } from '@/db/useCodePrefixes'
 import { ASSET_TYPE_LABEL, type AssetType, type CatalogItem, type Service, type ServiceCategory } from '@/db/types'
 import { Button } from '@/ui/Button'
 import { Field, Select } from '@/ui/Field'
@@ -62,9 +63,10 @@ export function BulkImportPanel({
     void add(initialFiles, [])
   }, [open, initialFiles]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const codePrefixes = useCodePrefixes()
   const byService = useMemo(() => new Map(services.map((s) => [s.id, s])), [services])
   const first = serviceIds.map((id) => byService.get(id)).find(Boolean)
-  const prefix = first?.prefix ?? fallbackAssetPrefix(assetType)
+  const prefix = first?.prefix ?? fallbackAssetPrefix(assetType, codePrefixes)
   useEffect(() => {
     if (!open) return
     let alive = true
@@ -134,8 +136,8 @@ export function BulkImportPanel({
     >
       <div className="grid gap-5">
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_10rem]">
-          <Field label="Present in services" hint="Facoltativo. Il codice usa il prefisso del primo servizio scelto.">
-            <ServicePicker value={serviceIds} onChange={setServiceIds} services={services} categories={categories} />
+          <Field group label="Present in services" hint="Facoltativo. Il codice usa il prefisso del primo servizio scelto.">
+            <ServicePicker key={String(open)} value={serviceIds} onChange={setServiceIds} services={services} categories={categories} />
           </Field>
           <Field label="Tipo">
             <Select value={assetType} onChange={(e) => setAssetType(e.target.value as AssetType)}>

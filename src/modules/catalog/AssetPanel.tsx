@@ -3,6 +3,7 @@ import { AlertTriangle, Check, Trash2 } from 'lucide-react'
 import { peekAssetCode } from '@/db/codes'
 import { saveFile } from '@/db/files'
 import { catalogRepo, fallbackAssetPrefix } from '@/db/repos'
+import { useCodePrefixes } from '@/db/useCodePrefixes'
 import { ASSET_TYPE_LABEL, type AssetType, type CatalogItem, type CatalogStatus, type Service, type ServiceCategory } from '@/db/types'
 import { Button } from '@/ui/Button'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
@@ -81,9 +82,10 @@ export function AssetPanel({
     if (open && asset && !servicesTouched) setServiceIds(memberIds)
   }, [open, asset?.id, memberKey, servicesTouched]) // eslint-disable-line react-hooks/exhaustive-deps
 
+  const codePrefixes = useCodePrefixes()
   const byService = useMemo(() => new Map(services.map((s) => [s.id, s])), [services])
   const firstService = serviceIds.map((id) => byService.get(id)).find(Boolean)
-  const prefix = firstService?.prefix ?? fallbackAssetPrefix(assetType)
+  const prefix = firstService?.prefix ?? fallbackAssetPrefix(assetType, codePrefixes)
 
   useEffect(() => {
     if (!open || asset) return
@@ -234,14 +236,16 @@ export function AssetPanel({
           )}
 
           <Field
+            group
             label="Present in services"
             hint={
               asset
                 ? 'Aggiungi o togli servizi: il codice dell’asset non cambia mai.'
-                : `Il codice usa il prefisso del primo servizio scelto (${prefix}). Senza servizio: ${fallbackAssetPrefix(assetType)}.`
+                : `Il codice usa il prefisso del primo servizio scelto (${prefix}). Senza servizio: ${fallbackAssetPrefix(assetType, codePrefixes)}.`
             }
           >
             <ServicePicker
+              key={`${open}-${asset?.id ?? 'new'}`}
               value={serviceIds}
               onChange={(ids) => {
                 setServicesTouched(true)
