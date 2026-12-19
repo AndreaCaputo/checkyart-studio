@@ -1,9 +1,11 @@
 import { db, TABLE_NAMES, type CheckyartDB, type TableName } from './db'
 import { SCHEMA_VERSION, type StoredFile } from './types'
+import { migrateTablesToV3, type Tables } from './migrate'
 
 export const BACKUP_FORMAT = 'checkyart-backup'
-export const BACKUP_FORMAT_VERSION = 1
-export const APP_VERSION = '1.0.0'
+/** v2 = app 2.0 data model (schema v3). v1 backups are migrated on import. */
+export const BACKUP_FORMAT_VERSION = 2
+export const APP_VERSION = '2.0.0'
 
 export interface BackupFileEntry extends Omit<StoredFile, 'blob'> {
   data: string // base64
@@ -116,8 +118,10 @@ export function validateBackup(raw: unknown): BackupDocument {
       throw new BackupError('Un file allegato nel backup non è valido.')
   }
   // Fill in tables missing from older backups.
-  const tables = { ...(raw.tables as Record<string, unknown[]>) }
+  let tables = { ...(raw.tables as Record<string, unknown[]>) }
   for (const name of TABLE_NAMES) tables[name] ??= []
+  // Older formats: bring rows to the current data model before anything reads them.
+  if (raw.formatVersion < 2) tables = migrateTablesToV3(tables as Tables)
   return { ...(raw as unknown as BackupDocument), tables: tables as Record<TableName, unknown[]> }
 }
 

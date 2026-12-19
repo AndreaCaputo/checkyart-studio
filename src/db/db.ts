@@ -1,4 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
+import { migrateTablesToV3, type Tables } from './migrate'
 import type {
   CatalogItem,
   Client,
@@ -7,6 +8,7 @@ import type {
   Preset,
   SavedPalette,
   Service,
+  ServiceCategory,
   SliceSet,
   Setting,
   StoredFile,
@@ -25,6 +27,7 @@ export class CheckyartDB extends Dexie {
   counters!: EntityTable<Counter, 'key'>
   sliceSets!: EntityTable<SliceSet, 'id'>
   palettes!: EntityTable<SavedPalette, 'id'>
+  categories!: EntityTable<ServiceCategory, 'id'>
 
   constructor(name = 'checkyart-studio') {
     super(name)
@@ -44,6 +47,26 @@ export class CheckyartDB extends Dexie {
       sliceSets: 'id, orderId, templateId, createdAt',
       palettes: 'id, name, clientId, createdAt',
     })
+    // v3 (app 2.0): categories table, multi-service cart, per-service code prefixes,
+    // pricing snapshot, deadlines, file hashes. See migrate.ts.
+    this.version(3)
+      .stores({
+        categories: 'id, sortOrder, archived',
+        clients: 'id, &code, name, archived, createdAt',
+        catalogItems: 'id, &code, assetType, status, name, createdAt, *tags',
+        services: 'id, &code, categoryId, status, sortOrder, createdAt',
+        orders: 'id, &code, clientId, status, createdAt, updatedAt',
+        files: 'id, kind, createdAt, hash',
+      })
+      .upgrade(async (tx) => {
+        const read = ['categories', 'clients', 'catalogItems', 'services', 'orders', 'counters', 'settings']
+        const tables: Tables = {}
+        for (const n of read) tables[n] = await tx.table(n).toArray()
+        const out = migrateTablesToV3(tables)
+        for (const n of ['categories', 'clients', 'catalogItems', 'services', 'orders']) await tx.table(n).bulkPut(out[n])
+        await tx.table('counters').clear()
+        await tx.table('counters').bulkPut(out.counters)
+      })
   }
 }
 
@@ -51,6 +74,7 @@ export const db = new CheckyartDB()
 
 /** All table names, in a stable order (used by backup/restore). */
 export const TABLE_NAMES = [
+  'categories',
   'clients',
   'catalogItems',
   'services',

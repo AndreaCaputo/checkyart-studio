@@ -11,7 +11,7 @@ import {
   type CellInput,
   type GeneratorSettings,
 } from './layout'
-import { assetCountLabel, assetKind, assetTypeForCategory, defaultCell, fileSafe, resizeCells } from './labels'
+import { assetCountLabel, assetKind, assetTypeForItems, defaultCell, fileSafe, resizeCells } from './labels'
 
 const items = (n: number): CellInput[] => Array.from({ length: n }, (_, i) => defaultCell(i))
 const overlap = (a: Rect, b: Rect) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h
@@ -198,8 +198,8 @@ describe('helpers', () => {
   it('labels', () => {
     expect(assetCountLabel(7, 'Custom Emotes')).toBe('7 Custom Emotes')
     expect(assetCountLabel(1, 'Custom Emotes')).toBe('1 Custom Emote')
-    expect(assetTypeForCategory('badge')).toBe('Sub Badges')
-    expect(assetTypeForCategory('ych')).toBe('YCH Emotes')
+    expect(assetTypeForItems([{ assetType: 'badge', kind: 'custom' }])).toBe('Sub Badges')
+    expect(assetTypeForItems([{ assetType: 'emote', kind: 'ych' }])).toBe('YCH Emotes')
     expect(assetKind('Sub Badges')).toBe('badge')
     expect(assetKind('YCH Emotes')).toBe('emote')
     expect(fileSafe(' Mia Rossi! ')).toBe('Mia_Rossi')

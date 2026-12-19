@@ -23,7 +23,7 @@ import {
   type CellInput,
   type GeneratorSettings,
 } from './layout'
-import { assetCountLabel, assetKind, assetTypeForCategory, defaultCell, fileSafe, resizeCells } from './labels'
+import { assetCountLabel, assetKind, assetTypeForItems, defaultCell, fileSafe, resizeCells } from './labels'
 import { renderTemplatePng, type RenderData } from './render'
 import { SettingsForm, NumberInput } from './SettingsForm'
 import { TemplatePreview } from './TemplatePreview'
@@ -107,13 +107,13 @@ export function Generator({ source }: { source: Source }) {
         const byId = new Map(catalog.filter((c) => !!c).map((c) => [c!.id, c!]))
         if (!alive) return
         setOrderId(order.id)
-        setClientName(client?.displayName || client?.username || '')
+        setClientName(client?.name || '')
         setPlatforms(order.platforms.length ? order.platforms : ['twitch'])
-        setSettings((s) => ({ ...s, assetType: assetTypeForCategory(order.category) }))
+        setSettings((s) => ({ ...s, assetType: assetTypeForItems(order.items) }))
         setCells(
           order.items.map((it) => {
             const cat = it.catalogItemId ? byId.get(it.catalogItemId) : undefined
-            const ych = order.category === 'ych' || cat?.category === 'ych'
+            const ych = it.kind === 'ych'
             return {
               itemId: it.id,
               code: it.code,

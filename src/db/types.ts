@@ -4,7 +4,7 @@
  * Binaries live only in `files` and are referenced by id.
  */
 
-export const SCHEMA_VERSION = 1
+export const SCHEMA_VERSION = 3
 
 export type ISODate = string
 export type UUID = string
@@ -18,50 +18,105 @@ export interface BaseRecord {
 
 /* ---------------- Clients ---------------- */
 
+export interface ClientLinks {
+  vgen?: string
+  twitch?: string
+  instagram?: string
+  /** Any other profile/social URL. */
+  other: string[]
+}
+
 export interface Client extends BaseRecord {
   code: string // CLT-001
-  username: string
-  displayName: string
-  platform: string // VGen, Twitch, Discord, ...
+  /** Name or handle that identifies the client (the only required field). */
+  name: string
+  links: ClientLinks
+  discord?: string // Discord username (not a URL)
   email?: string
-  discord?: string
   notes: string
   archived: boolean
+  /** @deprecated v1/v2 fields, kept on migrated rows only. Use `name`. */
+  username?: string
+  /** @deprecated v1/v2 field, see `name`. */
+  displayName?: string
+  /** @deprecated v1/v2 field. */
+  platform?: string
 }
 
 /* ---------------- Catalog ---------------- */
 
-export type Category = 'ych' | 'custom' | 'badge'
+/**
+ * Hierarchy: macro-category → service (collection) → assets.
+ * `kind` drives the YCH | CUSTOM switch of the commission wizard; new categories
+ * can be added without schema changes.
+ */
+export type CategoryKind = 'ych' | 'custom'
+export const CATEGORY_KIND_LABEL: Record<CategoryKind, string> = { ych: 'YCH', custom: 'Custom' }
 
-export const CATEGORY_LABEL: Record<Category, string> = {
-  ych: 'YCH Emotes',
-  custom: 'Custom Emotes',
-  badge: 'Badges',
+export interface ServiceCategory extends BaseRecord {
+  name: string // "YCH", "CUSTOM", "BADGES"
+  kind: CategoryKind
+  sortOrder: number
+  archived: boolean
 }
+
+/** Stable ids of the categories seeded by the v3 migration. */
+export const SEED_CATEGORY_IDS = { ych: 'cat-ych', custom: 'cat-custom', badge: 'cat-badges' } as const
+
+/** What an asset becomes on export: drives platform formats and template labels. */
+export type AssetType = 'emote' | 'badge'
+export const ASSET_TYPE_LABEL: Record<AssetType, string> = { emote: 'Emotes', badge: 'Badges' }
+
+/** v1/v2 single category; kept for migration, old backups and default prefixes. */
+export type Category = 'ych' | 'custom' | 'badge'
+export const CATEGORY_LABEL: Record<Category, string> = { ych: 'YCH', custom: 'Custom', badge: 'Badges' }
 
 export type CatalogStatus = 'active' | 'archived'
 
+/** A design in the catalog (e.g. "Eating" YSU001). Linked to services via `Service.catalogItemIds`. */
 export interface CatalogItem extends BaseRecord {
-  code: string // YSU001
-  category: Category
+  /** Stable, globally unique; never changes when prefix/service change. */
+  code: string
+  assetType: AssetType
   name: string
   description: string
+  notes: string
+  /** Optional per-asset price override; normally the price lives on the service. */
   price?: number
   tags: string[]
   status: CatalogStatus
   imageFileId?: UUID
+  /** @deprecated v1/v2 field. */
+  category?: Category
 }
 
-/** A sellable service, e.g. "YCH — Summer Emotes", grouping catalog items. */
+export type ServiceStatus = 'open' | 'closed' | 'draft' | 'archived'
+export const SERVICE_STATUS_LABEL: Record<ServiceStatus, string> = {
+  open: 'Open',
+  closed: 'Closed',
+  draft: 'Draft',
+  archived: 'Archived',
+}
+
+/** A sellable service / collection, e.g. "Summer YCH", grouping assets. */
 export interface Service extends BaseRecord {
   code: string // SRV-001
-  category: Category
+  categoryId: UUID
   name: string
   description: string
-  price?: number // indicative price per asset
+  price?: number // price per asset
+  assetType: AssetType
+  /** Asset code prefix inherited by new assets of this service, e.g. "YSU". */
+  prefix: string
+  /** Ordered asset ids (many-to-many: an asset may sit in several services). */
   catalogItemIds: UUID[]
   coverFileId?: UUID
-  status: CatalogStatus
+  status: ServiceStatus
+  sortOrder: number
+  /** Max concurrent commissions; undefined = unlimited. */
+  slots?: number
+  /** @deprecated v1/v2 field. */
+  category?: Category
 }
 
 /* ---------------- Orders / Commissions ---------------- */
@@ -109,9 +164,10 @@ export const PLATFORM_LABEL: Record<Platform, string> = {
 }
 
 /** One requested asset inside an order (YCH design, custom expression, or badge tier). */
+/** One requested asset inside an order: a cart line, snapshotted at order time. */
 export interface OrderItem {
   id: UUID
-  /** Catalog item for YCH/badges; absent for free-form custom expressions. */
+  /** Catalog asset; absent for free-form custom expressions. */
   catalogItemId?: UUID
   code: string // asset code shown on template cells, e.g. YSU001 or E01
   name: string // expression / design name, e.g. "Eating"
@@ -119,6 +175,43 @@ export interface OrderItem {
   /** Badges: tier label (e.g. "1 month") and variant. */
   tier?: string
   variant?: string
+  /** Service this line was added from (snapshot of its name below). */
+  serviceId?: UUID
+  serviceName: string
+  assetType: AssetType
+  kind: CategoryKind
+  /** Agreed price of this line at order time (snapshot). */
+  unitPrice: number
+}
+
+export type RushLevel = 'standard' | 'week' | 'express'
+export const RUSH_LABEL: Record<RushLevel, string> = {
+  standard: 'Standard',
+  week: 'Less than 1 week',
+  express: '1–3 days',
+}
+
+export type PrivacyOption = 'public' | 'final_only' | 'nda' | 'other'
+export const PRIVACY_LABEL: Record<PrivacyOption, string> = {
+  public: 'Publicly stream / share the work with credit',
+  final_only: 'Not while WIP, but final work is OK',
+  nda: 'NDA Required',
+  other: 'Other',
+}
+
+/** Surcharges in force when the order was priced (snapshot; editable in Settings for new orders). */
+export interface PricingRules {
+  commercialPct: number // 100 = +100% of base
+  ndaFee: number // fixed amount
+  rushPct: { week: number; express: number }
+}
+
+export const DEFAULT_PRICING_RULES: PricingRules = { commercialPct: 100, ndaFee: 100, rushPct: { week: 50, express: 100 } }
+
+/** Deadline as a calendar date in the artist's IANA timezone (DST-safe). */
+export interface Deadline {
+  date: string // YYYY-MM-DD
+  tz: string // e.g. "Europe/Rome"
 }
 
 export interface PaletteColor {
@@ -132,8 +225,7 @@ export interface Order extends BaseRecord {
   code: string // ORD-0001
   clientId: UUID
   status: OrderStatus
-  category: Category
-  serviceId?: UUID
+  /** Cart: lines may come from several services. */
   items: OrderItem[]
   platforms: Platform[]
   palette: PaletteColor[]
@@ -141,8 +233,20 @@ export interface Order extends BaseRecord {
   notes: string
   templateIds: UUID[]
   generatedFileIds: UUID[]
+  deadline?: Deadline
+  rush: RushLevel
+  commercial: boolean
+  privacy: { option: PrivacyOption; notes: string }
+  /** Rules snapshot used to price this order. */
+  pricingRules: PricingRules
+  /** Manual final price; the computed breakdown is kept alongside. */
+  priceOverride?: number
+  /** Final agreed total (override, else computed). Stored for listings and stats. */
   totalPrice?: number
   statusHistory: { status: OrderStatus; at: ISODate }[]
+  /** @deprecated v1/v2 fields (single category / service per order). */
+  category?: Category
+  serviceId?: UUID
 }
 
 /* ---------------- Templates (Procreate boards) ---------------- */
@@ -221,6 +325,8 @@ export type FileKind = 'catalog' | 'reference' | 'template' | 'slice' | 'export'
 
 export interface StoredFile extends BaseRecord {
   kind: FileKind
+  /** Content hash (hex) used to detect re-uploads of the same image. */
+  hash?: string
   name: string
   mime: string
   size: number
@@ -239,7 +345,11 @@ export interface Counter {
   value: number
 }
 
-/** Prefixes for human-readable progressive codes. Editable in Settings. */
+/**
+ * Prefixes for human-readable progressive codes. Editable in Settings.
+ * Asset prefixes live on each service (`Service.prefix`); `catalog` holds the
+ * defaults suggested for new services and for assets not linked to any service.
+ */
 export interface CodePrefixes {
   client: string
   order: string
@@ -254,6 +364,14 @@ export const DEFAULT_CODE_PREFIXES: CodePrefixes = {
   template: 'TPL-',
   service: 'SRV-',
   catalog: { ych: 'YSU', custom: 'CST', badge: 'BDG' },
+}
+
+/** Artist profile (Settings). Structured for a future public Client Portal. */
+export interface ArtistProfile {
+  name: string
+  timezone: string // IANA
+  bio: string
+  links: { label: string; url: string }[]
 }
 
 /* ---------------- Slice sets (Auto-Slicer → Export/Preview contract) ---------------- */

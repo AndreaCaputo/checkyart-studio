@@ -1,11 +1,16 @@
 /** Pure helpers for template texts and manual cell lists. */
-import type { Category } from '@/db/types'
+import type { OrderItem } from '@/db/types'
 import type { CellInput } from './layout'
 
 export const ASSET_TYPE_OPTIONS = ['Custom Emotes', 'YCH Emotes', 'Sub Badges', 'Bit Badges', 'Emotes', 'Badges']
 
-export function assetTypeForCategory(category: Category): string {
-  return category === 'badge' ? 'Sub Badges' : category === 'ych' ? 'YCH Emotes' : 'Custom Emotes'
+/** Template "asset type" text for an order cart (may mix emotes and badges / YCH and custom). */
+export function assetTypeForItems(items: Pick<OrderItem, 'assetType' | 'kind'>[]): string {
+  if (!items.length) return 'Custom Emotes'
+  const badges = items.filter((i) => i.assetType === 'badge').length
+  if (badges === items.length) return 'Sub Badges'
+  if (badges) return 'Emotes & Badges'
+  return items.every((i) => i.kind === 'ych') ? 'YCH Emotes' : 'Custom Emotes'
 }
 
 /** 'badge' when the asset type mentions badges, else 'emote' (drives formatsLabel). */
