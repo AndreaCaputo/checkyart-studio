@@ -110,7 +110,7 @@ export function CommissionWizard() {
         }
       />
 
-      <div className="grid lg:grid-cols-[minmax(0,1fr)_22rem] xl:grid-cols-[minmax(0,1fr)_24rem] gap-6 items-start">
+      <div className="grid xl:grid-cols-[minmax(0,1fr)_23rem] 2xl:grid-cols-[minmax(0,1fr)_25rem] gap-6 items-start">
         <div className="grid gap-5 min-w-0">
           <Stepper current={step} onGo={go} done={done} issues={new Set(issues.map((x) => x.step))} />
 
@@ -132,13 +132,13 @@ export function CommissionWizard() {
               </Button>
             )}
           </div>
-          <div className="lg:hidden h-16" />
+          <div className="xl:hidden h-16" />
         </div>
-        <div className="hidden lg:block sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-[var(--radius-card)]">{recap}</div>
+        <div className="hidden xl:block sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-[var(--radius-card)]">{recap}</div>
       </div>
 
       {/* Compact recap for iPad portrait / phone */}
-      <div className="lg:hidden fixed inset-x-0 bottom-[4.25rem] md:bottom-0 z-20 px-3 pb-3">
+      <div className="xl:hidden fixed inset-x-0 bottom-[4.25rem] md:bottom-0 z-20 px-3 pb-3">
         {sheet && <div className="max-h-[70dvh] overflow-y-auto mb-2 rounded-[var(--radius-card)] shadow-2xl">{recap}</div>}
         <button
           type="button"

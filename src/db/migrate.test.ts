@@ -99,6 +99,14 @@ describe('v2 → v3 migration', () => {
   })
 })
 
+describe('fresh install', () => {
+  it('seeds the default categories', async () => {
+    const db = new CheckyartDB(name())
+    await db.open()
+    expect((await db.categories.orderBy('sortOrder').toArray()).map((c) => c.name)).toEqual(['YCH', 'CUSTOM', 'BADGES'])
+  })
+})
+
 describe('asset codes and integrity (v3)', () => {
   it('codes follow the service prefix, survive prefix changes and are never reused', async () => {
     const db = new CheckyartDB(name())

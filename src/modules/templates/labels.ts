@@ -10,7 +10,8 @@ export function assetTypeForItems(items: Pick<OrderItem, 'assetType' | 'kind'>[]
   const badges = items.filter((i) => i.assetType === 'badge').length
   if (badges === items.length) return 'Sub Badges'
   if (badges) return 'Emotes & Badges'
-  return items.every((i) => i.kind === 'ych') ? 'YCH Emotes' : 'Custom Emotes'
+  if (items.every((i) => i.kind === 'ych')) return 'YCH Emotes'
+  return items.every((i) => i.kind === 'custom') ? 'Custom Emotes' : 'Emotes'
 }
 
 /** 'badge' when the asset type mentions badges, else 'emote' (drives formatsLabel). */

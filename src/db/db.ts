@@ -1,5 +1,5 @@
 import Dexie, { type EntityTable } from 'dexie'
-import { migrateTablesToV3, type Tables } from './migrate'
+import { migrateTablesToV3, seedCategories, type Tables } from './migrate'
 import type {
   CatalogItem,
   Client,
@@ -67,6 +67,10 @@ export class CheckyartDB extends Dexie {
         await tx.table('counters').clear()
         await tx.table('counters').bulkPut(out.counters)
       })
+    // Fresh installs skip upgrades: seed the default categories here.
+    this.on('populate', (tx) => {
+      tx.table('categories').bulkAdd(seedCategories(new Date().toISOString()))
+    })
   }
 }
 

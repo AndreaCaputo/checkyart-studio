@@ -212,7 +212,7 @@ function ServiceAssets({ form, update, service, kind }: StepProps & { service: S
 
       {assets && assets.length === 0 ? (
         kind === 'custom' ? (
-          <FreeLines form={form} update={update} service={service} />
+          <FreeLines form={form} update={update} service={service} compact />
         ) : (
           <EmptyState
             icon={ImagePlus}
@@ -228,7 +228,7 @@ function ServiceAssets({ form, update, service, kind }: StepProps & { service: S
       ) : (
         <>
           <p className="text-xs text-ink-soft mb-2">Tocca un design per aggiungerlo; ripeterlo è consentito (es. Eating × 2).</p>
-          <div className="grid grid-cols-2 sm:grid-cols-3 2xl:grid-cols-4 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 xl:grid-cols-3 2xl:grid-cols-4 gap-3">
             {shown.map((a) => {
               const n = countOf(form.items, a.id, service.id)
               return (
