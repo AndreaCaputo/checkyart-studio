@@ -28,19 +28,23 @@ Installazione:
 
 I dati restano sul singolo dispositivo e browser: per spostarli usa Settings → Export / Import Backup.
 
-## Flusso di lavoro
+## Flusso di lavoro (2.0)
 
-1. **Catalog** → carica i design (YCH, Custom, Badges) e crea i **Services** (es. "YCH — Summer Emotes") collegando i design.
-2. **Clients** → crea il cliente (o crealo direttamente dentro la commissione).
-3. **Commissions → + New Commission** → cliente, categoria/servizio, asset, piattaforme, palette e reference. La bozza si salva da sola.
-4. **SAVE & CREATE TEMPLATE** → il Template Generator crea la tavola lavanda PNG per Procreate e ne salva le coordinate.
+1. **Dashboard** → ora locale e fuso orario, ordini recenti, scadenze, coda per servizio e Business Overview con periodo selezionabile.
+2. **Catalog → Services** → categorie (YCH / CUSTOM / BADGES), servizi con prefisso codice (es. `YSU` → YSU001, YSU002…), cover 16:9, slot, stato e ordine trascinabile. Gli asset si creano dentro il servizio o in **Catalog → Assets**; un asset può stare in più servizi e le immagini doppie vengono riconosciute.
+3. **Commissions → + New Commission** → wizard in 5 passi: Client (anche nuovo, inline), Services & Assets (carrello multi-servizio, ripetizioni ammesse), Platforms, Details & Pricing (palette, reference, deadline con fuso, Rush, Commercial, Privacy/NDA, prezzo manuale), Review. Il riepilogo resta sempre visibile e la bozza si salva da sola.
+4. **SAVE & CREATE TEMPLATE** → il Template Generator crea la tavola PNG per Procreate e ne salva le coordinate.
 5. In Procreate: importa il template come livello, disegna sopra, **nascondi il livello template** ed esporta PNG.
-6. **Auto-Slicer** → carica il PNG: celle riconosciute, disegni ritagliati e centrati su sfondo trasparente; correggi a mano se serve.
-7. **Export & Packager** → dimensioni per Twitch/Discord/YouTube, nomi automatici, ZIP.
-8. **Preview Generator** → anteprima brandizzata per il cliente.
-9. **Settings** → backup JSON completo (immagini incluse) da importare su un altro dispositivo.
+6. **Auto-Slicer** → carica il PNG: celle riconosciute, disegni ritagliati e centrati; ogni cella mantiene il suo tipo (emote o badge).
+7. **Export & Packager** → dimensioni per Twitch/Discord/YouTube, nomi automatici, ZIP. **Preview Generator** → anteprima per il cliente.
+8. **Settings** → profilo, fuso orario, regole di prezzo (Commercial %, fee NDA, Rush %), prefissi, backup JSON completo.
+
+### Aggiornare da 1.0 a 2.0
+
+Il primo avvio della 2.0 converte i dati esistenti (clienti, servizi, ordini, contatori) senza cambiare nessun codice già assegnato. La conversione è a senso unico: **prima di aggiornare esporta un backup** da Settings → Export su ogni dispositivo. Un backup della 1.0 si può sempre importare nella 2.0.
 
 ## Documentazione
 
 - [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) — stack, entità, backup, rischi tecnici, decisioni.
+- [docs/V2_BRIEF.md](docs/V2_BRIEF.md) — modello dati v3, codici, prezzi, scadenze e migrazione della 2.0.
 - [docs/AGENT_BRIEF.md](docs/AGENT_BRIEF.md) — convenzioni di sviluppo dei moduli.

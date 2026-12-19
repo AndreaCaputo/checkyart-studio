@@ -1,230 +1,289 @@
 import { useMemo, useRef, useState } from 'react'
-import { useSearchParams } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Archive, ArchiveRestore, Images, Pencil, Plus, Upload } from 'lucide-react'
+import { Images, Pencil, Plus, Upload } from 'lucide-react'
 import { db } from '@/db/db'
-import { catalogRepo } from '@/db/repos'
-import { saveFile } from '@/db/files'
-import { CATEGORY_LABEL, type CatalogItem, type Category } from '@/db/types'
+import { SERVICE_STATUS_LABEL, type AssetType, type CatalogItem, type Service, type ServiceCategory } from '@/db/types'
 import { Button } from '@/ui/Button'
-import { ConfirmDialog } from '@/ui/ConfirmDialog'
-import { Select, SearchInput } from '@/ui/Field'
+import { SearchInput, Select } from '@/ui/Field'
 import { EmptyState, Tabs, Tag, Thumb } from '@/ui/misc'
-import { useToast } from '@/ui/Toast'
-import { allTags, cleanFilename, filterCatalog, type StatusFilter } from './helpers'
-import { ItemModal } from './ItemModal'
+import { filterAssets, groupByService, membership, resolveCategoryParam, sortServices, type AssetStatusFilter } from './assets'
+import { AssetPanel, type AssetDefaults } from './AssetPanel'
+import { BulkImportPanel } from './BulkImportPanel'
+import { formatPrice } from './naming'
+import { ServiceCover, STATUS_TONE } from './parts'
 
-const CATS: Category[] = ['ych', 'custom', 'badge']
-const isCat = (v: string | null): v is Category => v === 'ych' || v === 'custom' || v === 'badge'
+type View = 'services' | 'all'
 
+/**
+ * Assets: Category → Service → Assets (grouped) or a flat searchable list.
+ * Query params: ?new=1[&category=ych|custom|badge|<id>][&service=<id>] opens creation,
+ * ?asset=<id> opens an asset, ?view=all switches view.
+ */
 export function CatalogPage() {
-  const toast = useToast()
   const [params, setParams] = useSearchParams()
-  const [category, setCategory] = useState<Category>(() => {
-    const c = params.get('category')
-    return isCat(c) ? c : 'ych'
-  })
+  const categories = useLiveQuery(() => db.categories.orderBy('sortOrder').toArray(), [], [] as ServiceCategory[])
+  const services = useLiveQuery(() => db.services.toArray(), [], [] as Service[])
+  const items = useLiveQuery(() => db.catalogItems.toArray(), [], [] as CatalogItem[])
+  const loaded = useLiveQuery(() => db.catalogItems.count().then(() => true), [], false)
+
+  const view: View = params.get('view') === 'all' ? 'all' : 'services'
   const [query, setQuery] = useState('')
-  const [tag, setTag] = useState('')
-  const [status, setStatus] = useState<StatusFilter>('active')
-  const [editing, setEditing] = useState<CatalogItem | undefined>()
-  const [adding, setAdding] = useState(params.get('new') === '1')
-  const [confirm, setConfirm] = useState<CatalogItem>()
+  const [type, setType] = useState<AssetType | 'all'>('all')
+  const [status, setStatus] = useState<AssetStatusFilter>('active')
+  const [service, setService] = useState<string>(params.get('service') && params.get('new') !== '1' ? params.get('service')! : 'all')
+  const [bulk, setBulk] = useState<File[] | null>(null)
   const [dragOver, setDragOver] = useState(false)
-  const [importing, setImporting] = useState(false)
-  const bulkInput = useRef<HTMLInputElement>(null)
+  const fileInput = useRef<HTMLInputElement>(null)
 
-  const all = useLiveQuery(() => db.catalogItems.toArray(), [], [] as CatalogItem[])
+  const member = useMemo(() => membership(services, categories), [services, categories])
+  const sortedServices = useMemo(() => sortServices(services, categories), [services, categories])
+  const filtered = useMemo(() => filterAssets(items, { query, assetType: type, status, service }, member), [items, query, type, status, service, member])
+  const grouped = useMemo(() => groupByService(categories, services, items, { visible: new Set(filtered.map((i) => i.id)) }), [categories, services, items, filtered])
 
-  const counts = useMemo(
-    () => Object.fromEntries(CATS.map((c) => [c, filterCatalog(all, { category: c, status: 'active' }).length])) as Record<Category, number>,
-    [all],
-  )
-  const inCategory = useMemo(() => all.filter((i) => i.category === category), [all, category])
-  const tags = useMemo(() => allTags(inCategory), [inCategory])
-  const shown = useMemo(
-    () => filterCatalog(all, { category, query, tag: tag || undefined, status }),
-    [all, category, query, tag, status],
-  )
+  /* ---------- panel state lives in the URL ---------- */
+  const creating = params.get('new') === '1'
+  const editingId = params.get('asset')
+  const editing = editingId ? items.find((i) => i.id === editingId) : undefined
+  const defaults: AssetDefaults = useMemo(() => {
+    const catId = resolveCategoryParam(params.get('category'), categories)
+    const svc = params.get('service')
+    const svcObj = services.find((s) => s.id === svc)
+    const isBadge = params.get('category') === 'badge' || catId === 'cat-badges'
+    return { assetType: svcObj?.assetType ?? (isBadge ? 'badge' : 'emote'), serviceIds: svcObj ? [svcObj.id] : [] }
+  }, [params, categories, services])
 
-  const clearNewParams = () => {
-    if (params.has('new') || params.has('category')) setParams({}, { replace: true })
-  }
-  const closeModal = () => {
-    setAdding(false)
-    setEditing(undefined)
-    clearNewParams()
-  }
-
-  const bulkImport = async (files: File[]) => {
-    const imgs = files.filter((f) => f.type.startsWith('image/'))
-    if (!imgs.length) return
-    setImporting(true)
-    try {
-      for (const f of imgs) {
-        const imageFileId = await saveFile(f, 'catalog', f.name)
-        await catalogRepo.create({ category, name: cleanFilename(f.name), description: '', imageFileId })
-      }
-      toast(`Importati ${imgs.length} asset in ${CATEGORY_LABEL[category]} — ora rinominali`)
-    } catch (e) {
-      toast(e instanceof Error ? e.message : 'Import non riuscito', 'error')
-    } finally {
-      setImporting(false)
+  const update = (patch: Record<string, string | null>) => {
+    const next = new URLSearchParams(params)
+    for (const [k, v] of Object.entries(patch)) {
+      if (v === null) next.delete(k)
+      else next.set(k, v)
     }
+    setParams(next, { replace: true })
   }
+  const closePanel = () => update({ new: null, asset: null, category: null, service: null })
+  const openAsset = (id: string) => update({ new: null, category: null, service: null, asset: id })
 
-  const doArchive = async (item: CatalogItem) => {
-    await catalogRepo.setArchived(item.id, item.status === 'active')
-    toast(item.status === 'active' ? 'Archiviato' : 'Ripristinato')
-    setConfirm(undefined)
-    setEditing(undefined)
-  }
-  const onToggle = (item: CatalogItem) => {
-    if (item.status === 'active') setConfirm(item)
-    else void doArchive(item)
-  }
+  const filtersActive = query || type !== 'all' || status !== 'active' || service !== 'all'
 
   return (
     <div
       onDragOver={(e) => {
+        if (creating || editing || bulk || (e.target as Element).closest?.("dialog")) return
         if (e.dataTransfer.types.includes('Files')) {
           e.preventDefault()
           setDragOver(true)
         }
       }}
-      onDragLeave={(e) => {
-        if (e.currentTarget === e.target) setDragOver(false)
-      }}
+      onDragLeave={(e) => e.currentTarget === e.target && setDragOver(false)}
       onDrop={(e) => {
+        if (creating || editing || bulk || (e.target as Element).closest?.("dialog")) return
+        if (!e.dataTransfer.files.length) return
         e.preventDefault()
         setDragOver(false)
-        void bulkImport(Array.from(e.dataTransfer.files))
+        setBulk(Array.from(e.dataTransfer.files))
       }}
-      className={`rounded-3xl transition-colors ${dragOver ? 'ring-2 ring-deep-purple ring-offset-4 bg-lavender-light/50' : ''}`}
+      className={`grid gap-6 rounded-3xl transition-colors ${dragOver ? 'ring-2 ring-deep-purple ring-offset-4 bg-lavender-light/50' : ''}`}
     >
-      <div className="flex flex-wrap items-center gap-3 mb-6">
+      <div className="flex flex-wrap items-center gap-2">
         <Tabs
-          value={category}
-          onChange={(c) => {
-            setCategory(c)
-            setTag('')
-          }}
-          options={CATS.map((c) => ({ value: c, label: CATEGORY_LABEL[c], count: counts[c] }))}
+          value={view}
+          onChange={(v) => update({ view: v === 'all' ? 'all' : null })}
+          options={[
+            { value: 'services', label: 'By service' },
+            { value: 'all', label: 'All assets', count: filtered.length },
+          ]}
         />
-      </div>
-
-      <div className="flex flex-wrap items-center gap-2 mb-6">
-        <SearchInput className="flex-1 min-w-52" value={query} onChange={setQuery} placeholder="Cerca per nome, codice, tag, descrizione…" />
-        <Select className="w-40" value={tag} onChange={(e) => setTag(e.target.value)} aria-label="Filtra per tag">
-          <option value="">Tutti i tag</option>
-          {tags.map((t) => (
-            <option key={t} value={t}>
-              #{t}
-            </option>
-          ))}
-        </Select>
-        <Select className="w-36" value={status} onChange={(e) => setStatus(e.target.value as StatusFilter)} aria-label="Stato">
-          <option value="active">Active</option>
-          <option value="archived">Archived</option>
-          <option value="all">All</option>
-        </Select>
-        <Button variant="secondary" icon={<Upload className="size-4" />} onClick={() => bulkInput.current?.click()} disabled={importing}>
-          {importing ? 'Importo…' : 'Bulk import'}
+        <div className="flex-1" />
+        <Button variant="secondary" icon={<Upload className="size-4" />} onClick={() => fileInput.current?.click()}>
+          Upload designs
         </Button>
-        <Button icon={<Plus className="size-4" />} onClick={() => setAdding(true)}>
-          Add Catalog Asset
+        <Button icon={<Plus className="size-4" />} onClick={() => update({ new: '1', asset: null })}>
+          New Asset
         </Button>
         <input
-          ref={bulkInput}
+          ref={fileInput}
           type="file"
           accept="image/*"
           multiple
           className="hidden"
           onChange={(e) => {
-            void bulkImport(Array.from(e.target.files ?? []))
+            const f = Array.from(e.target.files ?? [])
             e.target.value = ''
+            if (f.length) setBulk(f)
           }}
         />
       </div>
 
-      {shown.length === 0 ? (
+      <div className="card p-3 flex flex-wrap items-center gap-2">
+        <SearchInput className="flex-1 min-w-52" value={query} onChange={setQuery} placeholder="Cerca per nome, codice, note o servizio…" />
+        <Select className="!w-36" value={type} onChange={(e) => setType(e.target.value as AssetType | 'all')} aria-label="Tipo">
+          <option value="all">Tutti i tipi</option>
+          <option value="emote">Emotes</option>
+          <option value="badge">Badges</option>
+        </Select>
+        <Select className="!w-36" value={status} onChange={(e) => setStatus(e.target.value as AssetStatusFilter)} aria-label="Stato">
+          <option value="active">Active</option>
+          <option value="archived">Archived</option>
+          <option value="all">Tutti gli stati</option>
+        </Select>
+        <Select className="!w-52" value={service} onChange={(e) => setService(e.target.value)} aria-label="Servizio">
+          <option value="all">Tutti i servizi</option>
+          <option value="none">Senza servizio</option>
+          {sortedServices.map((s) => (
+            <option key={s.id} value={s.id}>
+              {s.name}
+              {s.status !== 'open' ? ` (${SERVICE_STATUS_LABEL[s.status]})` : ''}
+            </option>
+          ))}
+        </Select>
+        {filtersActive && (
+          <Button
+            variant="ghost"
+            onClick={() => {
+              setQuery('')
+              setType('all')
+              setStatus('active')
+              setService('all')
+            }}
+          >
+            Reset
+          </Button>
+        )}
+      </div>
+
+      {!loaded ? (
+        <p className="text-sm text-ink-soft">Caricamento…</p>
+      ) : items.length === 0 ? (
         <EmptyState
           icon={Images}
-          title={all.length === 0 ? 'Il tuo catalogo è vuoto' : 'Nessun asset trovato'}
-          description={
-            all.length === 0
-              ? `Trascina qui più immagini per creare una bozza per ognuna in ${CATEGORY_LABEL[category]}, oppure aggiungi un asset.`
-              : 'Prova a cambiare ricerca, tag o stato.'
-          }
-          action={<Button onClick={() => setAdding(true)}>Add Catalog Asset</Button>}
+          title="Il tuo catalogo è vuoto"
+          description="Trascina qui le immagini dei tuoi design (un asset per immagine) oppure crea un asset. Potrai collegarlo a uno o più servizi."
+          action={<Button onClick={() => update({ new: '1' })}>New Asset</Button>}
         />
+      ) : filtered.length === 0 ? (
+        <EmptyState icon={Images} title="Nessun asset trovato" description="Prova a cambiare ricerca o filtri." />
+      ) : view === 'all' ? (
+        <AssetGrid items={filtered} member={member} onOpen={openAsset} />
       ) : (
-        <div className="grid gap-5 grid-cols-2 md:grid-cols-3 xl:grid-cols-4">
-          {shown.map((item) => (
-            <article key={item.id} className={`card overflow-hidden group ${item.status === 'archived' ? 'opacity-70' : ''}`}>
-              <button type="button" onClick={() => setEditing(item)} className="block w-full text-left" aria-label={`Modifica ${item.name}`}>
-                <div className="aspect-square bg-lavender-light p-3 relative">
-                  <Thumb fileId={item.imageFileId} alt={item.name} className="size-full !rounded-2xl !bg-transparent" />
-                  <span className="absolute top-2 left-2 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-bold tracking-wide text-deep-purple">
-                    {item.code}
-                  </span>
-                  {item.status === 'archived' && (
-                    <span className="absolute top-2 right-2 rounded-full bg-ink/70 px-2 py-0.5 text-xs text-white">Archived</span>
-                  )}
-                </div>
-                <div className="p-3.5">
-                  <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-semibold leading-tight truncate">{item.name}</h3>
-                    {item.price !== undefined && <span className="text-sm font-bold text-deep-purple shrink-0">€{item.price}</span>}
-                  </div>
-                  {item.tags.length > 0 && (
-                    <div className="flex flex-wrap gap-1 mt-2">
-                      {item.tags.slice(0, 3).map((t) => (
-                        <Tag key={t} tone="plain">
-                          #{t}
-                        </Tag>
-                      ))}
-                      {item.tags.length > 3 && <Tag tone="plain">+{item.tags.length - 3}</Tag>}
+        <div className="grid gap-10">
+          {grouped.groups.map((g) => (
+            <section key={g.category?.id ?? 'none'} className="grid gap-5">
+              <h3 className="text-sm font-bold uppercase tracking-[0.18em] text-deep-purple">
+                ({g.category?.name ?? 'Senza categoria'}){g.category?.archived && <span className="ml-2 text-ink-soft normal-case tracking-normal">archiviata</span>}
+              </h3>
+              {g.services.map(({ service: s, items: list }) => (
+                <div key={s.id} className="grid gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
+                    <ServiceCover service={s} className="w-20" />
+                    <div className="flex-1 min-w-48">
+                      <p className="font-display text-xl font-semibold leading-tight">{s.name}</p>
+                      <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-ink-soft">
+                        <span className={`rounded-full px-2 py-0.5 font-semibold ${STATUS_TONE[s.status]}`}>{SERVICE_STATUS_LABEL[s.status]}</span>
+                        <span className="font-bold text-deep-purple tracking-wider">{s.prefix}</span>
+                        <span>
+                          {list.length}
+                          {list.length !== s.catalogItemIds.length ? ` di ${s.catalogItemIds.length}` : ''} design
+                        </span>
+                        {s.price !== undefined && <span>· {formatPrice(s.price)}/asset</span>}
+                      </p>
                     </div>
-                  )}
+                    <Link
+                      to={`/catalog/services/${s.id}`}
+                      className="inline-flex items-center gap-1.5 rounded-full px-3.5 min-h-11 text-sm font-semibold text-deep-purple bg-lavender-light hover:bg-lavender"
+                    >
+                      <Pencil className="size-4" /> Edit service
+                    </Link>
+                    <Button variant="ghost" icon={<Plus className="size-4" />} onClick={() => update({ new: '1', asset: null, service: s.id })}>
+                      Add asset
+                    </Button>
+                  </div>
+                  <AssetGrid items={list} member={member} onOpen={openAsset} hideServiceId={s.id} />
                 </div>
-              </button>
-              <div className="flex gap-1 px-2.5 pb-2.5">
-                <Button size="sm" variant="ghost" icon={<Pencil className="size-4" />} onClick={() => setEditing(item)}>
-                  Edit
-                </Button>
-                <Button
-                  size="sm"
-                  variant="ghost"
-                  icon={item.status === 'active' ? <Archive className="size-4" /> : <ArchiveRestore className="size-4" />}
-                  onClick={() => onToggle(item)}
-                >
-                  {item.status === 'active' ? 'Archive' : 'Restore'}
-                </Button>
-              </div>
-            </article>
+              ))}
+            </section>
           ))}
+          {grouped.unassigned.length > 0 && (
+            <section className="grid gap-3">
+              <h3 className="text-sm font-bold uppercase tracking-[0.18em] text-ink-soft">(Senza servizio)</h3>
+              <p className="text-xs text-ink-soft -mt-1">Asset non collegati a nessun servizio: aprili per associarli.</p>
+              <AssetGrid items={grouped.unassigned} member={member} onOpen={openAsset} />
+            </section>
+          )}
         </div>
       )}
 
-      <ItemModal
-        open={adding || !!editing}
-        item={editing}
-        defaultCategory={category}
-        onClose={closeModal}
-        onArchiveToggle={onToggle}
+      <AssetPanel
+        open={creating || !!editing}
+        asset={editing}
+        defaults={defaults}
+        items={items}
+        services={sortedServices}
+        categories={categories}
+        memberIds={editing ? (member.get(editing.id) ?? []).map((s) => s.id) : []}
+        onClose={closePanel}
+        onOpenAsset={openAsset}
       />
-      <ConfirmDialog
-        open={!!confirm}
-        title="Archiviare questo asset?"
-        confirmLabel="Archivia"
-        onConfirm={() => confirm && doArchive(confirm)}
-        onCancel={() => setConfirm(undefined)}
-      >
-        <p>
-          <b>{confirm?.name}</b> ({confirm?.code}) non comparirà più tra gli asset attivi, ma resterà nei servizi e nello storico. Potrai ripristinarlo.
-        </p>
-      </ConfirmDialog>
+      <BulkImportPanel
+        open={!!bulk}
+        initialFiles={bulk ?? []}
+        defaultServiceIds={service !== 'all' && service !== 'none' ? [service] : []}
+        items={items}
+        services={sortedServices}
+        categories={categories}
+        onClose={() => setBulk(null)}
+      />
+    </div>
+  )
+}
+
+function AssetGrid({
+  items,
+  member,
+  onOpen,
+  hideServiceId,
+}: {
+  items: CatalogItem[]
+  member: Map<string, Service[]>
+  onOpen: (id: string) => void
+  hideServiceId?: string
+}) {
+  return (
+    <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
+      {items.map((i) => {
+        const svcs = (member.get(i.id) ?? []).filter((s) => s.id !== hideServiceId)
+        return (
+          <button
+            type="button"
+            key={i.id}
+            onClick={() => onOpen(i.id)}
+            className={`card overflow-hidden text-left transition-colors hover:border-soft-purple focus-visible:border-deep-purple ${i.status === 'archived' ? 'opacity-65' : ''}`}
+          >
+            <div className="relative aspect-square bg-lavender-light p-2.5">
+              <Thumb fileId={i.imageFileId} alt={i.name} className="size-full !bg-transparent" />
+              <span className="absolute top-2 left-2 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-bold tracking-wide text-deep-purple">{i.code}</span>
+              {i.status === 'archived' && <span className="absolute top-2 right-2 rounded-full bg-ink/70 px-2 py-0.5 text-[11px] text-white">Archived</span>}
+            </div>
+            <div className="p-3 grid gap-1.5">
+              <p className="font-semibold leading-snug">{i.name}</p>
+              <div className="flex flex-wrap gap-1">
+                {i.assetType === 'badge' && <Tag tone="sky">Badge</Tag>}
+                {i.price !== undefined && <Tag tone="butter">{formatPrice(i.price)}</Tag>}
+                {hideServiceId
+                  ? svcs.length > 0 && <Tag tone="plain">+{svcs.length} servizi</Tag>
+                  : svcs.length === 0
+                    ? <Tag tone="plain">Nessun servizio</Tag>
+                    : svcs.slice(0, 2).map((s) => (
+                        <Tag key={s.id} tone="peach">
+                          {s.name}
+                        </Tag>
+                      ))}
+                {!hideServiceId && svcs.length > 2 && <Tag tone="plain">+{svcs.length - 2}</Tag>}
+              </div>
+            </div>
+          </button>
+        )
+      })}
     </div>
   )
 }

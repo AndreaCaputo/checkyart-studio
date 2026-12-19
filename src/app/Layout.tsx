@@ -1,4 +1,5 @@
-import { NavLink, Outlet } from 'react-router-dom'
+import { NavLink, Outlet, useLocation } from 'react-router-dom'
+import { PageErrorBoundary } from './PageErrorBoundary'
 import { LayoutDashboard, ClipboardList, Users, Images, Wrench, Settings } from 'lucide-react'
 import type { ComponentType } from 'react'
 
@@ -30,6 +31,7 @@ function Logo() {
 }
 
 export function Layout() {
+  const location = useLocation()
   return (
     <div className="min-h-dvh flex flex-col">
       <header className="sticky top-0 z-30 bg-canvas/85 backdrop-blur-md border-b border-line">
@@ -55,7 +57,9 @@ export function Layout() {
       </header>
 
       <main className="flex-1 mx-auto w-full max-w-7xl px-4 sm:px-6 py-8 pb-28 md:pb-12">
-        <Outlet />
+        <PageErrorBoundary key={location.pathname}>
+          <Outlet />
+        </PageErrorBoundary>
       </main>
 
       {/* Compact touch-friendly tab bar for small screens */}

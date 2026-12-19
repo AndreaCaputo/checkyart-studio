@@ -1,11 +1,12 @@
 import { useMemo, useState } from 'react'
+import { formatEUR } from '@/lib/pricing'
+import { daysRemaining, dueLabel } from '@/lib/time'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ClipboardList, Plus } from 'lucide-react'
 import { db } from '@/db/db'
 import {
   ACTIVE_STATUSES,
-  CATEGORY_LABEL,
   COMPLETED_STATUSES,
   PENDING_STATUSES,
   PLATFORM_LABEL,
@@ -15,7 +16,7 @@ import {
 import { formatDate } from '@/lib/download'
 import { Button } from '@/ui/Button'
 import { SearchInput } from '@/ui/Field'
-import { EmptyState, StatusPill, Tabs, Thumb } from '@/ui/misc'
+import { EmptyState, StatusPill, Tabs, Tag, Thumb } from '@/ui/misc'
 import { PageHeader } from '@/ui/PageHeader'
 
 type Filter = 'all' | 'pending' | 'active' | 'completed' | 'archived'
@@ -60,7 +61,7 @@ export function CommissionsList() {
     if (filter === 'all' ? o.status === 'archived' : !FILTER_STATUSES[filter].includes(o.status)) return false
     if (!q.trim()) return true
     const c = clients?.get(o.clientId)
-    const hay = `${o.code} ${c?.displayName ?? ''} ${c?.username ?? ''} ${c?.code ?? ''} ${o.items.map((i) => i.name).join(' ')}`
+    const hay = `${o.code} ${c?.name ?? ''} ${c?.code ?? ''} ${o.items.map((i) => i.name).join(' ')}`
     return hay.toLowerCase().includes(q.trim().toLowerCase())
   })
 
@@ -117,15 +118,26 @@ export function CommissionsList() {
                   <Thumb fileId={thumbs?.get(o.id)} className="size-14" fit="cover" />
                   <div className="min-w-0 flex-1 grid sm:grid-cols-[1.3fr_1fr_auto] gap-x-4 gap-y-1 items-center">
                     <div className="min-w-0">
-                      <p className="font-semibold truncate">{c?.displayName ?? 'Cliente rimosso'}</p>
+                      <p className="font-semibold">{c?.name ?? 'Cliente rimosso'}</p>
                       <p className="text-xs text-ink-soft">
                         <span className="font-mono text-deep-purple">{o.code}</span> · {formatDate(o.createdAt)}
                       </p>
                     </div>
-                    <p className="text-sm text-ink-soft truncate">
-                      {o.items.length} × {CATEGORY_LABEL[o.category]}
-                      {o.platforms.length > 0 && ` · ${o.platforms.map((p) => PLATFORM_LABEL[p]).join(', ')}`}
-                    </p>
+                    <div className="text-sm text-ink-soft">
+                      <p>
+                        {[...new Set(o.items.map((i) => i.serviceName))].join(' + ') || '—'}
+                      </p>
+                      <p className="text-xs">
+                        {o.items.length} asset · {formatEUR(o.totalPrice)}
+                        {o.platforms.length > 0 && ` · ${o.platforms.map((p) => PLATFORM_LABEL[p]).join(', ')}`}
+                      </p>
+                      {(o.deadline || o.rush !== 'standard') && (
+                        <p className="mt-1 flex flex-wrap gap-1">
+                          {o.deadline && !['completed', 'delivered', 'archived'].includes(o.status) && <Tag tone={daysRemaining(o.deadline) < 0 ? 'rose' : daysRemaining(o.deadline) <= 7 ? 'butter' : 'plain'}>{dueLabel(daysRemaining(o.deadline)).label}</Tag>}
+                          {o.rush && o.rush !== 'standard' && <Tag tone="peach">Rush</Tag>}
+                        </p>
+                      )}
+                    </div>
                     <StatusPill status={o.status} />
                   </div>
                 </Link>

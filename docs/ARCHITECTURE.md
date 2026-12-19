@@ -24,19 +24,41 @@ Fase 1 (Artist Workspace): PWA offline-first, nessun account, nessun backend.
 - **Binari solo nella tabella `files`** (Blob + mime + dimensioni), referenziati per ID. Le liste non caricano mai immagini inline.
 - **Archiviazione ≠ cancellazione**: clienti, asset e ordini hanno stato/flag `archived`; lo storico resta.
 
-## Entità (tabelle Dexie)
+## Entità (tabelle Dexie, schema v3 — app 2.0)
+
+Gerarchia del catalogo: **categoria → servizio (collezione) → asset**. Un asset può stare in più servizi.
 
 | Tabella | Contenuto principale |
 |---|---|
-| `clients` | id, code, username, displayName, platform, email?, discord?, notes, archived |
-| `catalogItems` | id, code, category (`ych` \| `custom` \| `badge`), name, description, price?, tags[], status, imageFileId? |
-| `services` | id, code, category, name, description, price?, catalogItemIds[] (es. "YCH — Summer Emotes") |
-| `orders` | id, code, clientId, status, category, serviceId?, items[] (asset richiesti), badgeTiers[], platforms[], palette[], referenceFileIds[], notes, templateIds[], generatedFileIds[], totalPrice? |
-| `templates` | id, code, orderId?, canvas W×H, background, cells[] (rect in px + code + nome + label rect), header/footer, presetId? — **è ciò che usa lo Smart Slicer** |
+| `categories` | id, name (YCH, CUSTOM, BADGES…), kind (`ych` \| `custom` → switch del wizard), sortOrder, archived |
+| `services` | id, code (SRV-001), categoryId, name, description, price? (per asset), assetType (`emote` \| `badge`), **prefix** (codici asset, es. YSU), catalogItemIds[] ordinati, coverFileId?, status (`open` \| `closed` \| `draft` \| `archived`), sortOrder, slots? |
+| `catalogItems` | id, **code stabile** (YSU001), assetType, name, description, notes, price? (override opzionale), tags[], status, imageFileId? |
+| `clients` | id, code, **name** (nome/handle), links { vgen?, twitch?, instagram?, other[] }, discord?, email?, notes, archived |
+| `orders` | id, code, clientId, status, **items[] = carrello** (ogni riga: serviceId, serviceName, assetType, kind, **unitPrice** snapshot, code, name, tier?), platforms[], palette[], referenceFileIds[], notes, deadline? { date, tz }, rush, commercial, privacy { option, notes }, **pricingRules** (snapshot), priceOverride?, totalPrice (totale finale), statusHistory[], templateIds[], generatedFileIds[] |
+| `templates` | id, code, orderId?, settings, cells[] (rect + code + nome + itemId) — **è ciò che usa lo Smart Slicer** |
+| `sliceSets` | output dell'Auto-Slicer (master 448 px), letto da Export e Preview; assetType **per asset** |
+| `palettes` | palette salvate (libreria o profilo cliente con clientId) |
 | `presets` | id, kind (`template` \| `export`), name, data |
-| `files` | id, blob, mime, name, width?, height?, kind |
-| `settings` | key/value (prefissi codici, formati export, ecc.) |
-| `counters` | key → valore progressivo |
+| `files` | id, blob, mime, name, width?, height?, kind, **hash** (contenuto, per i doppioni) |
+| `settings` | key/value: codePrefixes, artistProfile (nome, timezone IANA, bio, link), pricingRules, exportNaming… |
+| `counters` | key → valore progressivo (`client\|CLT-`, `asset\|YSU`, …) |
+
+### Codici
+
+- **Asset**: PREFISSO DEL SERVIZIO + numero (`YSU001`). Il codice si riserva solo al salvataggio (`nextAssetCode`); l'anteprima usa `peekAssetCode`. I contatori salgono soltanto: eliminare un asset non libera il codice. Cambiare il prefisso di un servizio o spostare un asset non cambia i codici esistenti. Prefissi: 2–6 lettere maiuscole, unici tra i servizi non archiviati e diversi dai prefissi di clienti/ordini/template/servizi.
+- Codice asset, codice commissione (ORD-0001) e prefisso del servizio sono campi separati.
+
+### Prezzi (src/lib/pricing.ts)
+
+`base = Σ unitPrice` · `commercial = base × commercialPct` · `privacy = ndaFee` (fisso, solo NDA) · `rush = (base + commercial) × rushPct` · `total = base + commercial + privacy + rush`. Il prezzo manuale sostituisce il totale ma il dettaglio resta. Ogni ordine conserva le regole (`pricingRules`) e i prezzi riga (`unitPrice`) del momento in cui è stato creato: cambiare prezzi o percentuali non tocca gli ordini esistenti. Esempio: 100 + 100% + NDA 100 + Rush 50% = **€400**.
+
+### Scadenze (src/lib/time.ts)
+
+Deadline = data di calendario + fuso IANA dell'artista. I giorni rimanenti confrontano date di calendario in quel fuso (mai +24 h in millisecondi), quindi l'ora legale non sposta le scadenze. Rush e deadline incoerenti mostrano un avviso, senza modifiche automatiche.
+
+### Migrazione v2 → v3 (src/db/migrate.ts)
+
+Funzioni pure usate sia dall'upgrade Dexie sia dall'import di backup formato 1: categorie seed (YCH/CUSTOM/BADGES con id fissi), servizi con prefisso (quello già usato dai loro asset, altrimenti il default di categoria) e stato `open`/`archived`, asset con assetType, clienti con `name`, righe ordine con snapshot del servizio e prezzo, vecchio `totalPrice` → `priceOverride`, contatori asset = max(vecchio contatore, numero più alto già usato). Nessun codice rinominato. Gli hash dei file vecchi si calcolano dopo l'avvio (`backfillFileHashes`). Testata in `src/db/migrate.test.ts` con un database v2 reale.
 
 ### Stati ordine
 
@@ -46,7 +68,7 @@ Dashboard: **Active** = `in_progress` + `ready_for_review`; **Pending** = `draft
 
 ## Backup
 
-- Formato: **JSON versionato** (`format: "checkyart-backup"`, `formatVersion`, `appVersion`, `exportedAt`, `tables{...}`, `files[]` con Blob in base64).
+- Formato: **JSON versionato** (formatVersion 2 da app 2.0; i backup formato 1 vengono migrati all'import; `format: "checkyart-backup"`, `formatVersion`, `appVersion`, `exportedAt`, `tables{...}`, `files[]` con Blob in base64).
 - Costruito come `Blob` a parti (un file alla volta), non un unico `JSON.stringify` gigante.
 - Import: validazione completa → riepilogo e conferma → (consigliato) download del backup attuale → scrittura in **un'unica transazione Dexie** (tutto o niente).
 - Nessuna sincronizzazione automatica: in Fase 1 si passa da un dispositivo all'altro con export/import.

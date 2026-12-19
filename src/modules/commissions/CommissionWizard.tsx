@@ -1,35 +1,70 @@
-import { useState } from 'react'
+import { useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
-import { ChevronUp, Trash2 } from 'lucide-react'
+import { useLiveQuery } from 'dexie-react-hooks'
+import { ArrowLeft, ArrowRight, CheckCircle2, ChevronUp, Sparkles, Trash2 } from 'lucide-react'
 import { ordersRepo } from '@/db/repos'
+import { getExportSpecs } from '@/modules/export/platformSpecs'
+import { formatEUR, priceOrder } from '@/lib/pricing'
 import { Button } from '@/ui/Button'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { PageHeader } from '@/ui/PageHeader'
+import { Swatch, Thumb } from '@/ui/misc'
 import { useToast } from '@/ui/Toast'
-import { validateOrder } from './logic'
+import { STEPS, platformOptions, stepIndex, validateOrder, type StepKey } from './logic'
 import { Recap } from './Recap'
-import { StepAssets, StepCategory, StepClient, StepPlatforms, StepReferences } from './steps'
+import { Stepper } from './Stepper'
+import { StepClient } from './StepClient'
+import { StepAssets } from './StepAssets'
+import { StepPlatforms } from './StepPlatforms'
+import { StepDetails } from './StepDetails'
 import { useOrderDraft } from './useOrderDraft'
 
 /**
- * "+ New Commission" (and edit). Desktop: ~70% steps / ~30% sticky recap.
- * iPad/phone: recap in a bottom sheet toggled from a summary bar.
+ * "New Commission" (and edit): horizontal stepper, one step at a time, recap fixed
+ * on the right on desktop and in a bottom sheet on iPad/phone. The step lives in the
+ * URL (?step=) and the draft autosaves, so refresh/back never lose anything.
  */
 export function CommissionWizard() {
   const { id } = useParams()
-  const [params] = useSearchParams()
+  const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
   const toast = useToast()
   const { form, order, update, flush, saving, orderId } = useOrderDraft(id, params.get('client') ?? undefined)
-  const [allowDuplicates, setAllowDuplicates] = useState(false)
+  const specs = useLiveQuery(() => getExportSpecs(), [])
   const [busy, setBusy] = useState(false)
   const [sheet, setSheet] = useState(false)
   const [confirmDelete, setConfirmDelete] = useState(false)
 
+  const step = STEPS[stepIndex(params.get('step'))].key
+  const options = useMemo(() => (form && specs ? platformOptions(form.items, specs) : []), [form, specs])
+  const issues = form ? validateOrder(form, specs ? options : undefined) : []
+
   if (!form) return <p className="text-ink-soft">Caricamento…</p>
 
+  const go = (k: StepKey) => {
+    setSheet(false)
+    setParams(
+      (p) => {
+        p.set('step', k)
+        return p
+      },
+      { replace: true },
+    )
+    window.scrollTo({ top: 0, behavior: 'smooth' })
+  }
+  const i = stepIndex(step)
+  const done = new Set<StepKey>(
+    STEPS.filter((s) => {
+      if (s.key === 'client') return !!form.clientId
+      if (s.key === 'assets') return form.items.length > 0
+      if (s.key === 'platforms') return form.items.length > 0 && !issues.some((x) => x.step === 'platforms')
+      if (s.key === 'details') return stepIndex(step) > 3
+      return false
+    }).map((s) => s.key),
+  )
+
   async function save(thenTemplate: boolean) {
-    if (!form || validateOrder(form).length) return
+    if (!form || issues.length) return
     setBusy(true)
     try {
       const savedId = await flush()
@@ -48,21 +83,24 @@ export function CommissionWizard() {
   const recap = (
     <Recap
       form={form}
+      update={update}
       saving={saving}
       orderCode={order?.code}
+      options={options}
+      issues={issues}
       busy={busy}
-      onTotalChange={(v) => update({ totalPrice: v })}
+      onGo={go}
       onSave={() => save(false)}
       onSaveAndTemplate={() => save(true)}
     />
   )
+  const total = priceOrder(form).total
 
   return (
     <>
       <PageHeader
         eyebrow={order ? `Commissions · ${order.code}` : 'Commissions'}
         title={id ? 'Edit Commission' : 'New Commission'}
-        description="Ogni modifica viene salvata automaticamente come bozza appena scegli il cliente."
         actions={
           order?.status === 'draft' && (
             <Button variant="ghost" icon={<Trash2 className="size-4" />} onClick={() => setConfirmDelete(true)}>
@@ -72,23 +110,36 @@ export function CommissionWizard() {
         }
       />
 
-      <div className="grid lg:grid-cols-[minmax(0,7fr)_minmax(0,3fr)] gap-6 items-start">
+      <div className="grid xl:grid-cols-[minmax(0,1fr)_23rem] 2xl:grid-cols-[minmax(0,1fr)_25rem] gap-6 items-start">
         <div className="grid gap-5 min-w-0">
-          <StepClient form={form} update={update} />
-          <StepCategory form={form} update={update} />
-          <StepAssets form={form} update={update} allowDuplicates={allowDuplicates} setAllowDuplicates={setAllowDuplicates} />
-          <StepPlatforms form={form} update={update} />
-          <StepReferences form={form} update={update} orderId={orderId} />
-          <div className="lg:hidden h-16" />
+          <Stepper current={step} onGo={go} done={done} issues={new Set(issues.map((x) => x.step))} />
+
+          {step === 'client' && <StepClient form={form} update={update} />}
+          {step === 'assets' && <StepAssets form={form} update={update} />}
+          {step === 'platforms' && <StepPlatforms form={form} update={update} />}
+          {step === 'details' && <StepDetails form={form} update={update} orderId={orderId} />}
+          {step === 'review' && (
+            <Review form={form} issues={issues} onGo={go} busy={busy} onSave={() => save(false)} onSaveAndTemplate={() => save(true)} />
+          )}
+
+          <div className="flex items-center justify-between gap-3">
+            <Button variant="ghost" icon={<ArrowLeft className="size-4" />} disabled={i === 0} onClick={() => go(STEPS[i - 1].key)}>
+              Indietro
+            </Button>
+            {i < STEPS.length - 1 && (
+              <Button onClick={() => go(STEPS[i + 1].key)} disabled={step === 'client' && !form.clientId}>
+                {STEPS[i + 1].label} <ArrowRight className="size-4 ml-1" />
+              </Button>
+            )}
+          </div>
+          <div className="xl:hidden h-16" />
         </div>
-        <div className="hidden lg:block sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-[var(--radius-card)]">{recap}</div>
+        <div className="hidden xl:block sticky top-24 max-h-[calc(100dvh-7rem)] overflow-y-auto rounded-[var(--radius-card)]">{recap}</div>
       </div>
 
-      {/* Compact recap for iPad / phone */}
-      <div className="lg:hidden fixed inset-x-0 bottom-[4.25rem] md:bottom-0 z-20 px-3 pb-3">
-        {sheet && (
-          <div className="max-h-[70dvh] overflow-y-auto mb-2 rounded-[var(--radius-card)] shadow-2xl">{recap}</div>
-        )}
+      {/* Compact recap for iPad portrait / phone */}
+      <div className="xl:hidden fixed inset-x-0 bottom-[4.25rem] md:bottom-0 z-20 px-3 pb-3">
+        {sheet && <div className="max-h-[70dvh] overflow-y-auto mb-2 rounded-[var(--radius-card)] shadow-2xl">{recap}</div>}
         <button
           type="button"
           onClick={() => setSheet((s) => !s)}
@@ -96,7 +147,7 @@ export function CommissionWizard() {
           className="w-full card flex items-center justify-between gap-3 px-4 h-14 bg-deep-purple text-white border-deep-purple"
         >
           <span className="text-sm font-semibold">
-            Recap · {form.items.length} asset · {form.platforms.length} piattaforme
+            Recap · {form.items.length} asset · {formatEUR(total)}
           </span>
           <ChevronUp className={`size-5 transition-transform ${sheet ? 'rotate-180' : ''}`} />
         </button>
@@ -117,5 +168,86 @@ export function CommissionWizard() {
         <p>La bozza e le sue reference verranno eliminate definitivamente.</p>
       </ConfirmDialog>
     </>
+  )
+}
+
+function Review({
+  form,
+  issues,
+  onGo,
+  busy,
+  onSave,
+  onSaveAndTemplate,
+}: {
+  form: NonNullable<ReturnType<typeof useOrderDraft>['form']>
+  issues: ReturnType<typeof validateOrder>
+  onGo: (k: StepKey) => void
+  busy: boolean
+  onSave: () => void
+  onSaveAndTemplate: () => void
+}) {
+  return (
+    <section className="card p-5 sm:p-6 grid gap-5">
+      <div>
+        <h2 className="text-xl font-semibold">Review</h2>
+        <p className="text-sm text-ink-soft">Controlla il recap, poi salva la commissione o crea subito il template per Procreate.</p>
+      </div>
+      {issues.length ? (
+        <ul className="grid gap-2">
+          {issues.map((x) => (
+            <li key={x.message} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-butter/60 px-4 py-3 text-sm text-butter-ink">
+              {x.message}
+              <Button size="sm" variant="ghost" onClick={() => onGo(x.step)}>
+                Vai a {STEPS.find((s) => s.key === x.step)?.label}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      ) : (
+        <p className="flex items-center gap-2 rounded-2xl bg-mint/70 px-4 py-3 text-sm text-mint-ink font-semibold">
+          <CheckCircle2 className="size-5" /> Tutto pronto.
+        </p>
+      )}
+      {(form.palette.length > 0 || form.referenceFileIds.length > 0 || form.notes) && (
+        <div className="grid sm:grid-cols-2 gap-4">
+          {form.palette.length > 0 && (
+            <div>
+              <h3 className="text-sm font-semibold mb-2">Palette</h3>
+              <ul className="flex flex-wrap gap-2">
+                {form.palette.map((c) => (
+                  <li key={c.id} className="flex items-center gap-1.5 rounded-full bg-canvas pr-2.5 text-xs">
+                    <Swatch hex={c.hex} size="size-6" /> <span className="font-mono">{c.hex}</span> {c.name}
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+          {form.referenceFileIds.length > 0 && (
+            <div>
+              <h3 className="text-sm font-semibold mb-2">Reference</h3>
+              <div className="flex flex-wrap gap-2">
+                {form.referenceFileIds.map((id) => (
+                  <Thumb key={id} fileId={id} className="size-16" fit="cover" />
+                ))}
+              </div>
+            </div>
+          )}
+          {form.notes && (
+            <div className="sm:col-span-2">
+              <h3 className="text-sm font-semibold mb-1">Note</h3>
+              <p className="text-sm text-ink-soft whitespace-pre-line">{form.notes}</p>
+            </div>
+          )}
+        </div>
+      )}
+      <div className="flex flex-wrap gap-2">
+        <Button size="lg" icon={<Sparkles className="size-4" />} disabled={issues.length > 0 || busy} onClick={onSaveAndTemplate}>
+          SAVE &amp; CREATE TEMPLATE
+        </Button>
+        <Button size="lg" variant="secondary" disabled={issues.length > 0 || busy} onClick={onSave}>
+          Salva commissione
+        </Button>
+      </div>
+    </section>
   )
 }

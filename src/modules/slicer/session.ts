@@ -86,7 +86,7 @@ export function defaultGrid(imgW: number, imgH: number): GridSpec {
 }
 
 export function resolveAssetType(template?: Template, order?: Order): 'emote' | 'badge' {
-  if (order?.category === 'badge') return 'badge'
+  if (order?.items.length && order.items.every((i) => i.assetType === 'badge')) return 'badge'
   if (template && /badge/i.test(template.settings.assetType)) return 'badge'
   return 'emote'
 }
@@ -113,6 +113,12 @@ export function detectOptions(s: SlicerSettings, template?: Template): DetectOpt
     backgroundColors: backgroundColorsFor(template),
     autoBackground: !template,
   }
+}
+
+/** Per-cell type: the order line's own type when known (a cart can mix emotes and badges). */
+export function cellAssetType(itemId: UUID | undefined, template?: Template, order?: Order): 'emote' | 'badge' {
+  const line = itemId ? order?.items.find((i) => i.id === itemId) : undefined
+  return line?.assetType ?? resolveAssetType(template, order)
 }
 
 /** Cells that will be exported: included, processed and not empty. */

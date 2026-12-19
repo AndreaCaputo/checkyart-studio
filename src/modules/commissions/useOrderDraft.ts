@@ -1,24 +1,43 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { useNavigate } from 'react-router-dom'
 import { emptyOrderData, ordersRepo } from '@/db/repos'
+import { getPricingRules } from '@/db/settings'
+import { priceOrder } from '@/lib/pricing'
 import type { Order, UUID } from '@/db/types'
 
 export type OrderForm = Pick<
   Order,
-  'clientId' | 'category' | 'serviceId' | 'items' | 'platforms' | 'palette' | 'referenceFileIds' | 'notes' | 'totalPrice'
+  | 'clientId'
+  | 'items'
+  | 'platforms'
+  | 'palette'
+  | 'referenceFileIds'
+  | 'notes'
+  | 'deadline'
+  | 'rush'
+  | 'commercial'
+  | 'privacy'
+  | 'pricingRules'
+  | 'priceOverride'
 >
 
 const FIELDS: (keyof OrderForm)[] = [
   'clientId',
-  'category',
-  'serviceId',
   'items',
   'platforms',
   'palette',
   'referenceFileIds',
   'notes',
-  'totalPrice',
+  'deadline',
+  'rush',
+  'commercial',
+  'privacy',
+  'pricingRules',
+  'priceOverride',
 ]
+
+/** What gets written: the form plus the final total, kept in sync for listings/stats. */
+const toRecord = (f: OrderForm) => ({ ...f, totalPrice: f.items.length ? priceOrder(f).total : f.priceOverride })
 
 function pick(o: Order): OrderForm {
   return Object.fromEntries(FIELDS.map((k) => [k, o[k]])) as OrderForm
@@ -31,13 +50,29 @@ function pick(o: Order): OrderForm {
  */
 export function useOrderDraft(orderId: UUID | undefined, initialClientId?: UUID) {
   const navigate = useNavigate()
-  const [form, setForm] = useState<OrderForm | null>(orderId ? null : { ...emptyOrderData(initialClientId ?? '') })
+  const [form, setForm] = useState<OrderForm | null>(null)
   const [order, setOrder] = useState<Order | null>(null)
   const [saving, setSaving] = useState<'idle' | 'saving' | 'saved' | 'error'>('idle')
   const idRef = useRef<UUID | undefined>(orderId)
   const creating = useRef<Promise<Order> | null>(null)
   const timer = useRef<ReturnType<typeof setTimeout> | undefined>(undefined)
   const latest = useRef<OrderForm | null>(form)
+
+  // New order: start from the current pricing rules (they are snapshotted into the order).
+  useEffect(() => {
+    if (orderId || latest.current) return
+    let alive = true
+    getPricingRules().then((rules) => {
+      if (!alive || latest.current) return
+      const f = pick({ ...emptyOrderData(initialClientId ?? '', rules) } as Order)
+      latest.current = f
+      setForm(f)
+      if (f.clientId) void persistRef.current?.()
+    })
+    return () => {
+      alive = false
+    }
+  }, [orderId, initialClientId])
 
   // Load existing order.
   useEffect(() => {
@@ -59,13 +94,13 @@ export function useOrderDraft(orderId: UUID | undefined, initialClientId?: UUID)
     setSaving('saving')
     try {
       if (!idRef.current) {
-        creating.current ??= ordersRepo.create({ ...emptyOrderData(f.clientId), ...f })
+        creating.current ??= ordersRepo.create({ ...emptyOrderData(f.clientId, f.pricingRules), ...toRecord(f) })
         const created = await creating.current
         idRef.current = created.id
         setOrder(created)
-        navigate(`/commissions/${created.id}/edit`, { replace: true })
+        navigate(`/commissions/${created.id}/edit${window.location.hash.includes('step=') ? '?' + window.location.hash.split('?')[1] : ''}`, { replace: true })
       } else {
-        await ordersRepo.update(idRef.current, f)
+        await ordersRepo.update(idRef.current, toRecord(f))
         const o = await ordersRepo.get(idRef.current)
         if (o) setOrder(o)
       }
@@ -75,6 +110,8 @@ export function useOrderDraft(orderId: UUID | undefined, initialClientId?: UUID)
       setSaving('error')
     }
   }, [navigate])
+  const persistRef = useRef(persist)
+  persistRef.current = persist
 
   const update = useCallback(
     (patch: Partial<OrderForm> | ((f: OrderForm) => Partial<OrderForm>)) => {

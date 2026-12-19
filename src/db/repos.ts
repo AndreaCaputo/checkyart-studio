@@ -4,14 +4,20 @@
  * Reads for live UIs: use `useLiveQuery(() => db.table...)` directly.
  */
 import { db } from './db'
-import { nextCode } from './codes'
+import { getCodePrefixes, nextAssetCode, nextCode, validatePrefix, PREFIX_RE } from './codes'
 import { newRecord, nowISO, touch, uuid } from './records'
 import { deleteFiles } from './files'
+import {
+  DEFAULT_CODE_PREFIXES,
+  DEFAULT_PRICING_RULES,
+  type BaseRecord,
+  type CatalogItem,
+  type Client,
+  type PricingRules,
+  type ServiceCategory,
+} from './types'
 import type {
-  BaseRecord,
-  CatalogItem,
-  Category,
-  Client,
+  CodePrefixes,
   Order,
   OrderStatus,
   PaletteColor,
@@ -26,13 +32,62 @@ import type {
 type NewData<T extends BaseRecord> = Omit<T, keyof BaseRecord | 'code'>
 type Patch<T extends BaseRecord> = Partial<Omit<T, keyof BaseRecord>>
 
+/* ---------------- File references ---------------- */
+
+/** True when any record still points at this file (so it must not be deleted). */
+export async function isFileReferenced(fileId: UUID, ignore: { catalogItemId?: UUID; serviceId?: UUID } = {}) {
+  if (await db.catalogItems.filter((i) => i.imageFileId === fileId && i.id !== ignore.catalogItemId).count()) return true
+  if (await db.services.filter((s) => s.coverFileId === fileId && s.id !== ignore.serviceId).count()) return true
+  if (await db.templates.filter((t) => t.pngFileId === fileId || t.cells.some((c) => c.baseImageFileId === fileId)).count())
+    return true
+  if (await db.orders.filter((o) => o.referenceFileIds.includes(fileId) || o.generatedFileIds.includes(fileId)).count())
+    return true
+  if (await db.sliceSets.filter((x) => x.sourceFileId === fileId || x.items.some((i) => i.fileId === fileId)).count())
+    return true
+  return false
+}
+
+async function deleteIfUnreferenced(fileId: UUID | undefined, ignore: { catalogItemId?: UUID; serviceId?: UUID } = {}) {
+  if (fileId && !(await isFileReferenced(fileId, ignore))) await deleteFiles([fileId])
+}
+
 /* ---------------- Clients ---------------- */
 
+export type NewClientData = Pick<Client, 'name'> & Partial<Pick<Client, 'links' | 'discord' | 'email' | 'notes' | 'archived'>>
+
 export const clientsRepo = {
-  async create(data: Omit<NewData<Client>, 'archived'> & { archived?: boolean }): Promise<Client> {
-    const rec: Client = newRecord({ ...data, archived: data.archived ?? false, code: await nextCode('client') })
+  async create(data: NewClientData): Promise<Client> {
+    const rec: Client = newRecord({
+      name: data.name.trim(),
+      links: data.links ?? { other: [] },
+      discord: data.discord,
+      email: data.email,
+      notes: data.notes ?? '',
+      archived: data.archived ?? false,
+      code: await nextCode('client'),
+    })
     await db.clients.add(rec)
     return rec
+  },
+  orderCount: (clientId: UUID) => db.orders.where('clientId').equals(clientId).count(),
+  /**
+   * Permanently delete a client. With orders, refuses unless `withOrders` is set:
+   * then its orders (and their reference images) are deleted too; templates and
+   * slice sets of those orders are kept but unlinked.
+   */
+  async remove(id: UUID, opts: { withOrders?: boolean } = {}) {
+    const orders = await db.orders.where('clientId').equals(id).toArray()
+    if (orders.length && !opts.withOrders)
+      throw new Error('Il cliente ha commissioni collegate: archivialo oppure elimina anche le commissioni.')
+    const orderIds = new Set(orders.map((o) => o.id))
+    await db.transaction('rw', [db.clients, db.orders, db.templates, db.sliceSets, db.palettes], async () => {
+      await db.templates.filter((t) => !!t.orderId && orderIds.has(t.orderId)).modify({ orderId: undefined })
+      await db.sliceSets.filter((x) => !!x.orderId && orderIds.has(x.orderId)).modify({ orderId: undefined })
+      await db.orders.bulkDelete([...orderIds])
+      await db.palettes.where('clientId').equals(id).delete()
+      await db.clients.delete(id)
+    })
+    for (const o of orders) for (const f of o.referenceFileIds) await deleteIfUnreferenced(f)
   },
   update: (id: UUID, patch: Patch<Client>) => db.clients.update(id, touch(patch)),
   setArchived: (id: UUID, archived: boolean) => db.clients.update(id, touch({ archived })),
@@ -44,48 +99,208 @@ export const clientsRepo = {
   },
 }
 
-/* ---------------- Catalog ---------------- */
+/* ---------------- Categories ---------------- */
 
-export const catalogRepo = {
-  async create(data: Omit<NewData<CatalogItem>, 'status' | 'tags'> & Partial<Pick<CatalogItem, 'status' | 'tags'>>) {
-    const rec: CatalogItem = newRecord({
-      ...data,
-      status: data.status ?? 'active',
-      tags: data.tags ?? [],
-      code: await nextCode(`catalog:${data.category}`),
-    })
-    await db.catalogItems.add(rec)
+export const categoriesRepo = {
+  async create(data: Pick<ServiceCategory, 'name' | 'kind'>) {
+    const last = await db.categories.orderBy('sortOrder').last()
+    const rec: ServiceCategory = newRecord({ ...data, archived: false, sortOrder: (last?.sortOrder ?? -1) + 1 })
+    await db.categories.add(rec)
     return rec
   },
-  update: (id: UUID, patch: Patch<CatalogItem>) => db.catalogItems.update(id, touch(patch)),
+  update: (id: UUID, patch: Partial<Pick<ServiceCategory, 'name' | 'kind' | 'archived'>>) =>
+    db.categories.update(id, touch(patch)),
+  async reorder(orderedIds: UUID[]) {
+    await db.transaction('rw', db.categories, async () => {
+      for (const [i, id] of orderedIds.entries()) await db.categories.update(id, { sortOrder: i })
+    })
+  },
+  /** Only empty categories can be deleted; others should be archived. */
+  async remove(id: UUID) {
+    if (await db.services.where('categoryId').equals(id).count())
+      throw new Error('La categoria contiene servizi: spostali o archiviala.')
+    await db.categories.delete(id)
+  },
+}
+
+/* ---------------- Catalog (assets) ---------------- */
+
+export type NewAssetData = Pick<CatalogItem, 'name' | 'assetType'> &
+  Partial<Pick<CatalogItem, 'description' | 'notes' | 'price' | 'tags' | 'status' | 'imageFileId'>>
+
+/** Default prefix for an asset created outside any service. */
+export const fallbackAssetPrefix = (
+  assetType: CatalogItem['assetType'],
+  prefixes: Pick<CodePrefixes, 'catalog'> = DEFAULT_CODE_PREFIXES,
+) => (assetType === 'badge' ? prefixes.catalog.badge : prefixes.catalog.custom)
+
+export const catalogRepo = {
+  /**
+   * Create an asset. Its code uses `prefix` (normally the prefix of the service it is
+   * created in) and is reserved only now, at save time. `serviceIds` links it at once.
+   */
+  async create(data: NewAssetData, opts: { prefix?: string; serviceIds?: UUID[] } = {}) {
+    let prefix = opts.prefix
+    if (!prefix && opts.serviceIds?.length) prefix = (await db.services.get(opts.serviceIds[0]))?.prefix
+    prefix ??= fallbackAssetPrefix(data.assetType, await getCodePrefixes())
+    const rec: CatalogItem = newRecord({
+      description: '',
+      notes: '',
+      tags: [],
+      status: 'active' as const,
+      ...data,
+      code: await nextAssetCode(prefix),
+    })
+    await db.catalogItems.add(rec)
+    if (opts.serviceIds?.length) await catalogRepo.setServices(rec.id, opts.serviceIds)
+    return rec
+  },
+  update: (id: UUID, patch: Patch<Omit<CatalogItem, 'code'>>) => db.catalogItems.update(id, touch(patch)),
   setArchived: (id: UUID, archived: boolean) =>
     db.catalogItems.update(id, touch({ status: archived ? 'archived' : 'active' } as const)),
   get: (id: UUID) => db.catalogItems.get(id),
-  byCategory: (category: Category) => db.catalogItems.where('category').equals(category).toArray(),
+  /** Services that contain this asset, in their display order. */
+  async servicesOf(id: UUID): Promise<Service[]> {
+    const all = await db.services.toArray()
+    return all.filter((s) => s.catalogItemIds.includes(id)).sort((a, b) => a.sortOrder - b.sortOrder)
+  },
+  /**
+   * Set exactly which services contain this asset (move = replace the list).
+   * The asset code never changes.
+   */
+  async setServices(id: UUID, serviceIds: UUID[]) {
+    const want = new Set(serviceIds)
+    await db.transaction('rw', db.services, async () => {
+      for (const s of await db.services.toArray()) {
+        const has = s.catalogItemIds.includes(id)
+        if (want.has(s.id) && !has) await db.services.update(s.id, touch({ catalogItemIds: [...s.catalogItemIds, id] }))
+        if (!want.has(s.id) && has)
+          await db.services.update(s.id, touch({ catalogItemIds: s.catalogItemIds.filter((x) => x !== id) }))
+      }
+    })
+  },
+  /** Swap the image; the old one is deleted if nothing else uses it. */
+  async replaceImage(id: UUID, fileId: UUID | undefined) {
+    const item = await db.catalogItems.get(id)
+    if (!item) return
+    await db.catalogItems.update(id, touch({ imageFileId: fileId }))
+    if (item.imageFileId && item.imageFileId !== fileId) await deleteIfUnreferenced(item.imageFileId)
+  },
+  /**
+   * Permanently delete an asset. Orders keep their snapshot (code + name); the code
+   * is never reissued because counters only grow. The image is kept if still used.
+   */
+  async remove(id: UUID) {
+    const item = await db.catalogItems.get(id)
+    if (!item) return
+    await catalogRepo.setServices(id, [])
+    await db.catalogItems.delete(id)
+    await deleteIfUnreferenced(item.imageFileId)
+  },
+  /** Assets whose image has exactly this content hash. */
+  async withImageHash(hash: string): Promise<CatalogItem[]> {
+    const files = await db.files.where('hash').equals(hash).primaryKeys()
+    if (!files.length) return []
+    const ids = new Set(files as string[])
+    return db.catalogItems.filter((i) => !!i.imageFileId && ids.has(i.imageFileId)).toArray()
+  },
 }
 
 /* ---------------- Services ---------------- */
 
+export type NewServiceData = Pick<Service, 'name' | 'categoryId' | 'assetType' | 'prefix'> &
+  Partial<Pick<Service, 'description' | 'price' | 'catalogItemIds' | 'coverFileId' | 'status' | 'slots'>>
+
+/** First free variant of a prefix (YSU → YSUB, YSUC…) for duplicates. */
+async function freePrefix(base: string): Promise<string> {
+  if (!(await validatePrefix(base))) return base
+  const stem = base.slice(0, 5)
+  for (const ch of 'BCDEFGHIJKLMNOPQRSTUVWXYZ') {
+    const p = stem + ch
+    if (PREFIX_RE.test(p) && !(await validatePrefix(p))) return p
+  }
+  throw new Error('Nessun prefisso libero disponibile.')
+}
+
 export const servicesRepo = {
-  async create(data: Omit<NewData<Service>, 'status'> & { status?: Service['status'] }) {
-    const rec: Service = newRecord({ ...data, status: data.status ?? 'active', code: await nextCode('service') })
+  async create(data: NewServiceData) {
+    const err = await validatePrefix(data.prefix)
+    if (err) throw new Error(err)
+    const last = await db.services.where('categoryId').equals(data.categoryId).sortBy('sortOrder')
+    const rec: Service = newRecord({
+      description: '',
+      catalogItemIds: [],
+      status: 'open' as const,
+      ...data,
+      sortOrder: (last.at(-1)?.sortOrder ?? -1) + 1,
+      code: await nextCode('service'),
+    })
     await db.services.add(rec)
     return rec
   },
-  update: (id: UUID, patch: Patch<Service>) => db.services.update(id, touch(patch)),
+  /** Update; a changed prefix is validated. Existing asset codes never change. */
+  async update(id: UUID, patch: Patch<Omit<Service, 'code'>>) {
+    if (patch.prefix !== undefined) {
+      const cur = await db.services.get(id)
+      if (cur && cur.prefix !== patch.prefix) {
+        const err = await validatePrefix(patch.prefix, { serviceId: id })
+        if (err) throw new Error(err)
+      }
+    }
+    return db.services.update(id, touch(patch))
+  },
+  setStatus: (id: UUID, status: Service['status']) => db.services.update(id, touch({ status })),
+  /** Kept for v1 callers: archive ↔ open. */
   setArchived: (id: UUID, archived: boolean) =>
-    db.services.update(id, touch({ status: archived ? 'archived' : 'active' } as const)),
+    db.services.update(id, touch({ status: archived ? 'archived' : 'open' } as const)),
   get: (id: UUID) => db.services.get(id),
+  /** Persist the artist's order inside one category. */
+  async reorder(orderedIds: UUID[]) {
+    await db.transaction('rw', db.services, async () => {
+      for (const [i, id] of orderedIds.entries()) await db.services.update(id, { sortOrder: i })
+    })
+  },
+  async moveToCategory(id: UUID, categoryId: UUID) {
+    const last = await db.services.where('categoryId').equals(categoryId).sortBy('sortOrder')
+    await db.services.update(id, touch({ categoryId, sortOrder: (last.at(-1)?.sortOrder ?? -1) + 1 }))
+  },
+  /** Copy as a Draft with the same assets and a free prefix variant. */
+  async duplicate(id: UUID) {
+    const s = await db.services.get(id)
+    if (!s) throw new Error('Servizio non trovato.')
+    return servicesRepo.create({
+      name: `${s.name} (copia)`,
+      categoryId: s.categoryId,
+      assetType: s.assetType,
+      prefix: await freePrefix(s.prefix),
+      description: s.description,
+      price: s.price,
+      catalogItemIds: [...s.catalogItemIds],
+      coverFileId: s.coverFileId,
+      slots: s.slots,
+      status: 'draft',
+    })
+  },
+  /** Permanently delete. Assets stay in the catalog; orders keep their snapshot. */
+  async remove(id: UUID) {
+    const s = await db.services.get(id)
+    if (!s) return
+    await db.services.delete(id)
+    await deleteIfUnreferenced(s.coverFileId)
+  },
 }
 
 /* ---------------- Orders ---------------- */
 
-export function emptyOrderData(clientId: UUID): NewData<Order> {
+export function emptyOrderData(clientId: UUID, pricingRules: PricingRules = DEFAULT_PRICING_RULES): NewData<Order> {
   return {
     clientId,
     status: 'draft',
-    category: 'ych',
     items: [],
+    rush: 'standard',
+    commercial: false,
+    privacy: { option: 'public', notes: '' },
+    pricingRules,
     platforms: ['twitch'],
     palette: [],
     referenceFileIds: [],

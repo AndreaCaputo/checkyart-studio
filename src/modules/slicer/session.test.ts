@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Order, Template } from '@/db/types'
-import { backgroundColorsFor, cellsFromGrid, cellsFromTemplate, exportableCells, resolveAssetType, sliceItem } from './session'
+import { backgroundColorsFor, cellsFromGrid, cellsFromTemplate, exportableCells, resolveAssetType,
+  cellAssetType, sliceItem } from './session'
 
 const template = {
   id: 't1',
@@ -37,8 +38,8 @@ const order = {
   id: 'o1',
   category: 'badge',
   items: [
-    { id: 'i1', code: 'E01', name: 'Hype', notes: '', tier: '1 month' },
-    { id: 'i2', code: 'E02', name: 'Love', notes: '' },
+    { id: 'i1', code: 'E01', name: 'Hype', notes: '', tier: '1 month', assetType: 'badge' },
+    { id: 'i2', code: 'E02', name: 'Love', notes: '', assetType: 'badge' },
   ],
 } as unknown as Order
 
@@ -54,6 +55,11 @@ describe('session', () => {
     expect(resolveAssetType(template, order)).toBe('badge')
     expect(resolveAssetType(template)).toBe('emote')
     expect(resolveAssetType({ ...template, settings: { ...template.settings, assetType: 'Badges' } })).toBe('badge')
+  })
+  it('asset type per cell in a mixed cart', () => {
+    const mixed = { ...order, items: [{ ...order.items[0], assetType: 'emote' }, order.items[1]] } as Order
+    expect(cellAssetType('i1', template, mixed)).toBe('emote')
+    expect(cellAssetType('i2', template, mixed)).toBe('badge')
   })
   it('background colours from template', () => {
     expect(backgroundColorsFor(template)).toEqual([

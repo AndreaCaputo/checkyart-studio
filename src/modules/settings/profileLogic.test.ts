@@ -1,0 +1,30 @@
+import { describe, expect, it } from 'vitest'
+import { DEFAULT_PRICING_RULES } from '@/db/types'
+import { cleanLinks, isValidUrl, validatePricing, validateProfile } from './profileLogic'
+
+describe('profile', () => {
+  it('validates urls, accepting missing scheme', () => {
+    expect(isValidUrl('twitch.tv/checkyart')).toBe(true)
+    expect(isValidUrl('https://vgen.co/x')).toBe(true)
+    expect(isValidUrl('ciao')).toBe(false)
+    expect(isValidUrl('javascript:alert(1)')).toBe(false)
+  })
+  it('cleans links: drops empty rows, adds scheme and fallback label', () => {
+    expect(cleanLinks([{ label: '', url: '' }, { label: ' ', url: 'www.instagram.com/a ' }])).toEqual([
+      { label: 'instagram.com', url: 'https://www.instagram.com/a' },
+    ])
+  })
+  it('requires a name and valid link urls', () => {
+    const e = validateProfile({ name: ' ', timezone: 'UTC', bio: '', links: [{ label: 'X', url: 'nope' }, { label: '', url: '' }] })
+    expect(e.name).toBeTruthy()
+    expect(e.links).toEqual({ 0: 'URL non valido.' })
+  })
+})
+
+describe('pricing rules', () => {
+  it('accepts defaults, rejects negatives and blanks', () => {
+    expect(validatePricing(DEFAULT_PRICING_RULES)).toBeNull()
+    expect(validatePricing({ ...DEFAULT_PRICING_RULES, ndaFee: -1 })).toBeTruthy()
+    expect(validatePricing({ ...DEFAULT_PRICING_RULES, rushPct: { week: NaN, express: 100 } })).toBeTruthy()
+  })
+})

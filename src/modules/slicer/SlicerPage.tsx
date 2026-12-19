@@ -27,6 +27,7 @@ import {
   detectOptions,
   exportableCells,
   resolveAssetType,
+  cellAssetType,
   sliceItem,
   type CellState,
   type SlicerSettings,
@@ -245,7 +246,7 @@ export function SlicerPage() {
 
   /* ---------- confirm ---------- */
   const [clientName, setClientName] = useState('')
-  const autoClient = template?.clientName || client?.displayName || client?.username || ''
+  const autoClient = template?.clientName || client?.name || ''
   useEffect(() => setClientName(autoClient), [autoClient])
   const [saving, setSaving] = useState(false)
   const ready = exportableCells(cells)
@@ -256,11 +257,10 @@ export function SlicerPage() {
     if (!source || !ready.length) return
     setSaving(true)
     try {
-      const assetType = resolveAssetType(template, order)
       const items = []
       for (const c of ready) {
         const fileId = await saveFile(c.result!.blob!, 'slice', sliceFileName(c.code, c.name))
-        items.push(sliceItem(c, fileId, assetType))
+        items.push(sliceItem(c, fileId, cellAssetType(c.itemId, template, order)))
       }
       const sourceFileId = await saveFile(source.file, 'other')
       const set = await sliceSetsRepo.create({

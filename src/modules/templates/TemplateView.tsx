@@ -14,7 +14,7 @@ import { Tag } from '@/ui/misc'
 import { useFileUrl } from '@/ui/useFileUrl'
 import { useToast } from '@/ui/Toast'
 import { chromeRects } from './layout'
-import { assetCountLabel, assetKind, fileSafe } from './labels'
+import { assetCountLabel, assetKinds, fileSafe } from './labels'
 import { renderTemplatePng } from './render'
 import { downloadTemplatePng, RecentTemplates } from './RecentTemplates'
 import { TipBox } from './Generator'
@@ -31,7 +31,7 @@ async function regenerate(t: Template) {
     clientName: t.clientName,
     platforms: t.platforms,
     assetLabel: assetCountLabel(t.cells.length, t.settings.assetType),
-    formatLines: formatsLabel(specs, t.platforms, assetKind(t.settings.assetType)),
+    formatLines: assetKinds(t.settings.assetType).flatMap((k) => formatsLabel(specs, t.platforms, k)),
     code: t.code,
   })
   const pngFileId = await saveFile(blob, 'template', `${fileSafe(t.clientName)}_${t.code}_template.png`)

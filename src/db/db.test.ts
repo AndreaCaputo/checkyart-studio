@@ -2,7 +2,7 @@
 import 'fake-indexeddb/auto'
 import { describe, expect, it, beforeEach } from 'vitest'
 import { CheckyartDB } from './db'
-import { nextCode, peekCode, setCodePrefixes, getCodePrefixes } from './codes'
+import { nextCode, peekCode, setCodePrefixes, getCodePrefixes, nextAssetCode } from './codes'
 import { newRecord } from './records'
 import { saveFile } from './files'
 import { exportBackup, parseBackupFile, restoreBackup, summarizeBackup, validateBackup, BackupError } from './backup'
@@ -19,7 +19,7 @@ describe('progressive codes', () => {
     expect(await nextCode('client', database)).toBe('CLT-001')
     expect(await nextCode('client', database)).toBe('CLT-002')
     expect(await nextCode('order', database)).toBe('ORD-0001')
-    expect(await nextCode('catalog:ych', database)).toBe('YSU001')
+    expect(await nextAssetCode('YSU', database)).toBe('YSU001')
     expect(await peekCode('client', database)).toBe('CLT-003')
   })
 
@@ -40,7 +40,7 @@ describe('backup & restore', () => {
   it('round-trips tables and binary files into another installation', async () => {
     const src = freshDb()
     const client: Client = newRecord({
-      code: 'CLT-001', username: 'luna', displayName: 'LunaVtuber', platform: 'VGen', notes: '', archived: false,
+      code: 'CLT-001', name: 'LunaVtuber', links: { other: [] }, notes: '', archived: false,
     })
     await src.clients.add(client)
     await nextCode('client', src)
@@ -52,12 +52,12 @@ describe('backup & restore', () => {
     expect(summarizeBackup(doc).counts).toMatchObject({ clients: 1, files: 1, counters: 1 })
 
     const dst = freshDb()
-    await dst.clients.add(newRecord({ ...client, code: 'OLD-1', displayName: 'to be replaced' }))
+    await dst.clients.add(newRecord({ ...client, code: 'OLD-1', name: 'to be replaced' }))
     await restoreBackup(doc, dst)
 
     const clients = await dst.clients.toArray()
     expect(clients).toHaveLength(1)
-    expect(clients[0].displayName).toBe('LunaVtuber')
+    expect(clients[0].name).toBe('LunaVtuber')
     const f = await dst.files.get(fileId)
     expect(f?.mime).toBe('image/png')
     expect(new Uint8Array(await f!.blob.arrayBuffer())).toEqual(bytes)
@@ -74,13 +74,13 @@ describe('backup & restore', () => {
 
   it('leaves existing data untouched if restore fails midway', async () => {
     const dst = freshDb()
-    await dst.clients.add(newRecord({ code: 'CLT-001', username: 'a', displayName: 'Keep', platform: '', notes: '', archived: false }))
+    await dst.clients.add(newRecord({ code: 'CLT-001', name: 'Keep', links: { other: [] }, notes: '', archived: false }))
     const dup = { id: 'x', code: 'SAME', schemaVersion: 1, createdAt: '', updatedAt: '' }
     const doc = validateBackup({
       format: 'checkyart-backup', formatVersion: 1, exportedAt: '', appVersion: '',
       tables: { clients: [dup, { ...dup, id: 'y' }] }, files: [],
     })
     await expect(restoreBackup(doc, dst)).rejects.toThrow()
-    expect((await dst.clients.toArray())[0].displayName).toBe('Keep')
+    expect((await dst.clients.toArray())[0].name).toBe('Keep')
   })
 })
