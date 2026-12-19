@@ -1,0 +1,49 @@
+/** Pure validation for Settings → Artist Profile / Pricing Rules. */
+import type { ArtistProfile, PricingRules } from '@/db/types'
+
+export function isValidUrl(raw: string): boolean {
+  const s = raw.trim()
+  if (!s) return false
+  try {
+    const u = new URL(/^[a-z][a-z0-9+.-]*:/i.test(s) ? s : `https://${s}`)
+    return (u.protocol === 'http:' || u.protocol === 'https:') && u.hostname.includes('.')
+  } catch {
+    return false
+  }
+}
+
+/** Adds https:// when missing, trims, drops fully empty rows. */
+export function cleanLinks(links: ArtistProfile['links']): ArtistProfile['links'] {
+  return links
+    .map((l) => ({ label: l.label.trim(), url: l.url.trim() }))
+    .filter((l) => l.label || l.url)
+    .map((l) => ({ label: l.label || hostOf(l.url), url: /^https?:\/\//i.test(l.url) ? l.url : `https://${l.url}` }))
+}
+
+function hostOf(url: string) {
+  try {
+    return new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`).hostname.replace(/^www\./, '')
+  } catch {
+    return url
+  }
+}
+
+export function validateProfile(p: ArtistProfile): { name?: string; links?: Record<number, string> } {
+  const out: { name?: string; links?: Record<number, string> } = {}
+  if (!p.name.trim()) out.name = 'Il nome è obbligatorio.'
+  const links: Record<number, string> = {}
+  p.links.forEach((l, i) => {
+    if (!l.label.trim() && !l.url.trim()) return // empty row, dropped on save
+    if (!isValidUrl(l.url)) links[i] = 'URL non valido.'
+  })
+  if (Object.keys(links).length) out.links = links
+  return out
+}
+
+export function validatePricing(r: PricingRules): string | null {
+  const vals = [r.commercialPct, r.ndaFee, r.rushPct.week, r.rushPct.express]
+  if (vals.some((v) => !Number.isFinite(v))) return 'Compila tutti i campi.'
+  if (vals.some((v) => v < 0)) return 'I valori non possono essere negativi.'
+  if (vals.some((v) => v > 10_000)) return 'Valore troppo alto.'
+  return null
+}

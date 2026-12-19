@@ -1,6 +1,8 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import { Download, Upload, HardDrive, Hash, Info, ShieldCheck, Palette, LayoutGrid, FileOutput } from 'lucide-react'
 import { PaletteLibrary } from './PaletteLibrary'
+import { Section } from './Section'
+import { ArtistProfileSection, PricingRulesSection } from './ProfileSettings'
 import { TemplatePresetsManager } from '@/modules/templates/TemplatePresetsManager'
 import { ExportFormatsManager } from '@/modules/export/ExportFormatsManager'
 import {
@@ -35,33 +37,6 @@ const COUNT_LABEL: Record<string, string> = {
   counters: 'Contatori codici',
   sliceSets: 'Sessioni di ritaglio',
   palettes: 'Palette in libreria',
-}
-
-function Section({
-  icon: Icon,
-  title,
-  description,
-  children,
-}: {
-  icon: typeof Download
-  title: string
-  description?: string
-  children: React.ReactNode
-}) {
-  return (
-    <section className="card p-6">
-      <div className="flex items-start gap-3 mb-5">
-        <span className="grid place-items-center size-10 rounded-2xl bg-lavender-light text-deep-purple shrink-0">
-          <Icon className="size-5" />
-        </span>
-        <div>
-          <h2 className="text-lg font-semibold">{title}</h2>
-          {description && <p className="text-sm text-ink-soft mt-0.5">{description}</p>}
-        </div>
-      </div>
-      {children}
-    </section>
-  )
 }
 
 function BackupSection() {
@@ -257,9 +232,18 @@ function CodesSection() {
         {field('Ordini', p.order, (v) => setP({ ...p, order: v }))}
         {field('Template', p.template, (v) => setP({ ...p, template: v }))}
         {field('Servizi', p.service, (v) => setP({ ...p, service: v }))}
-        {(Object.keys(p.catalog) as Category[]).map((c) => (
-          <Fragment key={c}>{field(CATEGORY_LABEL[c], p.catalog[c], (v) => setP({ ...p, catalog: { ...p.catalog, [c]: v } }))}</Fragment>
-        ))}
+      </div>
+      <div className="mt-5 rounded-2xl bg-canvas p-4">
+        <h3 className="text-sm font-semibold font-sans">Prefissi di default per asset senza servizio</h3>
+        <p className="text-xs text-ink-soft mt-1 mb-3">
+          Il codice di un asset usa il prefisso del suo servizio (si imposta in Catalog → servizio, es. YSU001). Questi
+          prefissi valgono solo per gli asset non collegati a nessun servizio e come suggerimento per i nuovi servizi.
+        </p>
+        <div className="grid grid-cols-3 gap-3">
+          {(Object.keys(p.catalog) as Category[]).map((c) => (
+            <Fragment key={c}>{field(CATEGORY_LABEL[c], p.catalog[c], (v) => setP({ ...p, catalog: { ...p.catalog, [c]: v } }))}</Fragment>
+          ))}
+        </div>
       </div>
       <Button
         className="mt-4"
@@ -280,8 +264,10 @@ function CodesSection() {
 export function SettingsPage() {
   return (
     <>
-      <PageHeader eyebrow="Settings" title="Dati & impostazioni" description="Backup, archiviazione e configurazione dell'app." />
+      <PageHeader eyebrow="Settings" title="Dati & impostazioni" description="Profilo, regole di prezzo, backup e configurazione dell'app." />
       <div className="grid lg:grid-cols-2 gap-4 items-start">
+        <ArtistProfileSection />
+        <PricingRulesSection />
         <BackupSection />
         <StorageSection />
         <CodesSection />
