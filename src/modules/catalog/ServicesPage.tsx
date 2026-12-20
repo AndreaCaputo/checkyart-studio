@@ -17,7 +17,7 @@ import { resolveCategoryParam, servicesOfCategory } from './assets'
 import { CategoryManager } from './CategoryManager'
 import { formatPrice } from './naming'
 import { reorderSubset } from './order'
-import { DragHandle, Menu, ServiceCover, STATUS_TONE, StatusSwitch } from './parts'
+import { DragHandle, Menu, ServiceCover, STATUS_TONE } from './parts'
 import { useSortable } from './useSortable'
 
 /** Services grouped by macro-category, VGen-style rows with drag & drop order. */
@@ -227,6 +227,14 @@ export function ServicesPage() {
 
 /* ================= Row ================= */
 
+/** Literal classes (Tailwind must see them) that beat the input's default colors. */
+const STATUS_SELECT_TONE: Record<ServiceStatus, string> = {
+  open: '!bg-mint !text-mint-ink',
+  closed: '!bg-peach !text-peach-ink',
+  draft: '!bg-butter !text-butter-ink',
+  archived: '!bg-canvas !text-ink-soft',
+}
+
 function ServiceRow({
   service: s,
   queue,
@@ -265,7 +273,6 @@ function ServiceRow({
         dragging ? 'shadow-xl ring-2 ring-deep-purple' : 'hover:border-soft-purple'
       } ${isArchived ? 'opacity-75' : ''}`}
     >
-      {handle ?? <span className="w-2" />}
       <Link to={`/catalog/services/${s.id}`} className="shrink-0" aria-label={t('catalog.services.editAria', { name: s.name })} tabIndex={-1}>
         <ServiceCover service={s} fallbackFileId={fallbackFileId} className="w-28 sm:w-32" />
       </Link>
@@ -275,7 +282,7 @@ function ServiceRow({
           {s.name}
         </Link>
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-soft">
-          <span className={`rounded-full px-2 py-0.5 font-semibold ${STATUS_TONE[s.status]}`}>{SERVICE_STATUS_LABEL[s.status]}</span>
+          {isArchived && <span className={`rounded-full px-2 py-0.5 font-semibold ${STATUS_TONE[s.status]}`}>{SERVICE_STATUS_LABEL[s.status]}</span>}
           {categoryName && <span className="rounded-full bg-lavender-light px-2 py-0.5 font-bold text-deep-purple">({categoryName.toUpperCase()})</span>}
           <span className="font-bold text-deep-purple tracking-wider">{s.prefix}</span>
           <span>{ASSET_TYPE_LABEL[s.assetType]}</span>
@@ -293,11 +300,8 @@ function ServiceRow({
           </Button>
         ) : (
           <>
-            <span className="hidden xl:block">
-              <StatusSwitch value={s.status} onChange={onStatus} compact />
-            </span>
             <Select
-              className="xl:hidden !w-auto !h-11 font-semibold"
+              className={`!w-auto !h-11 !rounded-full !border-transparent font-semibold ${STATUS_SELECT_TONE[s.status]}`}
               value={s.status}
               aria-label={t('catalog.page.status')}
               onChange={(e) => onStatus(e.target.value as ServiceStatus)}
@@ -333,6 +337,7 @@ function ServiceRow({
             },
           ]}
         />
+        {handle}
       </div>
     </article>
   )

@@ -1,6 +1,7 @@
 /** Persist a service together with its ordered linked designs (existing + new uploads). */
 import { t } from '@/i18n'
 import { validatePrefix } from '@/db/codes'
+import { applyPrefixRecode, RecodeCollisionError } from '@/db/recode'
 import { deleteFiles, saveFile } from '@/db/files'
 import { catalogRepo, isFileReferenced, servicesRepo, type NewServiceData } from '@/db/repos'
 import type { UUID } from '@/db/types'
@@ -21,7 +22,7 @@ export interface ServiceSaveInput {
  * asset code is reserved); (2) create the new designs with the form prefix, linked to
  * the service (create() appends them); (3) write the final form order last.
  */
-export async function saveServiceWithDesigns(input: ServiceSaveInput): Promise<{ id: UUID; created: UUID[] }> {
+export async function saveServiceWithDesigns(input: ServiceSaveInput): Promise<{ id: UUID; created: UUID[]; recoded: number }> {
   const current = input.serviceId ? await servicesRepo.get(input.serviceId) : undefined
   if (input.serviceId && !current) throw new Error(t('catalog.save.serviceNotFound'))
   if (!current || current.prefix !== input.data.prefix) {
@@ -33,6 +34,17 @@ export async function saveServiceWithDesigns(input: ServiceSaveInput): Promise<{
   if (input.cover.file) coverFileId = await saveFile(input.cover.file, 'catalog', input.cover.file.name ?? 'cover')
 
   const existingIds = input.linked.flatMap((e) => ('existingId' in e ? [e.existingId] : []))
+  // Prefix changed on an existing service: re-code its assets first, so new uploads
+  // below continue the new sequence (YCH004 after YCH001–003).
+  let recoded = 0
+  if (current && current.prefix !== input.data.prefix) {
+    try {
+      recoded = (await applyPrefixRecode(current.id, existingIds, current.prefix, input.data.prefix)).moves.length
+    } catch (e) {
+      if (e instanceof RecodeCollisionError) throw new Error(t('data.codes.recodeClash', { codes: e.codes.join(', ') }))
+      throw e
+    }
+  }
   let sid: UUID
   if (current) {
     await servicesRepo.update(current.id, { ...input.data, coverFileId, catalogItemIds: existingIds })
@@ -59,5 +71,5 @@ export async function saveServiceWithDesigns(input: ServiceSaveInput): Promise<{
   }
   await servicesRepo.update(sid, { catalogItemIds: finalIds })
   if (oldCover && oldCover !== coverFileId && !(await isFileReferenced(oldCover))) await deleteFiles([oldCover])
-  return { id: sid, created }
+  return { id: sid, created, recoded }
 }

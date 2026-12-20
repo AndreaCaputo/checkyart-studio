@@ -16,6 +16,7 @@ export const it = {
   'data.codes.prefixFormat': 'Il prefisso deve avere 2–6 lettere maiuscole (es. YSU).',
   'data.codes.prefixReserved': '{prefix} è già usato per i codici di clienti, ordini, template o servizi.',
   'data.codes.prefixClash': 'Il prefisso {prefix} è già usato dal servizio "{name}".',
+  'data.codes.recodeClash': 'Non posso rinominare gli asset: questi codici esistono già ({codes}). Scegli un altro prefisso.',
   // db/repos
   'data.repos.clientHasOrders': 'Il cliente ha commissioni collegate: archivialo oppure elimina anche le commissioni.',
   'data.repos.categoryHasServices': 'La categoria contiene servizi: spostali o archiviala.',
@@ -65,6 +66,7 @@ export const en: Record<keyof typeof it, string> = {
   'data.codes.prefixFormat': 'The prefix must be 2–6 capital letters (e.g. YSU).',
   'data.codes.prefixReserved': '{prefix} is already used for client, order, template or service codes.',
   'data.codes.prefixClash': 'The prefix {prefix} is already used by the service "{name}".',
+  'data.codes.recodeClash': 'Can’t rename the assets: these codes already exist ({codes}). Pick another prefix.',
   'data.repos.clientHasOrders': 'The client has linked commissions: archive them, or delete the commissions too.',
   'data.repos.categoryHasServices': 'The category contains services: move them or archive the category.',
   'data.repos.noFreePrefix': 'No free prefix available.',

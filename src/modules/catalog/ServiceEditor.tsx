@@ -6,6 +6,8 @@ import { useT } from '@/i18n'
 import { db } from '@/db/db'
 import { PREFIX_RE, peekAssetCode, validatePrefix } from '@/db/codes'
 import { saveServiceWithDesigns } from './serviceSave'
+import { planPrefixRecode, type RecodePlan } from '@/db/recode'
+import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import {
   ASSET_TYPE_LABEL,
   SERVICE_STATUS_LABEL,
@@ -62,6 +64,8 @@ export function ServiceEditor() {
   const [linked, setLinked] = useState<Entry[]>([])
   const [errors, setErrors] = useState<Record<string, string>>({})
   const [busy, setBusy] = useState(false)
+  const [recodePlan, setRecodePlan] = useState<RecodePlan | null>(null)
+  const [confirmRecode, setConfirmRecode] = useState(false)
   const inited = useRef(false)
 
   /* ---------- init ---------- */
@@ -109,10 +113,25 @@ export function ServiceEditor() {
     }
   }, [prefix, id, items.length])
 
+  /* ---------- prefix change on an existing service: preview the re-coding ---------- */
+  const linkedIdsKey = linked.flatMap((e) => (isPending(e) ? [] : [e.existingId])).join(',')
+  useEffect(() => {
+    let alive = true
+    if (!service || prefix === service.prefix || !PREFIX_RE.test(prefix)) {
+      setRecodePlan(null)
+      return
+    }
+    void planPrefixRecode(linkedIdsKey ? linkedIdsKey.split(',') : [], service.prefix, prefix).then((p) => alive && setRecodePlan(p))
+    return () => {
+      alive = false
+    }
+  }, [service, prefix, linkedIdsKey, items.length])
+
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items])
   const member = useMemo(() => membership(allServices, categories ?? []), [allServices, categories])
   const pendings = linked.filter(isPending)
-  const codes = previewCodes(peek, prefix, pendings.length)
+  const nextPeek = recodePlan ? recodePlan.nextCode : peek
+  const codes = previewCodes(nextPeek, prefix, pendings.length)
   const codeOf = new Map(pendings.map((e, i) => [e.key, codes[i]]))
   const linkedIds = new Set(linked.map((e) => (isPending(e) ? '' : e.existingId)))
   const nameCandidates = linked.map((e) => (isPending(e) ? { id: e.key, name: e.pending.name } : { id: e.key, name: byId.get(e.existingId)?.name ?? '' }))
@@ -152,7 +171,7 @@ export function ServiceEditor() {
     )
 
   /* ---------- save ---------- */
-  const save = async () => {
+  const save = async (confirmed = false) => {
     const errs: Record<string, string> = {}
     if (!name.trim()) errs.name = t('catalog.asset.nameRequired')
     if (!categoryId) errs.category = t('catalog.editor.pickCategory')
@@ -167,9 +186,18 @@ export function ServiceEditor() {
       toast(t('catalog.editor.checkFields'), 'error')
       return
     }
+    if (!confirmed && recodePlan?.collisions.length) {
+      toast(t('data.codes.recodeClash', { codes: recodePlan.collisions.join(', ') }), 'error')
+      return
+    }
+    if (!confirmed && recodePlan?.moves.length) {
+      setConfirmRecode(true)
+      return
+    }
+    setConfirmRecode(false)
     setBusy(true)
     try {
-      const { created } = await saveServiceWithDesigns({
+      const { created, recoded } = await saveServiceWithDesigns({
         serviceId: service?.id,
         data: {
           name: name.trim(),
@@ -186,6 +214,7 @@ export function ServiceEditor() {
       })
       const n = created.length
       toast(service ? (n ? tp('catalog.editor.updatedWithN', n) : t('catalog.editor.updated')) : n ? tp('catalog.editor.createdWithN', n) : t('catalog.editor.created'))
+      if (recoded) toast(tp('catalog.editor.recodedN', recoded))
       navigate(`/catalog/services?category=${categoryId}`)
     } catch (e) {
       toast(e instanceof Error ? e.message : t('catalog.asset.saveFailed'), 'error')
@@ -305,14 +334,31 @@ export function ServiceEditor() {
                 {t('catalog.editor.servicePrefix')} <span className="text-deep-purple">{prefix || '—'}</span>
               </span>
               <span className="text-ink-soft">
-                {t('catalog.editor.nextCode')} <span className="text-deep-purple">{!prefixErr && peek ? peek : '—'}</span>
+                {t('catalog.editor.nextCode')} <span className="text-deep-purple">{!prefixErr && nextPeek ? nextPeek : '—'}</span>
               </span>
             </div>
             <p className="text-xs text-ink-soft">
               {prefixChanged
-                ? t('catalog.editor.prefixChanged', { from: service!.prefix, to: prefix || '…' })
+                ? recodePlan?.moves.length
+                  ? tp('catalog.editor.prefixRecode', recodePlan.moves.length, { from: service!.prefix, to: prefix || '…' })
+                  : t('catalog.editor.prefixChanged', { from: service!.prefix, to: prefix || '…' })
                 : t('catalog.editor.prefixFree')}
             </p>
+            {prefixChanged && recodePlan && recodePlan.moves.length > 0 && (
+              <ul className="grid gap-1 text-xs font-mono" aria-label={t('catalog.editor.recodeListAria')}>
+                {recodePlan.moves.slice(0, 6).map((m) => (
+                  <li key={m.id} className={recodePlan.collisions.includes(m.to) ? 'text-rose-ink font-bold' : 'text-ink'}>
+                    {m.from} → {m.to}
+                  </li>
+                ))}
+                {recodePlan.moves.length > 6 && <li className="text-ink-soft">{t('catalog.editor.recodeMore', { n: recodePlan.moves.length - 6 })}</li>}
+              </ul>
+            )}
+            {recodePlan && recodePlan.collisions.length > 0 && (
+              <p className="text-xs font-semibold text-rose-ink" role="alert">
+                {t('data.codes.recodeClash', { codes: recodePlan.collisions.join(', ') })}
+              </p>
+            )}
           </section>
         </aside>
       </div>
@@ -348,10 +394,21 @@ export function ServiceEditor() {
         <Button variant="ghost" onClick={() => navigate(`/catalog/services${categoryId ? `?category=${categoryId}` : ""}`)} disabled={busy}>
           {t('common.cancel')}
         </Button>
-        <Button onClick={save} disabled={busy} icon={<Check className="size-4" />}>
+        <Button onClick={() => save()} disabled={busy} icon={<Check className="size-4" />}>
           {busy ? t('catalog.asset.saving') : service ? t('catalog.editor.saveService') : t('catalog.editor.createService')}
         </Button>
       </div>
+      <ConfirmDialog
+        open={confirmRecode}
+        title={t('catalog.editor.recodeConfirmTitle')}
+        confirmLabel={tp('catalog.editor.recodeConfirmAction', recodePlan?.moves.length ?? 0)}
+        busy={busy}
+        onConfirm={() => void save(true)}
+        onCancel={() => setConfirmRecode(false)}
+      >
+        <p>{tp('catalog.editor.prefixRecode', recodePlan?.moves.length ?? 0, { from: service?.prefix ?? '', to: prefix })}</p>
+        <p className="mt-2 text-sm text-ink-soft">{t('catalog.editor.recodeHistoryNote')}</p>
+      </ConfirmDialog>
     </div>
   )
 }

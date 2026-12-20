@@ -26,6 +26,68 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2.4.0',
+    date: '2026-12-20',
+    it: {
+      headline: 'Commissioni in tabella, stato dei servizi a tendina e prefissi che aggiornano i codici',
+      sections: [
+        {
+          title: 'Commissioni',
+          items: [
+            'La lista commissioni è una tabella: codice, cliente, servizi, asset, piattaforme, totale, scadenza e stato, ognuno nella sua colonna.',
+            'Clicca su Codice, Cliente, Totale o Scadenza per ordinare la tabella; le commissioni senza scadenza restano in fondo.',
+            'Su iPad la tabella mostra le colonne principali; sul telefono ogni commissione è una riga compatta.',
+          ],
+        },
+        {
+          title: 'Catalogo',
+          items: [
+            'Lo stato di ogni servizio (Open, Closed, Draft) si sceglie da un menu a tendina colorato.',
+            'I sei puntini per spostare un servizio in alto o in basso sono ora a destra della riga.',
+          ],
+        },
+        {
+          title: 'Prefissi e codici',
+          items: [
+            'Cambiando il prefisso di un servizio, i codici dei suoi asset si aggiornano mantenendo il numero (YSU001 → YCH001). Prima di salvare vedi quali codici cambiano e confermi.',
+            'Gli asset collegati che hanno il prefisso di un altro servizio non cambiano.',
+            'Se un codice nuovo è già usato da un altro asset, il salvataggio viene bloccato e non cambia nulla.',
+            'Commissioni, template ed export già fatti mantengono i codici di prima.',
+          ],
+        },
+      ],
+    },
+    en: {
+      headline: 'Commissions as a table, service status as a dropdown and prefixes that update codes',
+      sections: [
+        {
+          title: 'Commissions',
+          items: [
+            'The commissions list is a table: code, client, services, assets, platforms, total, deadline and status, each in its own column.',
+            'Click Code, Client, Total or Deadline to sort the table; commissions with no deadline stay at the bottom.',
+            'On iPad the table shows the main columns; on the phone each commission is a compact row.',
+          ],
+        },
+        {
+          title: 'Catalog',
+          items: [
+            'Each service’s status (Open, Closed, Draft) is picked from a colored dropdown.',
+            'The six dots to move a service up or down are now on the right of the row.',
+          ],
+        },
+        {
+          title: 'Prefixes and codes',
+          items: [
+            'Changing a service’s prefix now updates its asset codes, keeping the number (YSU001 → YCH001). Before saving you see which codes change and confirm.',
+            'Linked assets that carry another service’s prefix don’t change.',
+            'If a new code is already used by another asset, the save is blocked and nothing changes.',
+            'Existing commissions, templates and exports keep their old codes.',
+          ],
+        },
+      ],
+    },
+  },
+  {
     version: '2.3.0',
     date: '2026-12-20',
     it: {

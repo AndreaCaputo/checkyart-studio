@@ -30,21 +30,60 @@ describe('saveServiceWithDesigns', () => {
     expect(s?.coverFileId).toBeTruthy()
   })
 
-  it('edit: changed prefix applies only to new assets, old codes stay', async () => {
+  it('edit: changed prefix re-codes the service assets and new ones continue the sequence', async () => {
+    const first = await saveServiceWithDesigns({
+      data: { name: 'S', categoryId: 'cat-ych', assetType: 'emote', prefix: 'YSU' },
+      linked: [{ newAsset: { name: 'A' } }, { newAsset: { name: 'B' } }],
+      cover: {},
+    })
+    const { created, recoded } = await saveServiceWithDesigns({
+      serviceId: first.id,
+      data: { name: 'S', categoryId: 'cat-ych', assetType: 'emote', prefix: 'YSX' },
+      linked: [{ newAsset: { name: 'C' } }, { existingId: first.created[0] }, { existingId: first.created[1] }],
+      cover: {},
+    })
+    expect(recoded).toBe(2)
+    expect((await catalogRepo.get(first.created[0]))?.code).toBe('YSX001')
+    expect((await catalogRepo.get(first.created[1]))?.code).toBe('YSX002')
+    expect((await catalogRepo.get(created[0]))?.code).toBe('YSX003')
+    expect((await servicesRepo.get(first.id))?.prefix).toBe('YSX')
+  })
+
+  it('prefix change leaves assets with another service prefix alone', async () => {
+    const other = await catalogRepo.create({ name: 'Shared', assetType: 'emote' }, { prefix: 'CST' })
+    const first = await saveServiceWithDesigns({
+      data: { name: 'S', categoryId: 'cat-ych', assetType: 'emote', prefix: 'YSU' },
+      linked: [{ newAsset: { name: 'A' } }, { existingId: other.id }],
+      cover: {},
+    })
+    await saveServiceWithDesigns({
+      serviceId: first.id,
+      data: { name: 'S', categoryId: 'cat-ych', assetType: 'emote', prefix: 'YCH' },
+      linked: [{ existingId: first.created[0] }, { existingId: other.id }],
+      cover: {},
+    })
+    expect((await catalogRepo.get(first.created[0]))?.code).toBe('YCH001')
+    expect((await catalogRepo.get(other.id))?.code).toBe('CST001')
+  })
+
+  it('refuses a prefix whose target codes are taken, changing nothing', async () => {
+    await catalogRepo.create({ name: 'Old archived', assetType: 'emote' }, { prefix: 'YCH' })
     const first = await saveServiceWithDesigns({
       data: { name: 'S', categoryId: 'cat-ych', assetType: 'emote', prefix: 'YSU' },
       linked: [{ newAsset: { name: 'A' } }],
       cover: {},
     })
-    const { created } = await saveServiceWithDesigns({
-      serviceId: first.id,
-      data: { name: 'S', categoryId: 'cat-ych', assetType: 'emote', prefix: 'YSX' },
-      linked: [{ newAsset: { name: 'B' } }, { existingId: first.created[0] }],
-      cover: {},
-    })
+    await expect(
+      saveServiceWithDesigns({
+        serviceId: first.id,
+        data: { name: 'S', categoryId: 'cat-ych', assetType: 'emote', prefix: 'YCH' },
+        linked: [{ existingId: first.created[0] }, { newAsset: { name: 'B' } }],
+        cover: {},
+      }),
+    ).rejects.toThrow(/YCH001/)
     expect((await catalogRepo.get(first.created[0]))?.code).toBe('YSU001')
-    expect((await catalogRepo.get(created[0]))?.code).toBe('YSX001')
-    expect((await servicesRepo.get(first.id))?.catalogItemIds).toEqual([created[0], first.created[0]])
+    expect((await servicesRepo.get(first.id))?.prefix).toBe('YSU')
+    expect(await db.catalogItems.count()).toBe(2)
   })
 
   it('rejects an invalid prefix before reserving any code', async () => {
