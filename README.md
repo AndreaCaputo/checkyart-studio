@@ -30,7 +30,7 @@ I dati restano sul singolo dispositivo e browser: per spostarli usa Settings →
 
 ## Flusso di lavoro (2.0)
 
-1. **Dashboard** → ora locale e fuso orario, ordini recenti, scadenze, coda per servizio e Business Overview con periodo selezionabile.
+1. **Dashboard** → cosa fare adesso: commissioni aperte in ordine di priorità (in ritardo → Rush → scadenza oggi/domani → altre scadenze → senza data), contatori in una riga, prossimi 7 giorni e coda per servizio. Le statistiche (incassi, completamento, clienti, servizi più venduti) sono in **Analysis**. In alto: ricerca globale, ora, stato dello studio (Open / Waitlist / Closed) e menu profilo.
 2. **Catalog → Services** → categorie (YCH / CUSTOM / BADGES), servizi con prefisso codice (es. `YSU` → YSU001, YSU002…), cover 16:9, slot, stato e ordine trascinabile. Gli asset si creano dentro il servizio o in **Catalog → Assets**; un asset può stare in più servizi e le immagini doppie vengono riconosciute.
 3. **Commissions → + New Commission** → wizard in 5 passi: Client (anche nuovo, inline), Services & Assets (carrello multi-servizio, ripetizioni ammesse), Platforms, Details & Pricing (palette, reference, deadline con fuso, Rush, Commercial, Privacy/NDA, prezzo manuale), Review. Il riepilogo resta sempre visibile e la bozza si salva da sola.
 4. **SAVE & CREATE TEMPLATE** → il Template Generator crea la tavola PNG per Procreate e ne salva le coordinate.

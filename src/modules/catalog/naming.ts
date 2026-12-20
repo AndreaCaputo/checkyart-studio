@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 /** Pure helpers for names, prices, prefixes and code previews. */
 
 /** "summer_emote-01.final.PNG" → "Summer emote 01 final". The file name is only a suggestion, never an identifier. */
@@ -7,7 +8,7 @@ export function cleanFilename(filename: string): string {
     .replace(/[_\-.]+/g, ' ')
     .replace(/\s+/g, ' ')
     .trim()
-  if (!cleaned) return 'Untitled'
+  if (!cleaned) return t('catalog.naming.untitled')
   return cleaned.charAt(0).toUpperCase() + cleaned.slice(1)
 }
 

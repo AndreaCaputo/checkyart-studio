@@ -1,5 +1,6 @@
 import type { CSSProperties } from 'react'
 import { Download, AlertTriangle } from 'lucide-react'
+import { useT } from '@/i18n'
 import { useBlobUrl } from '@/ui/useFileUrl'
 import { formatBytes } from '@/lib/download'
 import type { GeneratedFile } from './render'
@@ -15,6 +16,7 @@ export const checkerStyle: CSSProperties = {
 
 /** One generated file: real pixel size + zoomed view, size info, single download. */
 export function FileCard({ file, onDownload }: { file: GeneratedFile; onDownload: (f: GeneratedFile) => void }) {
+  const { t } = useT()
   const url = useBlobUrl(file.blob)
   const w = file.size.width
   const h = file.size.height
@@ -22,14 +24,14 @@ export function FileCard({ file, onDownload }: { file: GeneratedFile; onDownload
   const zoom = Math.max(1, Math.min(4, Math.floor(112 / Math.max(w, h))))
   const isPreview = file.kind === 'preview'
   return (
-    <figure className={`rounded-2xl border bg-white p-3 flex flex-col gap-2 ${file.tooBig ? 'border-rose' : 'border-line'}`}>
+    <figure className={`rounded-2xl border bg-surface p-3 flex flex-col gap-2 ${file.tooBig ? 'border-rose' : 'border-line'}`}>
       <div className="flex items-end gap-2 rounded-xl p-2 min-h-32" style={checkerStyle}>
         {url && (
           isPreview ? (
             <img src={url} alt={file.fileName} className="size-28 object-contain mx-auto" draggable={false} />
           ) : (
             <>
-              <img src={url} alt="" width={w} height={h} style={{ width: w, height: h }} className="shrink-0" draggable={false} title="Dimensione reale" />
+              <img src={url} alt="" width={w} height={h} style={{ width: w, height: h }} className="shrink-0" draggable={false} title={t('export.file.realSize')} />
               {zoom > 1 && (
                 <img
                   src={url}
@@ -37,7 +39,7 @@ export function FileCard({ file, onDownload }: { file: GeneratedFile; onDownload
                   style={{ width: w * zoom, height: h * zoom, imageRendering: zoom >= 3 ? 'pixelated' : 'auto' }}
                   className="ml-auto shrink-0"
                   draggable={false}
-                  title={`Zoom ${zoom}×`}
+                  title={t('export.file.zoomTitle', { n: zoom })}
                 />
               )}
             </>
@@ -49,24 +51,24 @@ export function FileCard({ file, onDownload }: { file: GeneratedFile; onDownload
         <span className="flex items-center justify-between gap-2 text-ink-soft">
           <span className="tabular-nums">
             {w}×{h} · {formatBytes(file.bytes)}
-            {zoom > 1 && !isPreview && <span className="opacity-70"> · zoom {zoom}×</span>}
+            {zoom > 1 && !isPreview && <span className="opacity-70">{t('export.file.zoomLabel', { n: zoom })}</span>}
           </span>
           <button
             type="button"
             onClick={() => onDownload(file)}
             className="grid place-items-center size-11 -m-2 rounded-full text-deep-purple hover:bg-lavender-light"
-            aria-label={`Scarica ${file.fileName}`}
-            title="Scarica questo file"
+            aria-label={t('export.file.downloadAria', { name: file.fileName })}
+            title={t('export.file.downloadTitle')}
           >
             <Download className="size-4" />
           </button>
         </span>
         {file.tooBig && (
           <span className="flex items-center gap-1 text-rose-ink font-semibold">
-            <AlertTriangle className="size-3.5" /> Supera {file.maxFileKB} KB: semplifica o riduci i colori
+            <AlertTriangle className="size-3.5" /> {t('export.file.tooBig', { kb: file.maxFileKB ?? '' })}
           </span>
         )}
-        {file.upscaled && <span className="text-peach-ink">Master più piccolo del formato: ingrandito</span>}
+        {file.upscaled && <span className="text-peach-ink">{t('export.file.upscaled')}</span>}
       </figcaption>
     </figure>
   )

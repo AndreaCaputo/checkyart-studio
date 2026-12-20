@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react'
 import { X } from 'lucide-react'
+import { useT } from '@/i18n'
 
 /** General modal built on <dialog>. Footer is optional (put action buttons there). */
 export function Modal({
@@ -17,6 +18,7 @@ export function Modal({
   footer?: ReactNode
   size?: 'sm' | 'md' | 'lg' | 'xl'
 }) {
+  const { t } = useT()
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const d = ref.current
@@ -34,7 +36,7 @@ export function Modal({
         onClose()
       }}
       style={{ width: `min(${width}, calc(100vw - 1.5rem))` }}
-      className="card m-auto p-0 max-h-[calc(100dvh-2rem)] backdrop:bg-ink/30 backdrop:backdrop-blur-sm"
+      className="card m-auto p-0 max-h-[calc(100dvh-2rem)] backdrop:bg-scrim/30 backdrop:backdrop-blur-sm"
     >
       {open && (
         <div className="flex flex-col max-h-[calc(100dvh-2rem)]">
@@ -43,7 +45,7 @@ export function Modal({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Chiudi"
+              aria-label={t('common.close')}
               className="grid place-items-center size-9 rounded-full text-ink-soft hover:bg-lavender-light hover:text-ink"
             >
               <X className="size-5" />

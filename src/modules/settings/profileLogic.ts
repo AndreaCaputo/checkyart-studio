@@ -1,5 +1,6 @@
 /** Pure validation for Settings → Artist Profile / Pricing Rules. */
 import type { ArtistProfile, PricingRules } from '@/db/types'
+import { t } from '@/i18n'
 
 export function isValidUrl(raw: string): boolean {
   const s = raw.trim()
@@ -30,11 +31,11 @@ function hostOf(url: string) {
 
 export function validateProfile(p: ArtistProfile): { name?: string; links?: Record<number, string> } {
   const out: { name?: string; links?: Record<number, string> } = {}
-  if (!p.name.trim()) out.name = 'Il nome è obbligatorio.'
+  if (!p.name.trim()) out.name = t('settings.validation.nameRequired')
   const links: Record<number, string> = {}
   p.links.forEach((l, i) => {
     if (!l.label.trim() && !l.url.trim()) return // empty row, dropped on save
-    if (!isValidUrl(l.url)) links[i] = 'URL non valido.'
+    if (!isValidUrl(l.url)) links[i] = t('settings.validation.invalidUrl')
   })
   if (Object.keys(links).length) out.links = links
   return out
@@ -42,8 +43,8 @@ export function validateProfile(p: ArtistProfile): { name?: string; links?: Reco
 
 export function validatePricing(r: PricingRules): string | null {
   const vals = [r.commercialPct, r.ndaFee, r.rushPct.week, r.rushPct.express]
-  if (vals.some((v) => !Number.isFinite(v))) return 'Compila tutti i campi.'
-  if (vals.some((v) => v < 0)) return 'I valori non possono essere negativi.'
-  if (vals.some((v) => v > 10_000)) return 'Valore troppo alto.'
+  if (vals.some((v) => !Number.isFinite(v))) return t('settings.validation.fillAll')
+  if (vals.some((v) => v < 0)) return t('settings.validation.negative')
+  if (vals.some((v) => v > 10_000)) return t('settings.validation.tooHigh')
   return null
 }

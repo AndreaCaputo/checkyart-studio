@@ -1,5 +1,6 @@
 import { useRef, useState } from 'react'
 import { ImagePlus, RefreshCw, Trash2 } from 'lucide-react'
+import { useT } from '@/i18n'
 import { useBlobUrl, useFileUrl } from '@/ui/useFileUrl'
 
 /**
@@ -12,8 +13,8 @@ export function ImageField({
   onFile,
   onRemove,
   aspect = 'video',
-  title = 'Cover image',
-  hint = 'Trascina qui un’immagine o clicca per sceglierla · PNG, JPG, WEBP',
+  title,
+  hint,
 }: {
   file?: File
   /** Currently stored image (shown when no new file is picked). */
@@ -24,6 +25,7 @@ export function ImageField({
   title?: string
   hint?: string
 }) {
+  const { t } = useT()
   const input = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
   const blobUrl = useBlobUrl(file)
@@ -60,22 +62,22 @@ export function ImageField({
           <img src={url} alt="" className={`size-full ${aspect === 'video' ? 'object-cover' : 'object-contain p-3'}`} draggable={false} />
         ) : (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center">
-            <span className="grid place-items-center size-14 rounded-2xl bg-white text-deep-purple shadow-sm">
+            <span className="grid place-items-center size-14 rounded-2xl bg-surface text-deep-purple shadow-sm">
               <ImagePlus className="size-7" />
             </span>
-            <p className="text-sm font-semibold">{title}</p>
-            <p className="text-xs text-ink-soft max-w-64">{hint}</p>
+            <p className="text-sm font-semibold">{title ?? t('catalog.cover.title')}</p>
+            <p className="text-xs text-ink-soft max-w-64">{hint ?? t('catalog.cover.hint')}</p>
           </div>
         )}
-        {over && url && <div className="absolute inset-0 grid place-items-center bg-lavender/70 text-sm font-semibold text-deep-purple">Rilascia per sostituire</div>}
+        {over && url && <div className="absolute inset-0 grid place-items-center bg-lavender/70 text-sm font-semibold text-deep-purple">{t('catalog.cover.dropToReplace')}</div>}
       </div>
       {url && (
         <div className="flex gap-2">
           <button type="button" onClick={pick} className="inline-flex items-center gap-1.5 rounded-full bg-lavender-light px-4 min-h-11 text-sm font-semibold text-deep-purple hover:bg-lavender">
-            <RefreshCw className="size-4" /> Replace
+            <RefreshCw className="size-4" /> {t('catalog.cover.replace')}
           </button>
           <button type="button" onClick={onRemove} className="inline-flex items-center gap-1.5 rounded-full px-4 min-h-11 text-sm font-semibold text-ink-soft hover:bg-rose/50 hover:text-rose-ink">
-            <Trash2 className="size-4" /> Remove
+            <Trash2 className="size-4" /> {t('catalog.cover.remove')}
           </button>
         </div>
       )}

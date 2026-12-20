@@ -1,4 +1,5 @@
 import { copyText } from '@/lib/clipboard'
+import { serviceLabel } from '@/lib/serviceName'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -11,11 +12,13 @@ import { Modal } from '@/ui/Modal'
 import { Checkbox } from '@/ui/Field'
 import { EmptyState, StatusPill, Swatch, Tag } from '@/ui/misc'
 import { useToast } from '@/ui/Toast'
+import { useT } from '@/i18n'
 import { ClientFormModal } from './ClientFormModal'
 import { ClientLinkChips } from './ClientLinks'
 import { clientName, formatDate, initials } from './clientLogic'
 
 export function ClientDetailPage() {
+  const { t, tp } = useT()
   const { id = '' } = useParams()
   const nav = useNavigate()
   const toast = useToast()
@@ -33,22 +36,22 @@ export function ClientDetailPage() {
     return (
       <EmptyState
         icon={UserX}
-        title="Cliente non trovato"
-        description="Potrebbe essere stato rimosso o il link non è corretto."
-        action={<Button onClick={() => nav('/clients')}>Torna ai clienti</Button>}
+        title={t('clients.detail.notFoundTitle')}
+        description={t('clients.detail.notFoundDescription')}
+        action={<Button onClick={() => nav('/clients')}>{t('clients.detail.backToClients')}</Button>}
       />
     )
 
   async function copyHex(hex: string) {
-    if (await copyText(hex)) toast(`${hex} copiato`, 'success')
-    else toast('Copia non riuscita', 'error')
+    if (await copyText(hex)) toast(t('clients.toast.hexCopied', { hex }), 'success')
+    else toast(t('clients.toast.copyFailed'), 'error')
   }
 
   async function toggleArchive() {
     if (!client) return
     await clientsRepo.setArchived(client.id, !client.archived)
     setDeleteInfo(null)
-    toast(client.archived ? 'Cliente ripristinato' : 'Cliente archiviato (lo trovi in Archived)', 'success')
+    toast(client.archived ? t('clients.toast.restored') : t('clients.toast.archived'), 'success')
   }
 
   async function askDelete() {
@@ -63,10 +66,10 @@ export function ClientDetailPage() {
     try {
       const name = clientName(client)
       await clientsRepo.remove(client.id, withOrders ? { withOrders: true } : {})
-      toast(withOrders ? `Cliente ${name} e commissioni eliminati` : `Cliente ${name} eliminato`, 'success')
+      toast(withOrders ? t('clients.toast.deletedWithOrders', { name }) : t('clients.toast.deleted', { name }), 'success')
       nav('/clients')
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Eliminazione non riuscita', 'error')
+      toast(e instanceof Error ? e.message : t('clients.toast.deleteFailed'), 'error')
       setBusy(false)
       setDeleteInfo(null)
     }
@@ -75,7 +78,7 @@ export function ClientDetailPage() {
   return (
     <div className="space-y-8">
       <Link to="/clients" className="inline-flex items-center gap-1.5 text-sm font-semibold text-ink-soft hover:text-deep-purple min-h-[44px]">
-        <ArrowLeft className="size-4" /> Clients
+        <ArrowLeft className="size-4" /> {t('clients.list.title')}
       </Link>
 
       <section className="card p-6 sm:p-8 flex flex-col gap-6 md:flex-row md:items-start">
@@ -86,8 +89,8 @@ export function ClientDetailPage() {
           <p className="font-mono text-xs font-bold tracking-widest text-ink-soft">{client.code}</p>
           <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight break-words">{clientName(client)}</h1>
           <div className="mt-3 flex flex-wrap items-center gap-2">
-            {client.archived && <Tag tone="plain">Archived</Tag>}
-            <span className="text-xs text-ink-soft">Cliente dal {formatDate(client.createdAt)}</span>
+            {client.archived && <Tag tone="plain">{t('clients.status.archived')}</Tag>}
+            <span className="text-xs text-ink-soft">{t('clients.detail.since', { date: formatDate(client.createdAt) })}</span>
           </div>
           <div className="mt-4">
             <ClientLinkChips links={client.links} />
@@ -112,34 +115,34 @@ export function ClientDetailPage() {
         </div>
         <div className="flex flex-wrap gap-2 md:flex-col md:items-stretch">
           <Button icon={<Plus className="size-4" />} onClick={() => nav(`/commissions/new?client=${client.id}`)}>
-            New Commission
+            {t('clients.detail.newCommission')}
           </Button>
           <Button variant="secondary" icon={<Pencil className="size-4" />} onClick={() => setEditing(true)}>
-            Modifica
+            {t('common.edit')}
           </Button>
           {client.archived ? (
             <Button variant="ghost" icon={<ArchiveRestore className="size-4" />} onClick={() => void toggleArchive()}>
-              Ripristina
+              {t('clients.detail.restore')}
             </Button>
           ) : (
             <Button variant="ghost" icon={<Archive className="size-4" />} onClick={() => void toggleArchive()}>
-              Archive
+              {t('clients.detail.archive')}
             </Button>
           )}
           <Button variant="ghost" className="!text-rose-ink hover:!bg-rose/40" icon={<Trash2 className="size-4" />} onClick={() => void askDelete()}>
-            Delete
+            {t('clients.detail.delete')}
           </Button>
         </div>
       </section>
 
       <section>
-        <h2 className="text-2xl font-semibold mb-4">Commission history</h2>
+        <h2 className="text-2xl font-semibold mb-4">{t('clients.detail.history')}</h2>
         {orders && orders.length === 0 ? (
           <EmptyState
             icon={ScrollText}
-            title="Nessuna commissione"
-            description="Le commissioni di questo cliente compariranno qui."
-            action={<Button icon={<Plus className="size-4" />} onClick={() => nav(`/commissions/new?client=${client.id}`)}>New Commission</Button>}
+            title={t('clients.detail.noOrdersTitle')}
+            description={t('clients.detail.noOrdersDescription')}
+            action={<Button icon={<Plus className="size-4" />} onClick={() => nav(`/commissions/new?client=${client.id}`)}>{t('clients.detail.newCommission')}</Button>}
           />
         ) : (
           <ul className="card divide-y divide-line overflow-hidden">
@@ -150,9 +153,9 @@ export function ClientDetailPage() {
                   className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 min-h-[56px] hover:bg-lavender-light/60"
                 >
                   <span className="font-mono text-sm font-bold text-deep-purple w-24">{o.code}</span>
-                  <span className="text-sm flex-1 min-w-[8rem]">{[...new Set(o.items.map((i) => i.serviceName))].join(' · ') || '—'}</span>
+                  <span className="text-sm flex-1 min-w-[8rem]">{[...new Set(o.items.map((i) => serviceLabel(i.serviceName)))].join(' · ') || '—'}</span>
                   <span className="text-sm text-ink-soft">{formatDate(o.createdAt)}</span>
-                  <span className="text-sm text-ink-soft tabular-nums">{o.items.length} asset</span>
+                  <span className="text-sm text-ink-soft tabular-nums">{o.items.length} {tp('clients.detail.assets', o.items.length)}</span>
                   <StatusPill status={o.status} />
                 </Link>
               </li>
@@ -162,9 +165,9 @@ export function ClientDetailPage() {
       </section>
 
       <section>
-        <h2 className="text-2xl font-semibold mb-4">Palettes</h2>
+        <h2 className="text-2xl font-semibold mb-4">{t('clients.detail.palettes')}</h2>
         {palettes && palettes.length === 0 ? (
-          <EmptyState icon={Palette} title="Nessuna palette" description="Le palette HEX usate nelle commissioni di questo cliente appariranno qui." />
+          <EmptyState icon={Palette} title={t('clients.detail.noPalettesTitle')} description={t('clients.detail.noPalettesDescription')} />
         ) : (
           <div className="grid gap-4 md:grid-cols-2">
             {palettes?.map(({ order, colors }) => (
@@ -181,7 +184,7 @@ export function ClientDetailPage() {
                       <button
                         type="button"
                         onClick={() => void copyHex(c.hex)}
-                        title="Copia HEX"
+                        title={t('clients.detail.copyHex')}
                         className="w-full flex items-center gap-3 rounded-xl px-2 py-1.5 min-h-[44px] text-left hover:bg-lavender-light"
                       >
                         <Swatch hex={c.hex} />
@@ -201,51 +204,54 @@ export function ClientDetailPage() {
       <ClientFormModal open={editing} client={client} onClose={() => setEditing(false)} onSaved={() => setEditing(false)} />
       <ConfirmDialog
         open={deleteInfo?.orders === 0}
-        title="Eliminare il cliente?"
-        confirmLabel="Elimina definitivamente"
+        title={t('clients.delete.confirmTitle')}
+        confirmLabel={t('clients.delete.confirmLabel')}
         danger
         busy={busy}
         onConfirm={() => void doDelete(false)}
         onCancel={() => setDeleteInfo(null)}
       >
         <p>
-          <b>{clientName(client)}</b> verrà eliminato per sempre, insieme alle sue palette. Non ha commissioni collegate. L’azione non si può annullare.
+          <b>{clientName(client)}</b> {t('clients.delete.emptyBody')}
         </p>
-        {!client.archived && <p>Se vuoi solo toglierlo dall’elenco, usa Archive: è reversibile.</p>}
+        {!client.archived && <p>{t('clients.delete.archiveHint')}</p>}
       </ConfirmDialog>
 
       <Modal
         open={!!deleteInfo && deleteInfo.orders > 0}
         onClose={() => !busy && setDeleteInfo(null)}
-        title="Questo cliente ha delle commissioni"
+        title={t('clients.delete.hasOrdersTitle')}
         footer={
           <>
             <Button variant="ghost" onClick={() => setDeleteInfo(null)} disabled={busy}>
-              Annulla
+              {t('common.cancel')}
             </Button>
             {!client.archived && (
               <Button icon={<Archive className="size-4" />} onClick={() => void toggleArchive()} disabled={busy}>
-                Archivia (consigliato)
+                {t('clients.delete.archiveRecommended')}
               </Button>
             )}
             <Button variant="danger" icon={<Trash2 className="size-4" />} disabled={busy || !understood} onClick={() => void doDelete(true)}>
-              Elimina cliente e {deleteInfo?.orders} commissioni
+              {t('clients.delete.deleteWithOrders', { n: deleteInfo?.orders ?? 0 })}
             </Button>
           </>
         }
       >
         <div className="grid gap-4 text-sm">
           <p>
-            <b>{clientName(client)}</b> ha <b>{deleteInfo?.orders}</b> {deleteInfo?.orders === 1 ? 'commissione collegata' : 'commissioni collegate'}.
+            <b>{clientName(client)}</b> {t('clients.delete.hasPrefix')} <b>{deleteInfo?.orders}</b>{' '}
+            {tp('clients.delete.linked', deleteInfo?.orders ?? 0)}.
           </p>
           <div className="rounded-2xl bg-mint/40 text-mint-ink p-3">
-            <b>Archivia</b>: il cliente sparisce dall’elenco attivo, ma storico e commissioni restano intatti e potrai ripristinarlo.
+            <b>{t('clients.delete.archiveTerm')}</b>
+            {t('clients.delete.archiveText')}
           </div>
           <div className="rounded-2xl bg-rose/40 text-rose-ink p-3">
-            <b>Elimina</b>: cancella per sempre cliente, palette e tutte le sue commissioni (con le immagini di riferimento). Non si può annullare.
+            <b>{t('common.delete')}</b>
+            {t('clients.delete.deleteText')}
           </div>
           <Checkbox
-            label={`Ho capito: elimina anche le ${deleteInfo?.orders} commissioni`}
+            label={t('clients.delete.understood', { n: deleteInfo?.orders ?? 0 })}
             checked={understood}
             onChange={setUnderstood}
           />

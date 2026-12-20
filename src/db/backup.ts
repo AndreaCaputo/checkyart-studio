@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 import { db, TABLE_NAMES, type CheckyartDB, type TableName } from './db'
 import { SCHEMA_VERSION, type StoredFile } from './types'
 import { migrateTablesToV3, type Tables } from './migrate'
@@ -5,7 +6,7 @@ import { migrateTablesToV3, type Tables } from './migrate'
 export const BACKUP_FORMAT = 'checkyart-backup'
 /** v2 = app 2.0 data model (schema v3). v1 backups are migrated on import. */
 export const BACKUP_FORMAT_VERSION = 2
-export const APP_VERSION = '2.0.0'
+export const APP_VERSION = '2.3.0'
 
 export interface BackupFileEntry extends Omit<StoredFile, 'blob'> {
   data: string // base64
@@ -95,27 +96,27 @@ const isObj = (v: unknown): v is Record<string, unknown> =>
 
 /** Validate a parsed backup. Throws BackupError with a readable message. */
 export function validateBackup(raw: unknown): BackupDocument {
-  if (!isObj(raw)) throw new BackupError('Il file non contiene un oggetto JSON valido.')
-  if (raw.format !== BACKUP_FORMAT) throw new BackupError('Questo file non è un backup di Checkyart Studio.')
-  if (typeof raw.formatVersion !== 'number') throw new BackupError('Versione del backup mancante.')
+  if (!isObj(raw)) throw new BackupError(t('data.backup.notObject'))
+  if (raw.format !== BACKUP_FORMAT) throw new BackupError(t('data.backup.notBackup'))
+  if (typeof raw.formatVersion !== 'number') throw new BackupError(t('data.backup.noVersion'))
   if (raw.formatVersion > BACKUP_FORMAT_VERSION)
     throw new BackupError(
-      `Backup creato da una versione più recente (formato v${raw.formatVersion}). Aggiorna l'app prima di importarlo.`,
+      t('data.backup.tooNew', { v: raw.formatVersion }),
     )
-  if (!isObj(raw.tables)) throw new BackupError('Sezione "tables" mancante.')
+  if (!isObj(raw.tables)) throw new BackupError(t('data.backup.noTables'))
   for (const name of TABLE_NAMES) {
-    const t = raw.tables[name]
-    if (t !== undefined && !Array.isArray(t)) throw new BackupError(`La tabella "${name}" non è valida.`)
-    for (const row of (t as unknown[]) ?? []) {
-      if (!isObj(row)) throw new BackupError(`Record non valido nella tabella "${name}".`)
+    const tbl = raw.tables[name]
+    if (tbl !== undefined && !Array.isArray(tbl)) throw new BackupError(t('data.backup.badTable', { name }))
+    for (const row of (tbl as unknown[]) ?? []) {
+      if (!isObj(row)) throw new BackupError(t('data.backup.badRecord', { name }))
       const key = name === 'settings' || name === 'counters' ? 'key' : 'id'
-      if (typeof row[key] !== 'string') throw new BackupError(`Record senza "${key}" nella tabella "${name}".`)
+      if (typeof row[key] !== 'string') throw new BackupError(t('data.backup.noKey', { key, name }))
     }
   }
-  if (!Array.isArray(raw.files)) throw new BackupError('Sezione "files" mancante.')
+  if (!Array.isArray(raw.files)) throw new BackupError(t('data.backup.noFiles'))
   for (const f of raw.files) {
     if (!isObj(f) || typeof f.id !== 'string' || typeof f.data !== 'string' || typeof f.mime !== 'string')
-      throw new BackupError('Un file allegato nel backup non è valido.')
+      throw new BackupError(t('data.backup.badFile'))
   }
   // Fill in tables missing from older backups.
   let tables = { ...(raw.tables as Record<string, unknown[]>) }
@@ -130,7 +131,7 @@ export async function parseBackupFile(file: Blob): Promise<BackupDocument> {
   try {
     raw = JSON.parse(await file.text())
   } catch {
-    throw new BackupError('Il file non è un JSON leggibile.')
+    throw new BackupError(t('data.backup.unreadable'))
   }
   return validateBackup(raw)
 }

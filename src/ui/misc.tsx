@@ -9,7 +9,7 @@ const STATUS_TONE: Record<OrderStatus, string> = {
   ready_for_review: 'bg-sky text-sky-ink border-sky',
   completed: 'bg-mint text-mint-ink border-mint',
   delivered: 'bg-mint text-mint-ink border-mint-ink/30',
-  archived: 'bg-white text-ink-soft border-line',
+  archived: 'bg-surface text-ink-soft border-line',
 }
 
 export function StatusPill({ status }: { status: OrderStatus }) {
@@ -79,11 +79,11 @@ export function Tabs<T extends string>({
           aria-selected={value === o.value}
           onClick={() => onChange(o.value)}
           className={`rounded-full px-4 h-9 text-sm font-semibold transition-colors ${
-            value === o.value ? 'bg-white text-deep-purple shadow-sm' : 'text-ink-soft hover:text-ink'
+            value === o.value ? 'bg-surface text-deep-purple shadow-sm' : 'text-ink-soft hover:text-ink'
           }`}
         >
           {o.label}
-          {o.count !== undefined && <span className="ml-1.5 text-xs opacity-70 tabular-nums">{o.count}</span>}
+          {o.count !== undefined && <span className="ml-1.5 text-xs font-medium tabular-nums">{o.count}</span>}
         </button>
       ))}
     </div>

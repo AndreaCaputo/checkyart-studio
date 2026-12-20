@@ -5,6 +5,8 @@
  * final step to the exact target.
  */
 
+import { t } from '@/i18n'
+
 export interface StepPlan {
   /** Intermediate sizes (longest side, px) ending with the target. */
   steps: number[]
@@ -13,7 +15,7 @@ export interface StepPlan {
 }
 
 export function planSteps(src: number, target: number): StepPlan {
-  if (!(src > 0) || !(target > 0)) throw new Error('Dimensioni non valide')
+  if (!(src > 0) || !(target > 0)) throw new Error(t('export.err.invalidSizes'))
   if (src <= target) return { steps: src === target ? [] : [target], upscale: src < target }
   const steps: number[] = []
   let cur = src

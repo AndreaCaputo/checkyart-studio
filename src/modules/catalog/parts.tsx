@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { Check, MoreHorizontal, X } from 'lucide-react'
+import { useT } from '@/i18n'
 import { SERVICE_STATUS_LABEL, type Service, type ServiceCategory, type ServiceStatus } from '@/db/types'
 import { inputClass } from '@/ui/Field'
 import { Thumb } from '@/ui/misc'
@@ -7,11 +8,12 @@ import { Thumb } from '@/ui/misc'
 /* ---------------- Drag handle (six dots) ---------------- */
 
 export function DragHandle({ label, active, ...rest }: { label: string; active?: boolean } & ComponentProps<'button'>) {
+  const { t } = useT()
   return (
     <button
       type="button"
       aria-label={label}
-      title="Trascina per riordinare (o usa le frecce ↑ ↓)"
+      title={t('catalog.parts.dragTitle')}
       className={`grid place-items-center w-9 min-h-11 self-stretch shrink-0 rounded-xl text-soft-purple transition-colors hover:bg-lavender-light hover:text-deep-purple select-none ${
         active ? 'bg-lavender text-deep-purple' : ''
       }`}
@@ -125,6 +127,7 @@ export function SidePanel({
   footer?: ReactNode
   wide?: boolean
 }) {
+  const { t } = useT()
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const d = ref.current
@@ -140,19 +143,19 @@ export function SidePanel({
         onClose()
       }}
       style={{ width: `min(${wide ? '46rem' : '38rem'}, 100vw)` }}
-      className="m-0 ml-auto h-dvh max-h-dvh max-w-none p-0 bg-white border-l border-line shadow-2xl backdrop:bg-ink/30 backdrop:backdrop-blur-sm sm:rounded-l-[var(--radius-card)]"
+      className="m-0 ml-auto h-dvh max-h-dvh max-w-none p-0 bg-surface border-l border-line shadow-2xl backdrop:bg-scrim/30 backdrop:backdrop-blur-sm sm:rounded-l-[var(--radius-card)]"
     >
       {open && (
         <div className="flex flex-col h-full">
           <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-4 border-b border-line">
             <div className="min-w-0">
-              {eyebrow && <div className="text-xs font-bold uppercase tracking-[0.16em] text-deep-purple/80 mb-1">{eyebrow}</div>}
+              {eyebrow && <div className="text-xs font-bold uppercase tracking-[0.16em] text-deep-purple mb-1">{eyebrow}</div>}
               <h2 className="text-2xl font-semibold leading-tight">{title}</h2>
             </div>
             <button
               type="button"
               onClick={onClose}
-              aria-label="Chiudi"
+              aria-label={t('common.close')}
               className="grid place-items-center size-11 shrink-0 rounded-full text-ink-soft hover:bg-lavender-light hover:text-ink"
             >
               <X className="size-5" />
@@ -179,8 +182,9 @@ const EDITABLE: ServiceStatus[] = ['open', 'closed', 'draft']
 
 /** Segmented Open / Closed / Draft control (direct change). */
 export function StatusSwitch({ value, onChange, compact }: { value: ServiceStatus; onChange: (s: ServiceStatus) => void; compact?: boolean }) {
+  const { t } = useT()
   return (
-    <div role="radiogroup" aria-label="Stato del servizio" className="inline-flex rounded-full bg-canvas border border-line p-0.5">
+    <div role="radiogroup" aria-label={t('catalog.parts.serviceStatus')} className="inline-flex rounded-full bg-canvas border border-line p-0.5">
       {EDITABLE.map((s) => (
         <button
           key={s}
@@ -209,7 +213,7 @@ export function ServiceCover({ service, fallbackFileId, className = '' }: { serv
   const tone = FALLBACK_TONES[[...service.id].reduce((a, c) => a + c.charCodeAt(0), 0) % FALLBACK_TONES.length]
   return (
     <span aria-hidden className={`relative grid place-items-center aspect-video rounded-xl bg-linear-to-br ${tone} overflow-hidden shrink-0 ${className}`}>
-      <span className="absolute -right-2 -bottom-3 text-5xl text-white/50">✦</span>
+      <span className="absolute -right-2 -bottom-3 text-5xl text-surface/50">✦</span>
       <span className="font-display text-lg font-semibold tracking-wide text-deep-purple">{service.prefix || '—'}</span>
     </span>
   )
@@ -228,6 +232,7 @@ export function ServicePicker({
   services: Service[]
   categories: ServiceCategory[]
 }) {
+  const { t } = useT()
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -257,11 +262,11 @@ export function ServicePicker({
             const s = byId.get(id)
             return (
               <span key={id} className="inline-flex items-center gap-1 rounded-full bg-lavender-light pl-3 pr-1 min-h-9 text-sm font-semibold text-deep-purple">
-                {s ? s.name : 'Servizio eliminato'}
+                {s ? s.name : t('catalog.parts.serviceDeleted')}
                 {s && <span className="text-xs font-bold text-deep-purple/60">{s.prefix}</span>}
                 <button
                   type="button"
-                  aria-label={`Rimuovi da ${s?.name ?? 'servizio'}`}
+                  aria-label={t('catalog.parts.removeFrom', { name: s?.name ?? t('catalog.parts.serviceLower') })}
                   onClick={() => toggle(id)}
                   className="grid place-items-center size-8 rounded-full hover:bg-lavender"
                 >
@@ -282,12 +287,12 @@ export function ServicePicker({
           setOpen(true)
         }}
         onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
-        placeholder={value.length ? 'Aggiungi un altro servizio…' : 'Cerca un servizio…'}
+        placeholder={value.length ? t('catalog.parts.addAnother') : t('catalog.parts.searchService')}
         className={`${inputClass} h-11`}
       />
       {open && (
         <ul role="listbox" aria-multiselectable className="absolute left-0 right-0 top-full z-40 mt-1 max-h-72 overflow-y-auto card p-1.5">
-          {options.length === 0 && <li className="px-3 py-2.5 text-sm text-ink-soft">Nessun servizio trovato</li>}
+          {options.length === 0 && <li className="px-3 py-2.5 text-sm text-ink-soft">{t('catalog.parts.noServiceFound')}</li>}
           {options.map((s) => {
             const on = value.includes(s.id)
             return (
@@ -302,7 +307,7 @@ export function ServicePicker({
                 }}
                 className={`flex items-center gap-3 rounded-xl px-3 min-h-11 text-sm cursor-pointer hover:bg-lavender-light ${on ? 'font-semibold text-deep-purple' : ''}`}
               >
-                <span className={`grid place-items-center size-5 rounded-md border ${on ? 'bg-deep-purple border-deep-purple text-white' : 'border-line bg-white'}`}>
+                <span className={`grid place-items-center size-5 rounded-md border ${on ? 'bg-deep-purple border-deep-purple text-on-accent' : 'border-line bg-surface'}`}>
                   {on && <Check className="size-3.5" />}
                 </span>
                 <span className="flex-1">{s.name}</span>

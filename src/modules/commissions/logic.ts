@@ -11,17 +11,18 @@ import type {
 } from '@/db/types'
 import { PLATFORMS } from '@/db/types'
 import { uuid } from '@/db/records'
+import { t } from '@/i18n'
 
 export const uid = uuid
 
 /* ---------------- Wizard steps ---------------- */
 
 export const STEPS = [
-  { key: 'client', label: 'Client' },
-  { key: 'assets', label: 'Services & Assets' },
-  { key: 'platforms', label: 'Platforms' },
-  { key: 'details', label: 'Details & Pricing' },
-  { key: 'review', label: 'Review' },
+  { key: 'client', get label() { return t('commissions.step.client') } },
+  { key: 'assets', get label() { return t('commissions.step.assets') } },
+  { key: 'platforms', get label() { return t('commissions.step.platforms') } },
+  { key: 'details', get label() { return t('commissions.step.details') } },
+  { key: 'review', get label() { return t('commissions.step.review') } },
 ] as const
 export type StepKey = (typeof STEPS)[number]['key']
 export const stepIndex = (k: string | null): number => Math.max(0, STEPS.findIndex((s) => s.key === k))
@@ -42,7 +43,8 @@ export function lineFromAsset(asset: CatalogItem, service: Service | undefined, 
     name: asset.name,
     notes: '',
     serviceId: service?.id,
-    serviceName: service?.name ?? 'Senza servizio',
+    // Stored snapshot: fixed text, never the UI language (data must not change with it). i18n-ignore
+    serviceName: service?.name ?? 'Senza servizio', // i18n-ignore
     assetType,
     kind,
     unitPrice: unitPriceOf(asset, service),
@@ -57,6 +59,7 @@ export function freeLine(service: Service | undefined, kind: CategoryKind, asset
     name,
     notes: '',
     serviceId: service?.id,
+    // Stored snapshot: fixed text, never the UI language.
     serviceName: service?.name ?? (assetType === 'badge' ? 'Custom Badges' : 'Custom Emotes'),
     assetType,
     kind,
@@ -211,13 +214,13 @@ export function validateOrder(
   options?: PlatformOption[],
 ): ValidationIssue[] {
   const issues: ValidationIssue[] = []
-  if (!o.clientId) issues.push({ step: 'client', message: 'Seleziona un cliente.' })
-  if (!o.items.length) issues.push({ step: 'assets', message: 'Aggiungi almeno un asset al carrello.' })
-  if (o.items.some((i) => !i.name.trim())) issues.push({ step: 'assets', message: 'Ogni asset deve avere un nome.' })
+  if (!o.clientId) issues.push({ step: 'client', message: t('commissions.validation.client') })
+  if (!o.items.length) issues.push({ step: 'assets', message: t('commissions.validation.items') })
+  if (o.items.some((i) => !i.name.trim())) issues.push({ step: 'assets', message: t('commissions.validation.itemName') })
   const platforms = options ? effectivePlatforms(o.platforms, options) : o.platforms
-  if (o.items.length && !platforms.length) issues.push({ step: 'platforms', message: 'Seleziona almeno una piattaforma.' })
+  if (o.items.length && !platforms.length) issues.push({ step: 'platforms', message: t('commissions.validation.platform') })
   if (o.privacy.option === 'other' && !o.privacy.notes.trim())
-    issues.push({ step: 'details', message: 'Descrivi la condizione di privacy "Other".' })
+    issues.push({ step: 'details', message: t('commissions.validation.privacy') })
   return issues
 }
 

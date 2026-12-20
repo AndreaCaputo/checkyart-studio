@@ -6,6 +6,7 @@ import { clientsRepo } from '@/db/repos'
 import type { Client } from '@/db/types'
 import { emptyValues, hasErrors, toClientData, validateClient, type ClientErrors, type ClientFormValues } from './clientLogic'
 import { ClientFields } from './ClientFields'
+import { useT } from '@/i18n'
 
 export function ClientFormModal({
   open,
@@ -19,6 +20,7 @@ export function ClientFormModal({
   onSaved: (client: Client) => void
 }) {
   const toast = useToast()
+  const { t } = useT()
   const [v, setV] = useState<ClientFormValues>(emptyValues(client))
   const [errors, setErrors] = useState<ClientErrors>({})
   const [busy, setBusy] = useState(false)
@@ -47,10 +49,10 @@ export function ClientFormModal({
       } else {
         saved = await clientsRepo.create(data)
       }
-      toast(client ? 'Cliente aggiornato' : `Cliente ${saved.code} creato`, 'success')
+      toast(client ? t('clients.toast.updated') : t('clients.toast.created', { code: saved.code }), 'success')
       onSaved(saved)
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Salvataggio non riuscito', 'error')
+      toast(e instanceof Error ? e.message : t('clients.toast.saveFailed'), 'error')
     } finally {
       setBusy(false)
     }
@@ -61,14 +63,14 @@ export function ClientFormModal({
       open={open}
       onClose={onClose}
       size="lg"
-      title={client ? `Modifica ${client.code}` : 'New Client'}
+      title={client ? t('clients.form.editTitle', { code: client.code }) : t('clients.action.new')}
       footer={
         <>
           <Button variant="ghost" onClick={onClose} disabled={busy}>
-            Annulla
+            {t('common.cancel')}
           </Button>
           <Button onClick={save} disabled={busy}>
-            {client ? 'Salva modifiche' : 'Crea cliente'}
+            {client ? t('clients.form.saveChanges') : t('clients.form.create')}
           </Button>
         </>
       }

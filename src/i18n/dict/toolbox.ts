@@ -1,0 +1,48 @@
+/** Strings for toolbox. Keys: 'toolbox.<area>.<name>'. Italian = current wording, verbatim. */
+export const it = {
+  'toolbox.eyebrow': 'Toolbox',
+  'toolbox.title': 'Dal disegno al file finito',
+  'toolbox.description':
+    "Tu disegni, l'app si occupa del resto: tavola per Procreate, ritaglio, formati per piattaforma, pacchetto ZIP e anteprima per il cliente.",
+  'toolbox.open': 'Apri',
+  'toolbox.template.title': 'Lavender Template Generator',
+  'toolbox.template.description': 'Genera la tavola PNG per Procreate, da una commissione o in modalità manuale.',
+  'toolbox.template.stat_one': '{n} template salvati',
+  'toolbox.template.stat_other': '{n} template salvati',
+  'toolbox.slicer.title': 'Auto-Slicer',
+  'toolbox.slicer.description': 'Carica la tavola completata: celle rilevate, emote ritagliate e centrate su sfondo trasparente.',
+  'toolbox.slicer.stat_one': '{n} sessioni di ritaglio',
+  'toolbox.slicer.stat_other': '{n} sessioni di ritaglio',
+  'toolbox.export.title': 'Export & Packager',
+  'toolbox.export.description': 'Dimensioni Twitch, Discord e YouTube, nomi automatici e archivio ZIP ordinato.',
+  'toolbox.export.stat_one': '{n} pacchetti generati',
+  'toolbox.export.stat_other': '{n} pacchetti generati',
+  'toolbox.preview.title': 'Preview Generator',
+  'toolbox.preview.description': 'Anteprime professionali con logo Checkyart da mostrare al cliente.',
+  'toolbox.preview.stat_one': '{n} anteprime',
+  'toolbox.preview.stat_other': '{n} anteprime',
+}
+
+export const en: Record<keyof typeof it, string> = {
+  'toolbox.eyebrow': 'Toolbox',
+  'toolbox.title': 'From drawing to finished files',
+  'toolbox.description':
+    'You draw, the app does the rest: Procreate sheet, slicing, platform formats, ZIP package and a preview for the client.',
+  'toolbox.open': 'Open',
+  'toolbox.template.title': 'Lavender Template Generator',
+  'toolbox.template.description': 'Generates the PNG sheet for Procreate, from a commission or in manual mode.',
+  'toolbox.template.stat_one': '{n} saved template',
+  'toolbox.template.stat_other': '{n} saved templates',
+  'toolbox.slicer.title': 'Auto-Slicer',
+  'toolbox.slicer.description': 'Upload the finished sheet: cells detected, emotes cut out and centred on a transparent background.',
+  'toolbox.slicer.stat_one': '{n} slicing session',
+  'toolbox.slicer.stat_other': '{n} slicing sessions',
+  'toolbox.export.title': 'Export & Packager',
+  'toolbox.export.description': 'Twitch, Discord and YouTube sizes, automatic names and a tidy ZIP archive.',
+  'toolbox.export.stat_one': '{n} package generated',
+  'toolbox.export.stat_other': '{n} packages generated',
+  'toolbox.preview.title': 'Preview Generator',
+  'toolbox.preview.description': 'Professional previews with the Checkyart logo to show the client.',
+  'toolbox.preview.stat_one': '{n} preview',
+  'toolbox.preview.stat_other': '{n} previews',
+}

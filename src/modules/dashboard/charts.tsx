@@ -4,14 +4,17 @@
  * text in ink tokens (never series color), hover tooltip per mark, table view.
  * Palette (validated, light surface #fff, all-pairs): #2e9b74 · #7564a8 · #d99a1e
  * (#d99a1e < 3:1 → always shipped with visible labels/counts).
+ * primary/progress follow the colour theme (CSS variables); done/waiting are semantic
+ * and stay fixed in every theme.
  */
 import { useState, type ReactNode } from 'react'
+import { locale, t } from '@/i18n'
 
 export const SERIES = {
-  primary: '#7564a8', // deep purple
-  primaryMuted: '#d8d4fa', // out-of-period bars (lavender)
+  primary: 'var(--color-deep-purple)', // theme accent
+  primaryMuted: 'var(--color-lavender)', // out-of-period bars (accent tint)
   done: '#2e9b74',
-  progress: '#7564a8',
+  progress: 'var(--color-deep-purple)',
   waiting: '#d99a1e',
 } as const
 
@@ -24,7 +27,7 @@ function niceMax(v: number): number {
 }
 
 const compact = (n: number) =>
-  n >= 10_000 ? new Intl.NumberFormat('it-IT', { notation: 'compact', maximumFractionDigits: 1 }).format(n) : new Intl.NumberFormat('it-IT').format(n)
+  n >= 10_000 ? new Intl.NumberFormat(locale(), { notation: 'compact', maximumFractionDigits: 1 }).format(n) : new Intl.NumberFormat(locale()).format(n)
 
 export interface ColumnDatum {
   key: string
@@ -46,18 +49,18 @@ export function ColumnChart({ data, height = 180, ariaLabel }: { data: ColumnDat
       <div className="flex gap-2">
         {/* y axis */}
         <div className="relative w-10 shrink-0 text-[11px] text-ink-soft tabular-nums" style={{ height }}>
-          {ticks.map((t) => (
-            <span key={t} className="absolute right-0 -translate-y-1/2" style={{ top: height - (t / max) * height }}>
-              {compact(t)}
+          {ticks.map((tick) => (
+            <span key={tick} className="absolute right-0 -translate-y-1/2" style={{ top: height - (tick / max) * height }}>
+              {compact(tick)}
             </span>
           ))}
         </div>
         <div className="relative flex-1 min-w-0" style={{ height }} onPointerLeave={() => setHover(null)}>
-          {ticks.map((t) => (
+          {ticks.map((tick) => (
             <div
-              key={t}
-              className={`absolute inset-x-0 h-px ${t === 0 ? 'bg-[#c2c2c2]' : 'bg-line'}`}
-              style={{ top: height - (t / max) * height }}
+              key={tick}
+              className={`absolute inset-x-0 h-px ${tick === 0 ? 'bg-chart-axis' : 'bg-line'}`}
+              style={{ top: height - (tick / max) * height }}
             />
           ))}
           <div className="absolute inset-0 flex">
@@ -150,13 +153,13 @@ export function SegmentBar({ segments, ariaLabel }: { segments: Segment[]; ariaL
         {segments.map((s) => (
           <li
             key={s.key}
-            className={`rounded-xl px-2.5 py-2 transition-colors ${hover === s.key ? 'bg-lavender-light' : ''}`}
+            className={`flex flex-col justify-between rounded-xl px-2.5 py-2 transition-colors ${hover === s.key ? 'bg-lavender-light' : ''}`}
             onPointerEnter={() => setHover(s.key)}
             onPointerLeave={() => setHover(null)}
           >
-            <span className="flex items-center gap-1.5 text-xs text-ink-soft">
-              <span className="size-2.5 rounded-full shrink-0" style={{ background: s.color }} />
-              {s.label}
+            <span className="flex items-start gap-1.5 text-xs leading-tight text-ink-soft">
+              <span className="mt-0.5 size-2.5 rounded-full shrink-0" style={{ background: s.color }} />
+              <span>{s.label}</span>
             </span>
             <span className="block mt-0.5 text-lg font-semibold tabular-nums text-ink">
               {s.value}
@@ -173,7 +176,7 @@ export function SegmentBar({ segments, ariaLabel }: { segments: Segment[]; ariaL
 export function TableView({ caption, head, rows }: { caption: string; head: string[]; rows: (string | number)[][] }) {
   return (
     <details className="mt-3 text-xs">
-      <summary className="cursor-pointer text-deep-purple font-semibold inline-flex items-center min-h-11">Mostra tabella</summary>
+      <summary className="cursor-pointer text-deep-purple font-semibold inline-flex items-center min-h-11">{t('dashboard.chart.showTable')}</summary>
       <table className="w-full mt-1 tabular-nums">
         <caption className="sr-only">{caption}</caption>
         <thead>

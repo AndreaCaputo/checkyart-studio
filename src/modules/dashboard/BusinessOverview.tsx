@@ -1,6 +1,7 @@
 import { useMemo, useState, type ComponentType, type ReactNode } from 'react'
 import { CheckCircle2, Crown, Euro, Percent, Repeat, Users } from 'lucide-react'
 import type { Client, Order, Service } from '@/db/types'
+import { tp, useT } from '@/i18n'
 import { formatEUR } from '@/lib/pricing'
 import { formatDateLong } from '@/lib/time'
 import { ColumnChart, SegmentBar, SERIES, TableView } from './charts'
@@ -40,7 +41,7 @@ function Segmented<T extends string>({
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
           className={`rounded-full px-4 h-11 text-sm font-semibold transition-colors ${
-            value === o.value ? 'bg-white text-deep-purple shadow-sm' : 'text-ink-soft hover:text-ink'
+            value === o.value ? 'bg-surface text-deep-purple shadow-sm' : 'text-ink-soft hover:text-ink'
           }`}
         >
           {o.label}
@@ -78,8 +79,6 @@ function Kpi({
 }
 
 const pct = (r: number | null) => (r === null ? '—' : `${Math.round(r * 100)}%`)
-const monthFmt = new Intl.DateTimeFormat('it-IT', { month: 'short', timeZone: 'UTC' })
-const monthLongFmt = new Intl.DateTimeFormat('it-IT', { month: 'long', year: 'numeric', timeZone: 'UTC' })
 const bucketDate = (key: string) => new Date(Date.UTC(Number(key.slice(0, 4)), Number(key.slice(5, 7) || 1) - 1, 1))
 
 export function BusinessOverview({
@@ -95,6 +94,9 @@ export function BusinessOverview({
   tz: string
   today: string
 }) {
+  const { t, locale } = useT()
+  const monthFmt = useMemo(() => new Intl.DateTimeFormat(locale, { month: 'short', timeZone: 'UTC' }), [locale])
+  const monthLongFmt = useMemo(() => new Intl.DateTimeFormat(locale, { month: 'long', year: 'numeric', timeZone: 'UTC' }), [locale])
   const [kind, setKind] = useState<PeriodKind>('this_month')
   const [custom, setCustom] = useState<{ from?: string; to?: string }>({})
   const [gran, setGran] = useState<Granularity>('month')
@@ -111,94 +113,94 @@ export function BusinessOverview({
   const series = useMemo(() => revenueSeries(orders, range, tz, gran, today), [orders, range, tz, gran, today])
 
   const best = ranking[0]
-  const metricUnit = metric === 'commissions' ? 'commissioni' : 'asset'
+  const metricUnit = (n: number) => tp(metric === 'commissions' ? 'dashboard.bo.unit.commissions' : 'dashboard.bo.unit.assets', n)
   const rangeText =
     range.from && range.to
-      ? `${formatDateLong(range.from)} – ${formatDateLong(range.to)}`
+      ? `${formatDateLong(range.from, locale)} – ${formatDateLong(range.to, locale)}`
       : range.from
-        ? `dal ${formatDateLong(range.from)}`
+        ? t('dashboard.bo.rangeFrom', { date: formatDateLong(range.from, locale) })
         : range.to
-          ? `fino al ${formatDateLong(range.to)}`
-          : 'Tutto lo storico'
+          ? t('dashboard.bo.rangeTo', { date: formatDateLong(range.to, locale) })
+          : t('dashboard.bo.rangeAll')
   const rankMax = Math.max(1, ...ranking.map((r) => r.value))
 
   return (
-    <section aria-labelledby="bo-title" className="mt-10">
+    <section aria-labelledby="bo-title">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between mb-4">
         <div>
           <h2 id="bo-title" className="text-2xl font-semibold">
-            Business Overview
+            {t('dashboard.bo.title')}
           </h2>
           <p className="text-sm text-ink-soft mt-0.5">{rangeText}</p>
         </div>
-        <Segmented label="Periodo" value={kind} onChange={setKind} options={PERIODS.map((p) => ({ value: p, label: PERIOD_LABEL[p] }))} />
+        <Segmented label={t('dashboard.bo.period')} value={kind} onChange={setKind} options={PERIODS.map((p) => ({ value: p, label: PERIOD_LABEL[p] }))} />
       </div>
       {kind === 'custom' && (
         <div className="card p-3 mb-4 flex flex-wrap items-end gap-3">
           <label className="grid gap-1 text-xs font-semibold text-ink-soft">
-            Dal
+            {t('dashboard.bo.from')}
             <input
               type="date"
               value={custom.from ?? ''}
               onChange={(e) => setCustom((c) => ({ ...c, from: e.target.value || undefined }))}
-              className="h-11 rounded-xl border border-line bg-white px-3 text-sm text-ink"
+              className="h-11 rounded-xl border border-line bg-surface px-3 text-sm text-ink"
             />
           </label>
           <label className="grid gap-1 text-xs font-semibold text-ink-soft">
-            Al
+            {t('dashboard.bo.to')}
             <input
               type="date"
               value={custom.to ?? ''}
               onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value || undefined }))}
-              className="h-11 rounded-xl border border-line bg-white px-3 text-sm text-ink"
+              className="h-11 rounded-xl border border-line bg-surface px-3 text-sm text-ink"
             />
           </label>
-          <p className="text-xs text-ink-soft pb-3">Estremi inclusi. Lascia vuoto un campo per un intervallo aperto.</p>
+          <p className="text-xs text-ink-soft pb-3">{t('dashboard.bo.customHint')}</p>
         </div>
       )}
 
       <div className="grid grid-cols-2 md:grid-cols-3 xl:grid-cols-6 gap-3">
         <Kpi
           icon={Euro}
-          label="Total Revenue"
+          label={t('dashboard.bo.kpi.revenue')}
           tone="bg-lavender text-deep-purple"
           value={formatEUR(rev.generated)}
           sub={
             <ul className="grid gap-0.5">
               <li>
-                {rev.generatedCount} ordini ricevuti
+                {tp('dashboard.bo.ordersReceived', rev.generatedCount)}
               </li>
               <li>
-                Da completati: <strong className="text-ink">{formatEUR(rev.completed)}</strong>
+                {t('dashboard.bo.fromCompleted')}: <strong className="text-ink">{formatEUR(rev.completed)}</strong>
               </li>
               <li>
-                Da consegnati: <strong className="text-ink">{formatEUR(rev.delivered)}</strong>
+                {t('dashboard.bo.fromDelivered')}: <strong className="text-ink">{formatEUR(rev.delivered)}</strong>
               </li>
             </ul>
           }
         />
-        <Kpi icon={CheckCircle2} label="Completed" tone="bg-mint text-mint-ink" value={rev.completedCount} sub="Commissioni finite nel periodo" />
+        <Kpi icon={CheckCircle2} label={t('dashboard.bo.kpi.completed')} tone="bg-mint text-mint-ink" value={rev.completedCount} sub={t('dashboard.bo.kpi.completedSub')} />
         <Kpi
           icon={Percent}
-          label="Completion Rate"
+          label={t('dashboard.bo.kpi.completionRate')}
           tone="bg-sky text-sky-ink"
           value={pct(perf.completionRate)}
-          sub={`${perf.completed} di ${perf.total} ricevute nel periodo`}
+          sub={t('dashboard.bo.kpi.completionSub', { done: perf.completed, total: perf.total })}
         />
-        <Kpi icon={Users} label="Total Clients" tone="bg-peach text-peach-ink" value={ci.total} sub={`+${ci.newInPeriod} nuovi nel periodo`} />
+        <Kpi icon={Users} label={t('dashboard.bo.kpi.clients')} tone="bg-peach text-peach-ink" value={ci.total} sub={t('dashboard.bo.kpi.clientsSub', { n: ci.newInPeriod })} />
         <Kpi
           icon={Repeat}
-          label="Returning Clients"
+          label={t('dashboard.bo.kpi.returning')}
           tone="bg-butter text-butter-ink"
           value={ci.returning}
-          sub={`${pct(ci.returningRate)} dei ${ci.active} clienti attivi`}
+          sub={t('dashboard.bo.kpi.returningSub', { pct: pct(ci.returningRate), n: ci.active })}
         />
         <Kpi
           icon={Crown}
-          label="Best Selling"
+          label={t('dashboard.bo.kpi.best')}
           tone="bg-rose text-rose-ink"
           value={<span className="text-lg">{best ? best.name : '—'}</span>}
-          sub={best ? `${best.value} ${metricUnit}` : 'Nessuna vendita nel periodo'}
+          sub={best ? `${best.value} ${metricUnit(best.value)}` : t('dashboard.bo.kpi.bestNone')}
         />
       </div>
 
@@ -206,21 +208,21 @@ export function BusinessOverview({
         <div className="card p-5">
           <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
             <div>
-              <h3 className="text-lg font-semibold">Revenue Chart</h3>
-              <p className="text-xs text-ink-soft">Fatturato generato (per data di creazione). In viola scuro: dentro il periodo.</p>
+              <h3 className="text-lg font-semibold">{t('dashboard.bo.chart.title')}</h3>
+              <p className="text-xs text-ink-soft">{t('dashboard.bo.chart.subtitle')}</p>
             </div>
             <Segmented
-              label="Vista"
+              label={t('dashboard.bo.view')}
               value={gran}
               onChange={setGran}
               options={[
-                { value: 'month', label: 'Monthly' },
-                { value: 'year', label: 'Yearly' },
+                { value: 'month', label: t('dashboard.bo.monthly') },
+                { value: 'year', label: t('dashboard.bo.yearly') },
               ]}
             />
           </div>
           <ColumnChart
-            ariaLabel="Fatturato generato nel tempo"
+            ariaLabel={t('dashboard.bo.chart.aria')}
             data={series.map((b) => ({
               key: b.key,
               label: gran === 'month' ? monthFmt.format(bucketDate(b.key)) : b.key,
@@ -230,18 +232,18 @@ export function BusinessOverview({
                 <>
                   <p className="font-semibold text-ink capitalize">{gran === 'month' ? monthLongFmt.format(bucketDate(b.key)) : b.key}</p>
                   <p className="text-ink-soft">
-                    Generato <strong className="text-ink">{formatEUR(b.generated)}</strong> · {b.count} ordini
+                    {t('dashboard.bo.chart.generated')} <strong className="text-ink">{formatEUR(b.generated)}</strong> · {tp('dashboard.bo.orders', b.count)}
                   </p>
                   <p className="text-ink-soft">
-                    Da completati <strong className="text-ink">{formatEUR(b.completed)}</strong>
+                    {t('dashboard.bo.fromCompleted')} <strong className="text-ink">{formatEUR(b.completed)}</strong>
                   </p>
                 </>
               ),
             }))}
           />
           <TableView
-            caption="Fatturato per periodo"
-            head={[gran === 'month' ? 'Mese' : 'Anno', 'Ordini', 'Generato', 'Da completati']}
+            caption={t('dashboard.bo.table.caption')}
+            head={[gran === 'month' ? t('dashboard.bo.table.month') : t('dashboard.bo.table.year'), t('dashboard.bo.table.orders'), t('dashboard.bo.table.generated'), t('dashboard.bo.fromCompleted')]}
             rows={series.map((b) => [
               gran === 'month' ? monthLongFmt.format(bucketDate(b.key)) : b.key,
               b.count,
@@ -253,41 +255,41 @@ export function BusinessOverview({
 
         <div className="grid gap-4">
           <div className="card p-5">
-            <h3 className="text-lg font-semibold">Commission Performance</h3>
+            <h3 className="text-lg font-semibold">{t('dashboard.bo.perf.title')}</h3>
             <p className="text-xs text-ink-soft mb-4">
-              <strong className="text-ink">{perf.total}</strong> commissioni ricevute nel periodo, e il loro stato oggi.
+              <strong className="text-ink">{perf.total}</strong> {tp('dashboard.bo.perf.summary', perf.total)}
             </p>
             {perf.total === 0 ? (
-              <p className="text-sm text-ink-soft rounded-xl bg-canvas p-4 text-center">Nessuna commissione ricevuta in questo periodo.</p>
+              <p className="text-sm text-ink-soft rounded-xl bg-canvas p-4 text-center">{t('dashboard.bo.perf.empty')}</p>
             ) : (
               <SegmentBar
-                ariaLabel={`${perf.completed} completate, ${perf.inProgress} in lavorazione, ${perf.waiting} in attesa`}
+                ariaLabel={t('dashboard.bo.perf.aria', { done: perf.completed, progress: perf.inProgress, waiting: perf.waiting })}
                 segments={[
-                  { key: 'done', label: 'Completate', value: perf.completed, color: SERIES.done },
-                  { key: 'progress', label: 'In lavorazione', value: perf.inProgress, color: SERIES.progress },
-                  { key: 'waiting', label: 'In attesa', value: perf.waiting, color: SERIES.waiting },
+                  { key: 'done', label: t('dashboard.bo.perf.done'), value: perf.completed, color: SERIES.done },
+                  { key: 'progress', label: t('dashboard.bo.perf.progress'), value: perf.inProgress, color: SERIES.progress },
+                  { key: 'waiting', label: t('dashboard.bo.perf.waiting'), value: perf.waiting, color: SERIES.waiting },
                 ]}
               />
             )}
           </div>
 
           <div className="card p-5">
-            <h3 className="text-lg font-semibold mb-3">Client Insights</h3>
+            <h3 className="text-lg font-semibold mb-3">{t('dashboard.bo.ci.title')}</h3>
             <dl className="grid grid-cols-2 gap-x-4 gap-y-3 text-sm">
               <div>
-                <dt className="text-xs text-ink-soft">Clienti totali</dt>
+                <dt className="text-xs text-ink-soft">{t('dashboard.bo.ci.total')}</dt>
                 <dd className="text-xl font-semibold tabular-nums">{ci.total}</dd>
               </div>
               <div>
-                <dt className="text-xs text-ink-soft">Nuovi nel periodo</dt>
+                <dt className="text-xs text-ink-soft">{t('dashboard.bo.ci.new')}</dt>
                 <dd className="text-xl font-semibold tabular-nums">{ci.newInPeriod}</dd>
               </div>
               <div>
-                <dt className="text-xs text-ink-soft">Attivi nel periodo</dt>
+                <dt className="text-xs text-ink-soft">{t('dashboard.bo.ci.active')}</dt>
                 <dd className="text-xl font-semibold tabular-nums">{ci.active}</dd>
               </div>
               <div>
-                <dt className="text-xs text-ink-soft">Ricorrenti</dt>
+                <dt className="text-xs text-ink-soft">{t('dashboard.bo.ci.returning')}</dt>
                 <dd className="text-xl font-semibold tabular-nums">
                   {ci.returning} <span className="text-sm font-medium text-ink-soft">{pct(ci.returningRate)}</span>
                 </dd>
@@ -296,7 +298,7 @@ export function BusinessOverview({
             <div className="mt-3 h-2 rounded-full bg-lavender-light overflow-hidden" aria-hidden>
               <div className="h-full rounded-full" style={{ width: `${(ci.returningRate ?? 0) * 100}%`, background: SERIES.primary }} />
             </div>
-            <p className="text-xs text-ink-soft mt-2">Ricorrente = almeno 2 commissioni (non bozze) fino alla fine del periodo.</p>
+            <p className="text-xs text-ink-soft mt-2">{t('dashboard.bo.ci.note')}</p>
           </div>
         </div>
       </div>
@@ -304,23 +306,23 @@ export function BusinessOverview({
       <div className="card p-5 mt-4">
         <div className="flex flex-wrap items-start justify-between gap-3 mb-4">
           <div>
-            <h3 className="text-lg font-semibold">Best Selling Service</h3>
+            <h3 className="text-lg font-semibold">{t('dashboard.bo.rank.title')}</h3>
             <p className="text-xs text-ink-soft">
-              Classifica per {metric === 'commissions' ? 'numero di commissioni che includono il servizio' : 'numero di asset venduti'}.
+              {metric === 'commissions' ? t('dashboard.bo.rank.byCommissions') : t('dashboard.bo.rank.byAssets')}
             </p>
           </div>
           <Segmented
-            label="Metrica"
+            label={t('dashboard.bo.metric')}
             value={metric}
             onChange={setMetric}
             options={[
-              { value: 'commissions', label: 'By commissions' },
-              { value: 'assets', label: 'By assets sold' },
+              { value: 'commissions', label: t('dashboard.bo.rank.optCommissions') },
+              { value: 'assets', label: t('dashboard.bo.rank.optAssets') },
             ]}
           />
         </div>
         {ranking.length === 0 ? (
-          <p className="text-sm text-ink-soft rounded-xl bg-canvas p-4 text-center">Nessun servizio venduto in questo periodo.</p>
+          <p className="text-sm text-ink-soft rounded-xl bg-canvas p-4 text-center">{t('dashboard.bo.rank.empty')}</p>
         ) : (
           <ol className="grid gap-2.5 sm:grid-cols-2 sm:gap-x-8">
             {ranking.slice(0, 6).map((r, i) => (
@@ -330,7 +332,7 @@ export function BusinessOverview({
                   {r.name}
                 </span>
                 <span className="text-sm font-semibold tabular-nums">
-                  {r.value} <span className="text-xs font-medium text-ink-soft">{metricUnit}</span>
+                  {r.value} <span className="text-xs font-medium text-ink-soft">{metricUnit(r.value)}</span>
                 </span>
                 <span />
                 <div className="col-span-2 h-1.5 rounded-full bg-lavender-light overflow-hidden">

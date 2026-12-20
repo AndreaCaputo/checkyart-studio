@@ -1,5 +1,6 @@
 import { useRef, useState, type ReactNode } from 'react'
 import { ImagePlus } from 'lucide-react'
+import { useT } from '@/i18n'
 
 /**
  * File picker + drag & drop for images. Calls onFiles with the accepted files
@@ -9,8 +10,8 @@ export function ImageDropzone({
   onFiles,
   multiple = false,
   accept = 'image/*',
-  label = 'Trascina qui un\'immagine o clicca per sceglierla',
-  hint = 'PNG, JPG o WEBP',
+  label,
+  hint,
   compact = false,
   children,
 }: {
@@ -22,6 +23,8 @@ export function ImageDropzone({
   compact?: boolean
   children?: ReactNode
 }) {
+  const { t } = useT()
+  const hintText = hint ?? t('app.ui.dropzone.hint')
   const input = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
 
@@ -62,8 +65,8 @@ export function ImageDropzone({
       {children ?? (
         <div className="flex flex-col items-center gap-2">
           <ImagePlus className="size-7 text-deep-purple" />
-          <p className="text-sm font-semibold">{label}</p>
-          {hint && <p className="text-xs text-ink-soft">{hint}</p>}
+          <p className="text-sm font-semibold">{label ?? t('app.ui.dropzone.label')}</p>
+          {hintText && <p className="text-xs text-ink-soft">{hintText}</p>}
         </div>
       )}
       <input

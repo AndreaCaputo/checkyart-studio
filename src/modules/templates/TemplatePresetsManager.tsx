@@ -2,6 +2,7 @@ import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { LayoutTemplate, Pencil, Plus, Trash2 } from 'lucide-react'
 import { db } from '@/db/db'
+import { t, useT } from '@/i18n'
 import { presetsRepo } from '@/db/repos'
 import type { Preset } from '@/db/types'
 import { Button } from '@/ui/Button'
@@ -18,9 +19,9 @@ export function useTemplatePresets(): Preset[] | undefined {
 }
 
 export function presetSummary(s: GeneratorSettings): string {
-  const size = s.fitMode === 'canvas' ? `canvas ${s.canvasWidth}×${s.canvasHeight}` : `celle ${s.cellSize}px`
-  const grid = s.gridMode === 'manual' ? `${s.columns}×${s.rows}` : 'griglia auto'
-  return `${size} · ${grid} · gap ${s.gap} · margine ${s.margin}`
+  const size = s.fitMode === 'canvas' ? t('templates.presets.summaryCanvas', { w: s.canvasWidth, h: s.canvasHeight }) : t('templates.presets.summaryCell', { size: s.cellSize })
+  const grid = s.gridMode === 'manual' ? `${s.columns}×${s.rows}` : t('templates.presets.summaryGridAuto')
+  return t('templates.presets.summary', { size, grid, gap: s.gap, margin: s.margin })
 }
 
 /** Modal to create or edit a template preset (name + full settings). */
@@ -35,6 +36,7 @@ export function PresetEditor({
   initial?: GeneratorSettings
   onClose: (saved?: Preset) => void
 }) {
+  const { t } = useT()
   const toast = useToast()
   const [name, setName] = useState('')
   const [settings, setSettings] = useState<GeneratorSettings>(DEFAULT_SETTINGS)
@@ -50,20 +52,20 @@ export function PresetEditor({
 
   const save = async () => {
     const n = name.trim()
-    if (!n) return toast('Dai un nome al preset.', 'error')
+    if (!n) return toast(t('templates.presets.nameRequired'), 'error')
     setBusy(true)
     try {
       if (preset) {
         await presetsRepo.update(preset.id, { name: n, data: settings })
-        toast('Preset aggiornato.')
+        toast(t('templates.presets.updated'))
         onClose({ ...preset, name: n, data: settings })
       } else {
         const rec = await presetsRepo.create({ kind: 'template', name: n, builtIn: false, data: settings })
-        toast('Preset salvato.')
+        toast(t('templates.presets.saved'))
         onClose(rec)
       }
     } catch (e) {
-      toast(`Salvataggio non riuscito: ${(e as Error).message}`, 'error')
+      toast(t('templates.presets.saveFailed', { message: (e as Error).message }), 'error')
     } finally {
       setBusy(false)
     }
@@ -73,22 +75,22 @@ export function PresetEditor({
     <Modal
       open={open}
       size="lg"
-      title={preset ? `Edit preset · ${preset.name}` : 'New Template Preset'}
+      title={preset ? t('templates.presets.editTitle', { name: preset.name }) : t('templates.presets.newTitle')}
       onClose={() => onClose()}
       footer={
         <>
           <Button variant="ghost" onClick={() => onClose()} disabled={busy}>
-            Annulla
+            {t('common.cancel')}
           </Button>
           <Button onClick={save} disabled={busy}>
-            {busy ? 'Salvo…' : 'Save Preset'}
+            {busy ? t('templates.presets.saving') : t('templates.presets.savePreset')}
           </Button>
         </>
       }
     >
       <div className="grid gap-6">
-        <Field label="Preset name">
-          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Es. Emote 1000px lavanda" autoFocus />
+        <Field label={t('templates.presets.presetName')}>
+          <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('templates.presets.namePlaceholder')} autoFocus />
         </Field>
         <SettingsForm value={settings} onChange={setSettings} />
       </div>
@@ -98,6 +100,7 @@ export function PresetEditor({
 
 /** Settings → list / create / rename / edit / delete template presets. */
 export function TemplatePresetsManager() {
+  const { t } = useT()
   const presets = useTemplatePresets()
   const toast = useToast()
   const [editing, setEditing] = useState<Preset | undefined>()
@@ -109,7 +112,7 @@ export function TemplatePresetsManager() {
   const rename = async () => {
     if (!renaming || !newName.trim()) return
     await presetsRepo.update(renaming.id, { name: newName.trim() })
-    toast('Preset rinominato.')
+    toast(t('templates.presets.renamed'))
     setRenaming(undefined)
   }
 
@@ -117,17 +120,17 @@ export function TemplatePresetsManager() {
     <div className="grid gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <p className="text-sm text-ink-soft max-w-xl">
-          Preset riutilizzabili per il Template Generator: dimensioni celle, spaziature, colori e griglia.
+          {t('templates.presets.intro')}
         </p>
         <Button icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>
-          New Preset
+          {t('templates.presets.new')}
         </Button>
       </div>
 
       {presets && presets.length === 0 && (
         <div className="rounded-2xl border border-dashed border-soft-purple/60 bg-canvas p-6 text-center text-sm text-ink-soft">
           <LayoutTemplate className="mx-auto mb-2 size-6 text-deep-purple" />
-          Nessun preset. Creane uno qui o con “Save as preset” dal Template Generator.
+          {t('templates.presets.empty')}
         </div>
       )}
 
@@ -135,14 +138,14 @@ export function TemplatePresetsManager() {
         {presets?.map((p) => {
           const s = normalizeSettings(p.data as GeneratorSettings)
           return (
-            <li key={p.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-white p-3">
+            <li key={p.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface p-3">
               <span className="flex -space-x-2">
                 <Swatch hex={s.background} size="size-9" />
                 <Swatch hex={s.cellColor} size="size-9" />
               </span>
               <div className="min-w-0 flex-1">
                 <p className="font-semibold truncate">
-                  {p.name} {p.builtIn && <Tag tone="plain">built-in</Tag>}
+                  {p.name} {p.builtIn && <Tag tone="plain">{t('templates.presets.builtIn')}</Tag>}
                 </p>
                 <p className="text-xs text-ink-soft truncate">{presetSummary(s)}</p>
               </div>
@@ -155,12 +158,12 @@ export function TemplatePresetsManager() {
                     setNewName(p.name)
                   }}
                 >
-                  Rename
+                  {t('templates.presets.rename')}
                 </Button>
                 <Button variant="secondary" size="sm" icon={<Pencil className="size-4" />} onClick={() => setEditing(p)}>
-                  Edit
+                  {t('templates.presets.edit')}
                 </Button>
-                <Button variant="ghost" size="sm" aria-label={`Elimina ${p.name}`} onClick={() => setDeleting(p)}>
+                <Button variant="ghost" size="sm" aria-label={t('templates.presets.deleteAria', { name: p.name })} onClick={() => setDeleting(p)}>
                   <Trash2 className="size-4" />
                 </Button>
               </div>
@@ -178,39 +181,39 @@ export function TemplatePresetsManager() {
       <Modal
         open={!!renaming}
         size="sm"
-        title="Rename preset"
+        title={t('templates.presets.renameTitle')}
         onClose={() => setRenaming(undefined)}
         footer={
           <>
             <Button variant="ghost" onClick={() => setRenaming(undefined)}>
-              Annulla
+              {t('common.cancel')}
             </Button>
             <Button onClick={rename} disabled={!newName.trim()}>
-              Rename
+              {t('templates.presets.rename')}
             </Button>
           </>
         }
       >
-        <Field label="Nome">
+        <Field label={t('common.name')}>
           <Input value={newName} onChange={(e) => setNewName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && rename()} />
         </Field>
       </Modal>
 
       <ConfirmDialog
         open={!!deleting}
-        title="Eliminare il preset?"
+        title={t('templates.presets.deleteTitle')}
         danger
-        confirmLabel="Delete"
+        confirmLabel={t('templates.presets.delete')}
         onCancel={() => setDeleting(undefined)}
         onConfirm={async () => {
           if (!deleting) return
           await presetsRepo.remove(deleting.id)
-          toast('Preset eliminato.')
+          toast(t('templates.presets.deleted'))
           setDeleting(undefined)
         }}
       >
         <p>
-          “{deleting?.name}” verrà eliminato. I template già generati non cambiano: hanno le loro impostazioni salvate.
+          {t('templates.presets.deleteBody', { name: deleting?.name ?? '' })}
         </p>
       </ConfirmDialog>
     </div>

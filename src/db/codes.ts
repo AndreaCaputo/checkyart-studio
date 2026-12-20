@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 import { db, type CheckyartDB } from './db'
 import { DEFAULT_CODE_PREFIXES, type CodePrefixes, type Service, type UUID } from './types'
 
@@ -90,13 +91,13 @@ export async function validatePrefix(
   opts: { serviceId?: UUID } = {},
   database: CheckyartDB = db,
 ): Promise<string | null> {
-  if (!PREFIX_RE.test(prefix)) return 'Il prefisso deve avere 2–6 lettere maiuscole (es. YSU).'
+  if (!PREFIX_RE.test(prefix)) return t('data.codes.prefixFormat')
   const record = await getCodePrefixes(database)
   const reserved = [record.client, record.order, record.template, record.service].map((p) => p.replace(/[^A-Z]/gi, '').toUpperCase())
-  if (reserved.includes(prefix)) return `${prefix} è già usato per i codici di clienti, ordini, template o servizi.`
+  if (reserved.includes(prefix)) return t('data.codes.prefixReserved', { prefix })
   const clash = (await database.services.toArray()).find(
     (s: Service) => s.id !== opts.serviceId && s.status !== 'archived' && s.prefix === prefix,
   )
-  if (clash) return `Il prefisso ${prefix} è già usato dal servizio "${clash.name}".`
+  if (clash) return t('data.codes.prefixClash', { prefix, name: clash.name })
   return null
 }

@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { AlertTriangle, Download, Lightbulb, Scissors, Sparkles, Wand2, Eye, BookmarkPlus, Save } from 'lucide-react'
 import { db } from '@/db/db'
+import { useT } from '@/i18n'
 import { templatesRepo, presetsRepo } from '@/db/repos'
 import { saveFile } from '@/db/files'
 import { PLATFORMS, PLATFORM_LABEL, type Platform, type Preset, type Template, type UUID } from '@/db/types'
@@ -30,21 +31,20 @@ import { TemplatePreview } from './TemplatePreview'
 import { PresetEditor, useTemplatePresets } from './TemplatePresetsManager'
 import { RecentTemplates } from './RecentTemplates'
 
-export const TIP =
-  'In Procreate importa il template come livello, disegna sui livelli sopra e nascondi il livello template prima di esportare il PNG: così l’Auto-Slicer ottiene trasparenza perfetta.'
-
 export function TipBox() {
+  const { t } = useT()
   return (
     <div className="flex gap-3 rounded-2xl bg-butter/70 p-4 text-sm text-butter-ink">
       <Lightbulb className="size-5 shrink-0" />
-      <p>{TIP}</p>
+      <p>{t('templates.tip')}</p>
     </div>
   )
 }
 
 export function PlatformPicker({ value, onChange }: { value: Platform[]; onChange: (v: Platform[]) => void }) {
+  const { t } = useT()
   return (
-    <div className="flex flex-wrap gap-2" role="group" aria-label="Piattaforme">
+    <div className="flex flex-wrap gap-2" role="group" aria-label={t('templates.platformsAria')}>
       {PLATFORMS.map((p) => {
         const on = value.includes(p)
         return (
@@ -54,7 +54,7 @@ export function PlatformPicker({ value, onChange }: { value: Platform[]; onChang
             aria-pressed={on}
             onClick={() => onChange(on ? value.filter((x) => x !== p) : PLATFORMS.filter((x) => x === p || value.includes(x)))}
             className={`h-11 rounded-full border px-4 text-sm font-semibold transition-colors ${
-              on ? 'border-deep-purple bg-deep-purple text-white' : 'border-line bg-white text-ink-soft hover:border-soft-purple'
+              on ? 'border-deep-purple bg-deep-purple text-on-accent' : 'border-line bg-surface text-ink-soft hover:border-soft-purple'
             }`}
           >
             {PLATFORM_LABEL[p]}
@@ -68,6 +68,7 @@ export function PlatformPicker({ value, onChange }: { value: Platform[]; onChang
 type Source = { kind: 'order'; orderId: UUID } | { kind: 'duplicate'; templateId: UUID } | { kind: 'manual' }
 
 export function Generator({ source }: { source: Source }) {
+  const { t, tp } = useT()
   const toast = useToast()
   const navigate = useNavigate()
   const presets = useTemplatePresets()
@@ -179,8 +180,8 @@ export function Generator({ source }: { source: Source }) {
     const next = fromOrder ? { ...data, assetType: settings.assetType } : data
     if (next.gridMode === 'manual' && validateGrid(n, next.rows, next.columns)) {
       next.gridMode = 'auto'
-      toast(`La griglia ${data.columns}×${data.rows} del preset non è adatta a ${n} asset: uso la griglia automatica.`, 'error')
-    } else toast(`Preset “${p.name}” applicato.`)
+      toast(t('templates.gen.gridMismatch', { columns: data.columns, rows: data.rows, n }), 'error')
+    } else toast(t('templates.gen.presetApplied', { name: p.name }))
     setSettings(next)
   }
 
@@ -188,7 +189,7 @@ export function Generator({ source }: { source: Source }) {
     const p = presets?.find((x) => x.id === presetId)
     if (!p) return
     await presetsRepo.update(p.id, { data: settings })
-    toast(`Preset “${p.name}” aggiornato.`)
+    toast(t('templates.gen.presetUpdated', { name: p.name }))
   }
 
   const exportPng = async () => {
@@ -212,11 +213,11 @@ export function Generator({ source }: { source: Source }) {
       await templatesRepo.update(rec.id, { pngFileId })
       downloadBlob(blob, fileName)
       setExported({ ...rec, pngFileId })
-      toast(`Template ${rec.code} salvato e scaricato.`)
+      toast(t('templates.gen.exported', { code: rec.code }))
     } catch (e) {
       // Roll back so no template without PNG is left behind.
       if (createdId) await templatesRepo.remove(createdId).catch(() => {})
-      toast(`Export non riuscito: ${(e as Error).message}`, 'error')
+      toast(t('templates.gen.exportFailed', { message: (e as Error).message }), 'error')
     } finally {
       setBusy(false)
     }
@@ -225,22 +226,26 @@ export function Generator({ source }: { source: Source }) {
   if (missing)
     return (
       <div className="card p-8 text-center">
-        <p className="font-semibold">{source.kind === 'order' ? 'Commissione non trovata.' : 'Template non trovato.'}</p>
+        <p className="font-semibold">{source.kind === 'order' ? t('templates.gen.orderNotFound') : t('templates.view.notFound')}</p>
         <Button className="mt-4" variant="secondary" onClick={() => navigate('/toolbox/template')}>
-          Nuovo template manuale
+          {t('templates.gen.newManual')}
         </Button>
       </div>
     )
 
-  const title = source.kind === 'duplicate' ? 'Duplicate Template' : 'Template Generator'
-  const eyebrow = fromOrder ? `Toolbox · ${order?.code ?? 'Commission'}` : source.kind === 'duplicate' ? 'Toolbox · Copia' : 'Toolbox · Manual'
+  const title = source.kind === 'duplicate' ? t('templates.gen.titleDuplicate') : t('templates.gen.title')
+  const eyebrow = fromOrder
+    ? t('templates.gen.eyebrowOrder', { code: order?.code ?? t('templates.gen.commission') })
+    : source.kind === 'duplicate'
+      ? t('templates.gen.eyebrowCopy')
+      : t('templates.gen.eyebrowManual')
 
   return (
     <>
       <PageHeader
         eyebrow={eyebrow}
         title={title}
-        description="Genera la tavola PNG da importare in Procreate: celle bianche uniformi, etichette sopra le celle, geometria salvata per l’Auto-Slicer."
+        description={t('templates.gen.description')}
         actions={
           orderId && order ? (
             <Link to={`/commissions/${orderId}`} className="inline-flex h-11 items-center rounded-full bg-lavender-light px-4 text-sm font-semibold text-deep-purple hover:bg-lavender">
@@ -254,21 +259,21 @@ export function Generator({ source }: { source: Source }) {
         {/* ---------------- left: inputs ---------------- */}
         <aside className="grid content-start gap-6">
           <section className="card grid gap-4 p-5">
-            <h2 className="text-lg font-semibold">Client & assets</h2>
-            <Field label="Client name">
-              <Input value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="Es. pixelmochi" />
+            <h2 className="text-lg font-semibold">{t('templates.gen.clientAssets')}</h2>
+            <Field label={t('templates.gen.clientName')}>
+              <Input value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder={t('templates.gen.clientPlaceholder')} />
             </Field>
             <div className="grid gap-1.5 text-sm">
-              <span className="font-semibold">Platforms</span>
+              <span className="font-semibold">{t('templates.platforms')}</span>
               <PlatformPicker value={platforms} onChange={setPlatforms} />
-              {platforms.length === 0 && <span className="text-xs text-ink-soft">Nessuna piattaforma: l’header non mostrerà icone né formati.</span>}
+              {platforms.length === 0 && <span className="text-xs text-ink-soft">{t('templates.gen.noPlatform')}</span>}
             </div>
             {fromOrder ? (
               <p className="text-xs text-ink-soft">
-                {n} asset dalla commissione. Per cambiarli modifica la commissione: il template li rilegge.
+                {tp('templates.gen.fromOrder', n)}
               </p>
             ) : (
-              <Field label="Number of assets">
+              <Field label={t('templates.gen.numberOfAssets')}>
                 <NumberInput value={n} min={1} max={60} suffix="" onChange={(v) => setCells((c) => resizeCells(c, v, kind))} />
               </Field>
             )}
@@ -276,11 +281,11 @@ export function Generator({ source }: { source: Source }) {
 
           <section className="card grid gap-4 p-5">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="text-lg font-semibold">Preset</h2>
+              <h2 className="text-lg font-semibold">{t('templates.gen.preset')}</h2>
               <Tag tone="plain">{presets?.length ?? 0}</Tag>
             </div>
             <Select value={presetId} onChange={(e) => applyPreset(presets?.find((p) => p.id === e.target.value))}>
-              <option value="">— Impostazioni attuali —</option>
+              <option value="">{t('templates.gen.presetCurrent')}</option>
               {presets?.map((p) => (
                 <option key={p.id} value={p.id}>
                   {p.name}
@@ -289,11 +294,11 @@ export function Generator({ source }: { source: Source }) {
             </Select>
             <div className="flex flex-wrap gap-2">
               <Button variant="secondary" size="sm" icon={<BookmarkPlus className="size-4" />} onClick={() => setPresetModal(true)}>
-                Save as preset
+                {t('templates.gen.saveAsPreset')}
               </Button>
               {presetId && (
                 <Button variant="ghost" size="sm" icon={<Save className="size-4" />} onClick={updatePreset}>
-                  Update preset
+                  {t('templates.gen.updatePreset')}
                 </Button>
               )}
               <Button
@@ -304,7 +309,7 @@ export function Generator({ source }: { source: Source }) {
                   setPresetId('')
                 }}
               >
-                Reset
+                {t('templates.gen.reset')}
               </Button>
             </div>
           </section>
@@ -319,15 +324,23 @@ export function Generator({ source }: { source: Source }) {
           <section className="card grid gap-4 p-4 sm:p-6">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="text-lg font-semibold">Preview</h2>
+                <h2 className="text-lg font-semibold">{t('templates.gen.preview')}</h2>
                 <p className="text-xs text-ink-soft tabular-nums">
                   {layout.cells.length
-                    ? `${layout.canvasWidth} × ${layout.canvasHeight} px · ${((layout.canvasWidth * layout.canvasHeight) / 1e6).toFixed(1)} MP · ${layout.columns}×${layout.rows} (${layout.rowLengths.join(' / ')}) · celle ${layout.cellSize} px`
+                    ? t('templates.gen.previewInfo', {
+                        w: layout.canvasWidth,
+                        h: layout.canvasHeight,
+                        mp: ((layout.canvasWidth * layout.canvasHeight) / 1e6).toFixed(1),
+                        columns: layout.columns,
+                        rows: layout.rows,
+                        rowLengths: layout.rowLengths.join(' / '),
+                        size: layout.cellSize,
+                      })
                     : '—'}
                 </p>
               </div>
               <Button size="lg" icon={<Download className="size-5" />} disabled={!canExport} onClick={exportPng}>
-                {busy ? 'Genero il PNG…' : 'Export PNG'}
+                {busy ? t('templates.gen.generating') : t('templates.gen.exportPng')}
               </Button>
             </div>
 
@@ -341,7 +354,7 @@ export function Generator({ source }: { source: Source }) {
                 </div>
                 {capFix && (
                   <Button variant="secondary" size="sm" icon={<Wand2 className="size-4" />} onClick={() => setSettings((s) => ({ ...s, cellSize: capFix }))}>
-                    Adatta al limite iPad ({capFix} px)
+                    {t('templates.gen.fitIpad', { size: capFix })}
                   </Button>
                 )}
               </div>
@@ -356,16 +369,16 @@ export function Generator({ source }: { source: Source }) {
               <Thumb fileId={exported.pngFileId} className="size-20" />
               <div className="min-w-0 flex-1">
                 <p className="flex items-center gap-2 font-semibold">
-                  <Sparkles className="size-4 text-mint-ink" /> {exported.code} pronto
+                  <Sparkles className="size-4 text-mint-ink" /> {t('templates.gen.ready', { code: exported.code })}
                 </p>
-                <p className="text-sm text-ink-soft">Disegna in Procreate, poi carica il PNG nell’Auto-Slicer: userà queste coordinate esatte.</p>
+                <p className="text-sm text-ink-soft">{t('templates.gen.readyHint')}</p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button variant="secondary" icon={<Eye className="size-4" />} onClick={() => navigate(`/toolbox/template?template=${exported.id}`)}>
-                  View
+                  {t('templates.gen.view')}
                 </Button>
                 <Button icon={<Scissors className="size-4" />} onClick={() => navigate(`/toolbox/slicer?template=${exported.id}`)}>
-                  Open Auto-Slicer
+                  {t('templates.openSlicer')}
                 </Button>
               </div>
             </section>
@@ -373,7 +386,7 @@ export function Generator({ source }: { source: Source }) {
 
           <section className="card p-5">
             <div className="mb-4 flex items-center justify-between">
-              <h2 className="text-lg font-semibold">Cells</h2>
+              <h2 className="text-lg font-semibold">{t('templates.cells')}</h2>
               <span className="text-xs text-ink-soft">{assetLabel}</span>
             </div>
             <ol className="grid gap-2 sm:grid-cols-2">
@@ -389,13 +402,13 @@ export function Generator({ source }: { source: Source }) {
                   ) : (
                     <>
                       <Input
-                        aria-label={`Codice cella ${i + 1}`}
+                        aria-label={t('templates.gen.cellCodeAria', { n: i + 1 })}
                         value={c.code}
                         onChange={(e) => setCells((cs) => cs.map((x, j) => (j === i ? { ...x, code: e.target.value } : x)))}
                         className="w-24 shrink-0 font-semibold"
                       />
                       <Input
-                        aria-label={`Nome cella ${i + 1}`}
+                        aria-label={t('templates.gen.cellNameAria', { n: i + 1 })}
                         value={c.name}
                         onChange={(e) => setCells((cs) => cs.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
                       />
@@ -411,7 +424,7 @@ export function Generator({ source }: { source: Source }) {
                 size="sm"
                 onClick={() => setCells((cs) => cs.map((x, i) => ({ ...x, ...defaultCell(i, kind) })))}
               >
-                Ripristina codici e nomi predefiniti
+                {t('templates.gen.resetCells')}
               </Button>
             )}
           </section>

@@ -9,6 +9,8 @@
  * - Results are sanitized for Windows and de-duplicated case-insensitively (_2, _3…).
  */
 
+import { t } from '@/i18n'
+
 export interface NamingSettings {
   /** Pattern for emotes (no extension). */
   emote: string
@@ -102,9 +104,9 @@ export function dedupeNames(names: string[]): string[] {
 
 /** Basic validation for the pattern editor. */
 export function validatePattern(pattern: string): string | undefined {
-  if (!pattern.trim()) return 'Il pattern non può essere vuoto.'
+  if (!pattern.trim()) return t('export.naming.err.empty')
   const unknown = [...pattern.matchAll(/\{(\w+)\}/g)].map((m) => m[1]).filter((k) => !(NAMING_TOKENS as readonly string[]).includes(k))
-  if (unknown.length) return `Token sconosciuti: ${unknown.map((u) => `{${u}}`).join(', ')}`
-  if (!/\{(name|code|tier|index)\}/.test(pattern)) return 'Aggiungi almeno {name}, {code}, {tier} o {index} per distinguere i file.'
+  if (unknown.length) return t('export.naming.err.unknown', { tokens: unknown.map((u) => `{${u}}`).join(', ') })
+  if (!/\{(name|code|tier|index)\}/.test(pattern)) return t('export.naming.err.distinct')
   return undefined
 }

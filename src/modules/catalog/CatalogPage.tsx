@@ -2,6 +2,7 @@ import { useMemo, useRef, useState } from 'react'
 import { Link, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Images, Pencil, Plus, Upload } from 'lucide-react'
+import { useT } from '@/i18n'
 import { db } from '@/db/db'
 import { SERVICE_STATUS_LABEL, type AssetType, type CatalogItem, type Service, type ServiceCategory } from '@/db/types'
 import { Button } from '@/ui/Button'
@@ -21,6 +22,7 @@ type View = 'services' | 'all'
  * ?asset=<id> opens an asset, ?view=all switches view.
  */
 export function CatalogPage() {
+  const { t, tp } = useT()
   const [params, setParams] = useSearchParams()
   const categories = useLiveQuery(() => db.categories.orderBy('sortOrder').toArray(), [], [] as ServiceCategory[])
   const services = useLiveQuery(() => db.services.toArray(), [], [] as Service[])
@@ -90,16 +92,16 @@ export function CatalogPage() {
           value={view}
           onChange={(v) => update({ view: v === 'all' ? 'all' : null })}
           options={[
-            { value: 'services', label: 'By service' },
-            { value: 'all', label: 'All assets', count: filtered.length },
+            { value: 'services', label: t('catalog.page.viewByService') },
+            { value: 'all', label: t('catalog.page.viewAll'), count: filtered.length },
           ]}
         />
         <div className="flex-1" />
         <Button variant="secondary" icon={<Upload className="size-4" />} onClick={() => fileInput.current?.click()}>
-          Upload designs
+          {t('catalog.page.upload')}
         </Button>
         <Button icon={<Plus className="size-4" />} onClick={() => update({ new: '1', asset: null })}>
-          New Asset
+          {t('catalog.page.newAsset')}
         </Button>
         <input
           ref={fileInput}
@@ -116,20 +118,20 @@ export function CatalogPage() {
       </div>
 
       <div className="card p-3 flex flex-wrap items-center gap-2">
-        <SearchInput className="flex-1 min-w-52" value={query} onChange={setQuery} placeholder="Cerca per nome, codice, note o servizio…" />
-        <Select className="!w-36" value={type} onChange={(e) => setType(e.target.value as AssetType | 'all')} aria-label="Tipo">
-          <option value="all">Tutti i tipi</option>
-          <option value="emote">Emotes</option>
-          <option value="badge">Badges</option>
+        <SearchInput className="flex-1 min-w-52" value={query} onChange={setQuery} placeholder={t('catalog.page.searchPlaceholder')} />
+        <Select className="!w-36" value={type} onChange={(e) => setType(e.target.value as AssetType | 'all')} aria-label={t('catalog.page.type')}>
+          <option value="all">{t('catalog.page.allTypes')}</option>
+          <option value="emote">{t('catalog.page.emotes')}</option>
+          <option value="badge">{t('catalog.page.badges')}</option>
         </Select>
-        <Select className="!w-36" value={status} onChange={(e) => setStatus(e.target.value as AssetStatusFilter)} aria-label="Stato">
-          <option value="active">Active</option>
-          <option value="archived">Archived</option>
-          <option value="all">Tutti gli stati</option>
+        <Select className="!w-36" value={status} onChange={(e) => setStatus(e.target.value as AssetStatusFilter)} aria-label={t('catalog.page.status')}>
+          <option value="active">{t('catalog.page.active')}</option>
+          <option value="archived">{t('catalog.page.archived')}</option>
+          <option value="all">{t('catalog.page.allStatuses')}</option>
         </Select>
-        <Select className="!w-52" value={service} onChange={(e) => setService(e.target.value)} aria-label="Servizio">
-          <option value="all">Tutti i servizi</option>
-          <option value="none">Senza servizio</option>
+        <Select className="!w-52" value={service} onChange={(e) => setService(e.target.value)} aria-label={t('catalog.page.service')}>
+          <option value="all">{t('catalog.page.allServices')}</option>
+          <option value="none">{t('catalog.page.noService')}</option>
           {sortedServices.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}
@@ -147,22 +149,22 @@ export function CatalogPage() {
               setService('all')
             }}
           >
-            Reset
+            {t('catalog.page.reset')}
           </Button>
         )}
       </div>
 
       {!loaded ? (
-        <p className="text-sm text-ink-soft">Caricamento…</p>
+        <p className="text-sm text-ink-soft">{t('common.loading')}</p>
       ) : items.length === 0 ? (
         <EmptyState
           icon={Images}
-          title="Il tuo catalogo è vuoto"
-          description="Trascina qui le immagini dei tuoi design (un asset per immagine) oppure crea un asset. Potrai collegarlo a uno o più servizi."
-          action={<Button onClick={() => update({ new: '1' })}>New Asset</Button>}
+          title={t('catalog.page.emptyTitle')}
+          description={t('catalog.page.emptyDescription')}
+          action={<Button onClick={() => update({ new: '1' })}>{t('catalog.page.newAsset')}</Button>}
         />
       ) : filtered.length === 0 ? (
-        <EmptyState icon={Images} title="Nessun asset trovato" description="Prova a cambiare ricerca o filtri." />
+        <EmptyState icon={Images} title={t('catalog.page.noneTitle')} description={t('catalog.page.noneDescription')} />
       ) : view === 'all' ? (
         <AssetGrid items={filtered} member={member} onOpen={openAsset} />
       ) : (
@@ -170,7 +172,7 @@ export function CatalogPage() {
           {grouped.groups.map((g) => (
             <section key={g.category?.id ?? 'none'} className="grid gap-5">
               <h3 className="text-sm font-bold uppercase tracking-[0.18em] text-deep-purple">
-                ({g.category?.name ?? 'Senza categoria'}){g.category?.archived && <span className="ml-2 text-ink-soft normal-case tracking-normal">archiviata</span>}
+                ({g.category?.name ?? t('catalog.page.noCategory')}){g.category?.archived && <span className="ml-2 text-ink-soft normal-case tracking-normal">{t('catalog.page.categoryArchived')}</span>}
               </h3>
               {g.services.map(({ service: s, items: list }) => (
                 <div key={s.id} className="grid gap-3">
@@ -182,20 +184,21 @@ export function CatalogPage() {
                         <span className={`rounded-full px-2 py-0.5 font-semibold ${STATUS_TONE[s.status]}`}>{SERVICE_STATUS_LABEL[s.status]}</span>
                         <span className="font-bold text-deep-purple tracking-wider">{s.prefix}</span>
                         <span>
-                          {list.length}
-                          {list.length !== s.catalogItemIds.length ? ` di ${s.catalogItemIds.length}` : ''} design
+                          {list.length !== s.catalogItemIds.length
+                            ? t('catalog.page.designsOf', { n: list.length, total: s.catalogItemIds.length })
+                            : tp('catalog.page.designs', list.length)}
                         </span>
-                        {s.price !== undefined && <span>· {formatPrice(s.price)}/asset</span>}
+                        {s.price !== undefined && <span>· {t('catalog.page.perAsset', { price: formatPrice(s.price) })}</span>}
                       </p>
                     </div>
                     <Link
                       to={`/catalog/services/${s.id}`}
                       className="inline-flex items-center gap-1.5 rounded-full px-3.5 min-h-11 text-sm font-semibold text-deep-purple bg-lavender-light hover:bg-lavender"
                     >
-                      <Pencil className="size-4" /> Edit service
+                      <Pencil className="size-4" /> {t('catalog.page.editService')}
                     </Link>
                     <Button variant="ghost" icon={<Plus className="size-4" />} onClick={() => update({ new: '1', asset: null, service: s.id })}>
-                      Add asset
+                      {t('catalog.page.addAsset')}
                     </Button>
                   </div>
                   <AssetGrid items={list} member={member} onOpen={openAsset} hideServiceId={s.id} />
@@ -205,8 +208,8 @@ export function CatalogPage() {
           ))}
           {grouped.unassigned.length > 0 && (
             <section className="grid gap-3">
-              <h3 className="text-sm font-bold uppercase tracking-[0.18em] text-ink-soft">(Senza servizio)</h3>
-              <p className="text-xs text-ink-soft -mt-1">Asset non collegati a nessun servizio: aprili per associarli.</p>
+              <h3 className="text-sm font-bold uppercase tracking-[0.18em] text-ink-soft">({t('catalog.page.noService')})</h3>
+              <p className="text-xs text-ink-soft -mt-1">{t('catalog.page.unassignedHint')}</p>
               <AssetGrid items={grouped.unassigned} member={member} onOpen={openAsset} />
             </section>
           )}
@@ -248,6 +251,7 @@ function AssetGrid({
   onOpen: (id: string) => void
   hideServiceId?: string
 }) {
+  const { t, tp } = useT()
   return (
     <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 xl:grid-cols-6">
       {items.map((i) => {
@@ -261,18 +265,18 @@ function AssetGrid({
           >
             <div className="relative aspect-square bg-lavender-light p-2.5">
               <Thumb fileId={i.imageFileId} alt={i.name} className="size-full !bg-transparent" />
-              <span className="absolute top-2 left-2 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-bold tracking-wide text-deep-purple">{i.code}</span>
-              {i.status === 'archived' && <span className="absolute top-2 right-2 rounded-full bg-ink/70 px-2 py-0.5 text-[11px] text-white">Archived</span>}
+              <span className="absolute top-2 left-2 rounded-full bg-surface/90 px-2.5 py-0.5 text-xs font-bold tracking-wide text-deep-purple">{i.code}</span>
+              {i.status === 'archived' && <span className="absolute top-2 right-2 rounded-full bg-ink/70 px-2 py-0.5 text-[11px] text-surface">{t('catalog.page.archived')}</span>}
             </div>
             <div className="p-3 grid gap-1.5">
               <p className="font-semibold leading-snug">{i.name}</p>
               <div className="flex flex-wrap gap-1">
-                {i.assetType === 'badge' && <Tag tone="sky">Badge</Tag>}
+                {i.assetType === 'badge' && <Tag tone="sky">{t('catalog.page.badge')}</Tag>}
                 {i.price !== undefined && <Tag tone="butter">{formatPrice(i.price)}</Tag>}
                 {hideServiceId
-                  ? svcs.length > 0 && <Tag tone="plain">+{svcs.length} servizi</Tag>
+                  ? svcs.length > 0 && <Tag tone="plain">{tp('catalog.page.servicesPlus', svcs.length)}</Tag>
                   : svcs.length === 0
-                    ? <Tag tone="plain">Nessun servizio</Tag>
+                    ? <Tag tone="plain">{t('catalog.page.noServiceTag')}</Tag>
                     : svcs.slice(0, 2).map((s) => (
                         <Tag key={s.id} tone="peach">
                           {s.name}

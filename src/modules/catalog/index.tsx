@@ -1,3 +1,4 @@
+import { useT } from '@/i18n'
 import { NavLink, Route, Routes } from 'react-router-dom'
 import { PageHeader } from '@/ui/PageHeader'
 import { CatalogPage } from './CatalogPage'
@@ -6,7 +7,7 @@ import { ServicesPage } from './ServicesPage'
 
 const seg = ({ isActive }: { isActive: boolean }) =>
   `rounded-full px-5 min-h-11 inline-flex items-center text-sm font-semibold transition-colors ${
-    isActive ? 'bg-deep-purple text-white shadow-sm' : 'text-ink-soft hover:text-deep-purple'
+    isActive ? 'bg-deep-purple text-on-accent shadow-sm' : 'text-ink-soft hover:text-deep-purple'
   }`
 
 /**
@@ -17,19 +18,20 @@ const seg = ({ isActive }: { isActive: boolean }) =>
  *   /catalog/services/:id          Edit Service
  */
 export function CatalogModule() {
+  const { t } = useT()
   return (
     <div>
       <PageHeader
-        eyebrow="Gallery"
-        title="Catalog"
-        description="Categorie → servizi → design. Il tuo archivio creativo, separato dalle commissioni."
+        eyebrow={t('catalog.module.eyebrow')}
+        title={t('catalog.module.title')}
+        description={t('catalog.module.description')}
         actions={
-          <nav className="inline-flex gap-1 rounded-full bg-lavender-light p-1" aria-label="Sezioni catalogo">
+          <nav className="inline-flex gap-1 rounded-full bg-lavender-light p-1" aria-label={t('catalog.module.navLabel')}>
             <NavLink to="/catalog" end className={seg}>
-              Assets
+              {t('catalog.module.tabAssets')}
             </NavLink>
             <NavLink to="/catalog/services" className={seg}>
-              Services
+              {t('catalog.module.tabServices')}
             </NavLink>
           </nav>
         }

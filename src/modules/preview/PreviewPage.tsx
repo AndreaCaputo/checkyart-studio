@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowDown, ArrowUp, Download, Eye, EyeOff, ImagePlus, Trash2 } from 'lucide-react'
+import { useT, type TKey } from '@/i18n'
 import { db } from '@/db/db'
 import { saveFile } from '@/db/files'
 import { ordersRepo } from '@/db/repos'
@@ -27,10 +28,10 @@ interface AssetRow {
   upload?: boolean
 }
 
-const LAYOUTS: { id: LayoutMode; label: string }[] = [
-  { id: 'grid', label: 'Grid' },
-  { id: 'row', label: 'Row' },
-  { id: 'showcase', label: 'Showcase' },
+const LAYOUTS: { id: LayoutMode; labelKey: TKey }[] = [
+  { id: 'grid', labelKey: 'preview.layout.grid' },
+  { id: 'row', labelKey: 'preview.layout.row' },
+  { id: 'showcase', labelKey: 'preview.layout.showcase' },
 ]
 
 function Section({ n, title, children }: { n: number; title: string; children: ReactNode }) {
@@ -62,7 +63,7 @@ function Segmented<T extends string>({
           type="button"
           onClick={() => onChange(o.id)}
           className={`flex-1 min-h-11 px-3 rounded-xl text-sm font-semibold transition-colors ${
-            value === o.id ? 'bg-white text-deep-purple shadow-sm' : 'text-ink-soft hover:text-deep-purple'
+            value === o.id ? 'bg-surface text-deep-purple shadow-sm' : 'text-ink-soft hover:text-deep-purple'
           }`}
         >
           {o.label}
@@ -73,6 +74,7 @@ function Segmented<T extends string>({
 }
 
 export function PreviewPage() {
+  const { t, tp } = useT()
   const toast = useToast()
   const [params] = useSearchParams()
   const setParam = params.get('set') ?? undefined
@@ -159,12 +161,12 @@ export function PreviewPage() {
           bitmaps.current.set(a.key, b)
           setBitmapVer((v) => v + 1)
         })
-        .catch(() => toast(`Impossibile leggere "${a.name}".`, 'error'))
+        .catch(() => toast(t('preview.toast.unreadable', { name: a.name }), 'error'))
     }
     return () => {
       cancelled = true
     }
-  }, [assets, toast])
+  }, [assets, toast, t])
 
   const included = useMemo(() => assets.filter((a) => a.included), [assets])
   const effectiveChatKey = included.find((a) => a.key === chatKey)?.key ?? included[0]?.key
@@ -203,20 +205,20 @@ export function PreviewPage() {
     const canvas = canvasRef.current
     if (!canvas) return
     let cancelled = false
-    const t = setTimeout(() => {
+    const timer = setTimeout(() => {
       if (cancelled) return
       const ratio = Math.min(1, 1100 / out.w)
       renderPreview(canvas, buildOptions(), previewAssets(), effectiveChatKey, ratio).catch(() => {})
     }, 80)
     return () => {
       cancelled = true
-      clearTimeout(t)
+      clearTimeout(timer)
     }
   }, [buildOptions, previewAssets, effectiveChatKey, bitmapVer, out.w])
 
   const exportPng = async () => {
-    if (!included.length) return toast('Seleziona almeno un asset.', 'error')
-    if (!canvasFits(out.w, out.h)) return toast('Dimensioni troppo grandi per il canvas di questo dispositivo.', 'error')
+    if (!included.length) return toast(t('preview.toast.noAssets'), 'error')
+    if (!canvasFits(out.w, out.h)) return toast(t('preview.toast.tooBig'), 'error')
     setBusy(true)
     try {
       const canvas = createCanvas(1, 1)
@@ -226,9 +228,9 @@ export function PreviewPage() {
       downloadBlob(blob, name)
       const fileId = await saveFile(blob, 'preview', name)
       if (orderId && order) await ordersRepo.addGeneratedFiles(orderId, [fileId])
-      toast(orderId && order ? 'Preview esportata e collegata all\'ordine.' : 'Preview esportata e salvata.', 'success')
+      toast(orderId && order ? t('preview.toast.exportedOrder') : t('preview.toast.exported'), 'success')
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Esportazione non riuscita.', 'error')
+      toast(e instanceof Error ? e.message : t('preview.toast.exportFailed'), 'error')
     } finally {
       setBusy(false)
     }
@@ -239,12 +241,12 @@ export function PreviewPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Toolbox"
-        title="Preview Generator"
-        description="Crea anteprime commerciali pulite da mostrare al cliente: il lavoro finito, non i template."
+        eyebrow={t('preview.eyebrow')}
+        title={t('preview.title')}
+        description={t('preview.description')}
         actions={
           <Button size="lg" icon={<Download className="size-4" />} onClick={exportPng} disabled={busy || !included.length}>
-            {busy ? 'Esporto…' : 'Export PNG'}
+            {busy ? t('preview.exporting') : t('preview.export')}
           </Button>
         }
       />
@@ -257,15 +259,15 @@ export function PreviewPage() {
               <canvas ref={canvasRef} className="block w-full h-auto" style={{ aspectRatio: `${out.w} / ${out.h}` }} />
             </div>
             <p className="mt-2 text-xs text-ink-soft">
-              Output {out.w}×{out.h}px · {included.length} asset{included.length === 1 ? '' : 's'}
-              {order ? ` · ordine ${order.code}` : ''}
+              {tp('preview.output', included.length, { w: out.w, h: out.h })}
+              {order ? t('preview.outputOrder', { code: order.code }) : ''}
             </p>
           </div>
 
           <div className="card p-5">
-            <h2 className="text-lg font-semibold mb-3">Recent previews</h2>
+            <h2 className="text-lg font-semibold mb-3">{t('preview.recent.title')}</h2>
             {recentPreviews.length === 0 ? (
-              <p className="text-sm text-ink-soft">Le preview esportate compariranno qui.</p>
+              <p className="text-sm text-ink-soft">{t('preview.recent.empty')}</p>
             ) : (
               <ul className="grid grid-cols-2 sm:grid-cols-3 gap-3">
                 {recentPreviews.map((f) => (
@@ -278,7 +280,7 @@ export function PreviewPage() {
                       <span className="text-xs text-ink-soft">{formatDate(f.createdAt)}</span>
                       <button
                         type="button"
-                        aria-label={`Scarica ${f.name}`}
+                        aria-label={t('preview.recent.download', { name: f.name })}
                         className="grid place-items-center size-9 rounded-lg text-deep-purple hover:bg-lavender-light"
                         onClick={() => downloadBlob(f.blob, f.name)}
                       >
@@ -294,21 +296,21 @@ export function PreviewPage() {
 
         {/* Controls column */}
         <div className="grid gap-5">
-          <Section n={1} title="Source">
+          <Section n={1} title={t('preview.section.source')}>
             {pickableSets.length > 0 ? (
-              <Field label={orderParam ? 'Slice set dell\'ordine' : 'Slice set recenti'}>
+              <Field label={orderParam ? t('preview.source.orderSets') : t('preview.source.recentSets')}>
                 <Select value={setId ?? ''} onChange={(e) => setSetId(e.target.value || undefined)}>
-                  <option value="">— Nessuno —</option>
+                  <option value="">{t('preview.source.none')}</option>
                   {pickableSets.map((s) => (
                     <option key={s.id} value={s.id}>
-                      {s.clientName || 'Senza nome'} · {s.items.length} asset · {formatDate(s.createdAt)}
+                      {tp('preview.source.option', s.items.length, { name: s.clientName || t('preview.source.unnamed'), date: formatDate(s.createdAt) })}
                     </option>
                   ))}
                 </Select>
               </Field>
             ) : (
               <p className="text-sm text-ink-soft">
-                {orderParam ? 'Questo ordine non ha ancora slice set: usa l\'Auto-Slicer o carica i PNG qui sotto.' : 'Nessuno slice set salvato: carica i PNG finiti qui sotto.'}
+                {orderParam ? t('preview.source.emptyOrder') : t('preview.source.empty')}
               </p>
             )}
             <ImageDropzone
@@ -316,18 +318,18 @@ export function PreviewPage() {
               compact
               accept="image/png,image/webp"
               onFiles={addUploads}
-              label="Carica PNG finiti"
-              hint="Trasparenti, anche più file insieme"
+              label={t('preview.source.upload')}
+              hint={t('preview.source.uploadHint')}
             />
           </Section>
 
-          <Section n={2} title="Assets">
+          <Section n={2} title={t('preview.section.assets')}>
             {assets.length === 0 ? (
-              <EmptyState icon={ImagePlus} title="Nessun asset" description="Scegli uno slice set o carica dei PNG." />
+              <EmptyState icon={ImagePlus} title={t('preview.assets.emptyTitle')} description={t('preview.assets.emptyDescription')} />
             ) : (
               <ul className="grid gap-2">
                 {assets.map((a, i) => (
-                  <li key={a.key} className={`flex items-center gap-2 rounded-2xl border p-2 ${a.included ? 'border-line bg-white' : 'border-line bg-canvas opacity-60'}`}>
+                  <li key={a.key} className={`flex items-center gap-2 rounded-2xl border p-2 ${a.included ? 'border-line bg-surface' : 'border-line bg-canvas opacity-60'}`}>
                     <AssetThumb blob={a.blob} />
                     <span className="flex-1 min-w-0 text-sm font-semibold truncate" title={a.name}>
                       {a.name}
@@ -335,18 +337,18 @@ export function PreviewPage() {
                     <button
                       type="button"
                       className={iconBtn}
-                      aria-label={a.included ? `Escludi ${a.name}` : `Includi ${a.name}`}
+                      aria-label={a.included ? t('preview.assets.exclude', { name: a.name }) : t('preview.assets.include', { name: a.name })}
                       onClick={() => setAssets((p) => p.map((x) => (x.key === a.key ? { ...x, included: !x.included } : x)))}
                     >
                       {a.included ? <Eye className="size-4" /> : <EyeOff className="size-4" />}
                     </button>
-                    <button type="button" className={iconBtn} aria-label="Sposta su" disabled={i === 0} onClick={() => setAssets((p) => moveItem(p, i, i - 1))}>
+                    <button type="button" className={iconBtn} aria-label={t('preview.assets.up')} disabled={i === 0} onClick={() => setAssets((p) => moveItem(p, i, i - 1))}>
                       <ArrowUp className="size-4" />
                     </button>
                     <button
                       type="button"
                       className={iconBtn}
-                      aria-label="Sposta giù"
+                      aria-label={t('preview.assets.down')}
                       disabled={i === assets.length - 1}
                       onClick={() => setAssets((p) => moveItem(p, i, i + 1))}
                     >
@@ -356,7 +358,7 @@ export function PreviewPage() {
                       <button
                         type="button"
                         className={iconBtn}
-                        aria-label={`Rimuovi ${a.name}`}
+                        aria-label={t('preview.assets.remove', { name: a.name })}
                         onClick={() => {
                           bitmaps.current.delete(a.key)
                           setAssets((p) => p.filter((x) => x.key !== a.key))
@@ -371,12 +373,12 @@ export function PreviewPage() {
             )}
           </Section>
 
-          <Section n={3} title="Layout">
-            <Segmented value={layout} options={LAYOUTS} onChange={setLayout} />
-            <Checkbox label="Nomi degli asset" description="Etichetta sotto ogni emote" checked={showLabels} onChange={setShowLabels} />
-            <Checkbox label="Twitch chat mock" description="Mostra l'emote a 112 / 56 / 28 px" checked={chatMock} onChange={setChatMock} />
+          <Section n={3} title={t('preview.section.layout')}>
+            <Segmented value={layout} options={LAYOUTS.map((l) => ({ id: l.id, label: t(l.labelKey) }))} onChange={setLayout} />
+            <Checkbox label={t('preview.layout.labels')} description={t('preview.layout.labelsHint')} checked={showLabels} onChange={setShowLabels} />
+            <Checkbox label={t('preview.layout.chat')} description={t('preview.layout.chatHint')} checked={chatMock} onChange={setChatMock} />
             {chatMock && included.length > 1 && (
-              <Field label="Emote per il chat mock">
+              <Field label={t('preview.layout.chatEmote')}>
                 <Select value={effectiveChatKey ?? ''} onChange={(e) => setChatKey(e.target.value)}>
                   {included.map((a) => (
                     <option key={a.key} value={a.key}>
@@ -388,17 +390,17 @@ export function PreviewPage() {
             )}
           </Section>
 
-          <Section n={4} title="Branding">
-            <Field label="Client name" hint='Appare come "for …"'>
-              <Input value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="LunaVtuber" />
+          <Section n={4} title={t('preview.section.branding')}>
+            <Field label={t('preview.branding.client')} hint={t('preview.branding.clientHint')}>
+              <Input value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder={t('preview.branding.clientPlaceholder')} />
             </Field>
-            <Field label="Title (opzionale)">
-              <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Summer Emotes" />
+            <Field label={t('preview.branding.title')}>
+              <Input value={title} onChange={(e) => setTitle(e.target.value)} placeholder={t('preview.branding.titlePlaceholder')} />
             </Field>
-            <Checkbox label="Watermark @checkyart" description="Diagonale ripetuta: proteggi la preview prima del pagamento" checked={watermark} onChange={setWatermark} />
+            <Checkbox label={t('preview.branding.watermark')} description={t('preview.branding.watermarkHint')} checked={watermark} onChange={setWatermark} />
           </Section>
 
-          <Section n={5} title="Background">
+          <Section n={5} title={t('preview.section.background')}>
             <div className="flex flex-wrap items-center gap-3">
               {BACKGROUNDS.map((b) => (
                 <button
@@ -413,14 +415,14 @@ export function PreviewPage() {
                 />
               ))}
               <label
-                title="Colore personalizzato"
+                title={t('preview.bg.customColor')}
                 className={`relative size-11 rounded-full border border-ink/10 overflow-hidden cursor-pointer ${bgId === 'custom' ? 'ring-2 ring-deep-purple ring-offset-2' : ''}`}
                 style={{ background: bgId === 'custom' ? customColor : 'conic-gradient(#ffb3c7,#ffe3a3,#b9f0d2,#a9d6ff,#cdb8ff,#ffb3c7)' }}
               >
                 <input
                   type="color"
                   value={customColor}
-                  aria-label="Colore personalizzato"
+                  aria-label={t('preview.bg.customColor')}
                   onChange={(e) => {
                     setCustomColor(e.target.value)
                     setBgId('custom')
@@ -429,21 +431,21 @@ export function PreviewPage() {
                 />
               </label>
             </div>
-            <Checkbox label="Sparkle pattern" description="Stelline e puntini leggeri sullo sfondo" checked={pattern} onChange={setPattern} />
+            <Checkbox label={t('preview.bg.pattern')} description={t('preview.bg.patternHint')} checked={pattern} onChange={setPattern} />
           </Section>
 
-          <Section n={6} title="Output size">
+          <Section n={6} title={t('preview.section.output')}>
             <Segmented
               value={sizeId}
-              options={[...SIZE_PRESETS.map((s) => ({ id: s.id, label: s.label })), { id: 'custom', label: 'Custom' }]}
+              options={[...SIZE_PRESETS.map((s) => ({ id: s.id, label: s.label })), { id: 'custom', label: t('preview.size.custom') }]}
               onChange={setSizeId}
             />
             {sizeId === 'custom' && (
               <div className="grid grid-cols-2 gap-3">
-                <Field label="Larghezza (px)" hint="256–4096">
+                <Field label={t('preview.size.width')} hint={t('preview.size.widthHint')}>
                   <Input type="number" inputMode="numeric" min={256} max={4096} value={customW} onChange={(e) => setCustomW(e.target.value)} />
                 </Field>
-                <Field label="Altezza (px)">
+                <Field label={t('preview.size.height')}>
                   <Input type="number" inputMode="numeric" min={256} max={4096} value={customH} onChange={(e) => setCustomH(e.target.value)} />
                 </Field>
               </div>

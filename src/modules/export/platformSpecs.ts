@@ -21,6 +21,7 @@
  * All values stay editable in Settings (ExportFormatsManager).
  */
 import { db } from '@/db/db'
+import { t } from '@/i18n'
 import type { ExportFormatPreset, ExportSize, Platform } from '@/db/types'
 
 const sq = (n: number): ExportSize => ({ label: String(n), width: n, height: n })
@@ -42,19 +43,25 @@ export const squareSize = sq
 
 /** Human label of an asset type for the UI. */
 export const ASSET_TYPE_LABEL: Record<ExportFormatPreset['assetType'], string> = {
-  emote: 'Emotes',
-  badge: 'Badges',
-  other: 'Other',
+  get emote() {
+    return t('export.assetType.emote')
+  },
+  get badge() {
+    return t('export.assetType.badge')
+  },
+  get other() {
+    return t('export.assetType.other')
+  },
 }
 
 /** Platform-specific name of the badge slot (Discord → Role Icons, YouTube → Loyalty Badges). */
 export function assetTypeLabel(platform: Platform, assetType: ExportFormatPreset['assetType']): string {
   if (assetType === 'badge') {
-    if (platform === 'discord') return 'Role Icons'
-    if (platform === 'youtube') return 'Loyalty Badges'
-    return 'Sub Badges'
+    if (platform === 'discord') return t('export.assetType.roleIcons')
+    if (platform === 'youtube') return t('export.assetType.loyaltyBadges')
+    return t('export.assetType.subBadges')
   }
-  if (assetType === 'emote' && platform !== 'twitch') return 'Custom Emoji'
+  if (assetType === 'emote' && platform !== 'twitch') return t('export.assetType.customEmoji')
   return ASSET_TYPE_LABEL[assetType]
 }
 
@@ -80,9 +87,15 @@ export function formatsLabel(
   platforms: Platform[],
   assetType: ExportFormatPreset['assetType'],
 ): string[] {
-  const kind = assetType === 'badge' ? 'BADGES' : 'EMOTES'
+  const kind = assetType === 'badge' ? t('export.formatsLabel.badges') : t('export.formatsLabel.emotes')
   return platforms
     .map((p) => specFor(specs, p, assetType))
     .filter((s): s is ExportFormatPreset => !!s)
-    .map((s) => `${platforms.length > 1 ? s.platform.toUpperCase() + ' ' : ''}${kind}: ${s.sizes.map((z) => z.label).join(' / ')} PX`)
+    .map((s) =>
+      t('export.formatsLabel.line', {
+        prefix: platforms.length > 1 ? s.platform.toUpperCase() + ' ' : '',
+        kind,
+        sizes: s.sizes.map((z) => z.label).join(' / '),
+      }),
+    )
 }

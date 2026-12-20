@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 /** Canvas/image helpers shared by Template Generator, Auto-Slicer, Export and Preview. */
 
 /** iPadOS Safari caps canvas area (~16.7 MP historically). Stay under it. */
@@ -17,7 +18,7 @@ export function createCanvas(w: number, h: number): HTMLCanvasElement {
 
 export function canvasToBlob(canvas: HTMLCanvasElement, type = 'image/png', quality?: number): Promise<Blob> {
   return new Promise((resolve, reject) =>
-    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error('Impossibile generare il PNG (canvas troppo grande?).'))), type, quality),
+    canvas.toBlob((b) => (b ? resolve(b) : reject(new Error(t('data.lib.pngFailed')))), type, quality),
   )
 }
 

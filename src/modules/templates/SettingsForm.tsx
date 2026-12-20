@@ -1,4 +1,5 @@
 import { useEffect, useState, type ReactNode } from 'react'
+import { useT } from '@/i18n'
 import { Field, Input } from '@/ui/Field'
 import { Tabs } from '@/ui/misc'
 import { isValidHex } from '@/db/repos'
@@ -57,6 +58,7 @@ export function NumberInput({
 }
 
 export function ColorInput({ value, onChange, fallback }: { value: string; onChange: (v: string) => void; fallback: string }) {
+  const { t } = useT()
   const [text, setText] = useState(value)
   useEffect(() => setText(value), [value])
   return (
@@ -65,8 +67,8 @@ export function ColorInput({ value, onChange, fallback }: { value: string; onCha
         type="color"
         value={isValidHex(value) ? value : fallback}
         onChange={(e) => onChange(e.target.value.toUpperCase())}
-        className="h-11 w-14 shrink-0 cursor-pointer rounded-xl border border-line bg-white p-1"
-        aria-label="Scegli colore"
+        className="h-11 w-14 shrink-0 cursor-pointer rounded-xl border border-line bg-surface p-1"
+        aria-label={t('templates.form.pickColor')}
       />
       <Input
         value={text}
@@ -85,7 +87,7 @@ export function ColorInput({ value, onChange, fallback }: { value: string; onCha
 function Group({ title, children, note }: { title: string; children: ReactNode; note?: string }) {
   return (
     <fieldset className="grid gap-3">
-      <legend className="text-xs font-bold uppercase tracking-[0.16em] text-deep-purple/80 mb-2">{title}</legend>
+      <legend className="text-xs font-bold uppercase tracking-[0.16em] text-deep-purple mb-2">{title}</legend>
       {children}
       {note && <p className="text-xs text-ink-soft -mt-1">{note}</p>}
     </fieldset>
@@ -107,55 +109,56 @@ export function SettingsForm({
   lockAssetType?: boolean
   gridError?: string
 }) {
+  const { t } = useT()
   const set = <K extends keyof GeneratorSettings>(k: K, v: GeneratorSettings[K]) => onChange({ ...value, [k]: v })
   const canvasMode = value.fitMode === 'canvas'
 
   return (
     <div className="grid gap-7">
       <Group
-        title="Dimensioni"
+        title={t('templates.form.dimensions')}
         note={
           canvasMode
-            ? 'Fit to canvas: il canvas è fisso, le celle diventano le più grandi possibili (margini simmetrici).'
-            : 'Fit to content: la cella comanda, il canvas si calcola da celle, gap, margini e header/footer. Larghezza/altezza servono solo per orientare la griglia automatica.'
+            ? t('templates.form.noteCanvas')
+            : t('templates.form.noteContent')
         }
       >
         <Tabs
           value={value.fitMode}
           onChange={(v) => set('fitMode', v)}
           options={[
-            { value: 'content', label: 'Fit to content' },
-            { value: 'canvas', label: 'Fit to canvas' },
+            { value: 'content', label: t('templates.form.fitContent') },
+            { value: 'canvas', label: t('templates.form.fitCanvas') },
           ]}
         />
         <div className="grid grid-cols-2 gap-3">
-          <Field label={canvasMode ? 'Canvas width' : 'Orientamento W'}>
+          <Field label={canvasMode ? t('templates.form.canvasWidth') : t('templates.form.orientW')}>
             <NumberInput value={value.canvasWidth} min={100} max={8192} onChange={(v) => set('canvasWidth', v)} />
           </Field>
-          <Field label={canvasMode ? 'Canvas height' : 'Orientamento H'}>
+          <Field label={canvasMode ? t('templates.form.canvasHeight') : t('templates.form.orientH')}>
             <NumberInput value={value.canvasHeight} min={100} max={8192} onChange={(v) => set('canvasHeight', v)} />
           </Field>
         </div>
-        <Field label="Cell size" hint={canvasMode ? 'Calcolata automaticamente in Fit to canvas.' : 'Alta risoluzione: 1000 px consigliati per emote.'}>
+        <Field label={t('templates.form.cellSize')} hint={canvasMode ? t('templates.form.cellSizeHintCanvas') : t('templates.form.cellSizeHint')}>
           <NumberInput value={value.cellSize} min={50} max={4000} disabled={canvasMode} onChange={(v) => set('cellSize', v)} />
         </Field>
       </Group>
 
-      <Group title="Griglia">
+      <Group title={t('templates.form.grid')}>
         <Tabs
           value={value.gridMode}
           onChange={(v) => set('gridMode', v)}
           options={[
-            { value: 'auto', label: 'Auto (bilanciata)' },
-            { value: 'manual', label: 'Righe × colonne' },
+            { value: 'auto', label: t('templates.form.gridAuto') },
+            { value: 'manual', label: t('templates.form.gridManual') },
           ]}
         />
         {value.gridMode === 'manual' && (
           <div className="grid grid-cols-2 gap-3">
-            <Field label="Columns">
+            <Field label={t('templates.form.columns')}>
               <NumberInput value={value.columns} min={1} max={60} suffix="" onChange={(v) => set('columns', v)} />
             </Field>
-            <Field label="Rows">
+            <Field label={t('templates.form.rows')}>
               <NumberInput value={value.rows} min={1} max={60} suffix="" onChange={(v) => set('rows', v)} />
             </Field>
           </div>
@@ -163,34 +166,34 @@ export function SettingsForm({
         {gridError && <p className="text-xs font-semibold text-rose-ink">{gridError}</p>}
       </Group>
 
-      <Group title="Spaziature">
+      <Group title={t('templates.form.spacing')}>
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Outer margin">
+          <Field label={t('templates.form.margin')}>
             <NumberInput value={value.margin} max={2000} onChange={(v) => set('margin', v)} />
           </Field>
-          <Field label="Gap">
+          <Field label={t('templates.form.gap')}>
             <NumberInput value={value.gap} max={2000} onChange={(v) => set('gap', v)} />
           </Field>
-          <Field label="Label height" hint="Codice + nome sopra la cella">
+          <Field label={t('templates.form.labelHeight')} hint={t('templates.form.labelHint')}>
             <NumberInput value={value.labelHeight} max={1000} onChange={(v) => set('labelHeight', v)} />
           </Field>
-          <Field label="Header height">
+          <Field label={t('templates.form.headerHeight')}>
             <NumberInput value={value.headerHeight} max={2000} onChange={(v) => set('headerHeight', v)} />
           </Field>
-          <Field label="Footer height">
+          <Field label={t('templates.form.footerHeight')}>
             <NumberInput value={value.footerHeight} max={1000} onChange={(v) => set('footerHeight', v)} />
           </Field>
         </div>
       </Group>
 
-      <Group title="Stile">
-        <Field label="Background">
+      <Group title={t('templates.form.style')}>
+        <Field label={t('templates.form.background')}>
           <ColorInput value={value.background} fallback={LAVENDER} onChange={(v) => set('background', v)} />
         </Field>
-        <Field label="Cell color">
+        <Field label={t('templates.form.cellColor')}>
           <ColorInput value={value.cellColor} fallback="#FFFFFF" onChange={(v) => set('cellColor', v)} />
         </Field>
-        <Field label="Asset type" hint={lockAssetType ? 'Dalla commissione (categoria).' : 'Es. Custom Emotes, YCH Emotes, Sub Badges'}>
+        <Field label={t('templates.form.assetType')} hint={lockAssetType ? t('templates.form.assetTypeLocked') : t('templates.form.assetTypeHint')}>
           <Input
             value={value.assetType}
             list="tpl-asset-types"
@@ -203,7 +206,7 @@ export function SettingsForm({
             ))}
           </datalist>
         </Field>
-        <Field label={`Base pose opacity · ${Math.round(value.basePoseOpacity * 100)}%`} hint="Posa base YCH dentro la cella (0% = nascosta)">
+        <Field label={t('templates.form.basePose', { pct: Math.round(value.basePoseOpacity * 100) })} hint={t('templates.form.basePoseHint')}>
           <input
             type="range"
             min={0}

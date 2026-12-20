@@ -1,23 +1,16 @@
 import { useEffect, useState } from 'react'
 import { RotateCcw, Save } from 'lucide-react'
+import { useT, type TKey } from '@/i18n'
 import { Button } from '@/ui/Button'
 import { Field, Input } from '@/ui/Field'
 import { useToast } from '@/ui/Toast'
 import { DEFAULT_NAMING, NAMING_TOKENS, renderPattern, validatePattern, type NamingSettings } from './naming'
 import { resetNaming, saveNaming } from './namingSettings'
 
-const TOKEN_HELP: Record<(typeof NAMING_TOKENS)[number], string> = {
-  client: 'nome cliente',
-  name: 'nome espressione',
-  code: 'codice asset',
-  size: 'dimensione px',
-  platform: 'piattaforma',
-  tier: 'tier badge',
-  index: 'numero (01…)',
-}
 
 /** Editor of the naming patterns, saved in settings ('exportNaming'). */
 export function NamingEditor({ value, clientName, disabled = false }: { value: NamingSettings; clientName: string; disabled?: boolean }) {
+  const { t } = useT()
   const toast = useToast()
   const [draft, setDraft] = useState(value)
   const [focus, setFocus] = useState<keyof NamingSettings>('emote')
@@ -33,36 +26,35 @@ export function NamingEditor({ value, clientName, disabled = false }: { value: N
     <div className="grid gap-4">
       <div className="grid sm:grid-cols-2 gap-4">
         <Field
-          label="Emotes"
+          label={t('export.naming.emotes')}
           error={errors.emote}
-          hint={`Es. ${renderPattern(draft.emote, { ...sample, name: 'Eating', code: 'E01', size: 112 })}.png`}
+          hint={t('export.naming.example', { name: renderPattern(draft.emote, { ...sample, name: 'Eating', code: 'E01', size: 112 }) })}
         >
           <Input value={draft.emote} onFocus={() => setFocus('emote')} onChange={(e) => setDraft({ ...draft, emote: e.target.value })} spellCheck={false} />
         </Field>
         <Field
-          label="Badges"
+          label={t('export.naming.badges')}
           error={errors.badge}
-          hint={`Es. ${renderPattern(draft.badge, { ...sample, name: 'Badge', code: 'B01', size: 72, tier: 'Level1' })}.png`}
+          hint={t('export.naming.example', { name: renderPattern(draft.badge, { ...sample, name: 'Badge', code: 'B01', size: 72, tier: 'Level1' }) })}
         >
           <Input value={draft.badge} onFocus={() => setFocus('badge')} onChange={(e) => setDraft({ ...draft, badge: e.target.value })} spellCheck={false} />
         </Field>
       </div>
-      <div className="flex flex-wrap gap-1.5" aria-label="Token disponibili">
-        {NAMING_TOKENS.map((t) => (
+      <div className="flex flex-wrap gap-1.5" aria-label={t('export.naming.tokensLabel')}>
+        {NAMING_TOKENS.map((tok) => (
           <button
-            key={t}
+            key={tok}
             type="button"
-            onClick={() => insert(t)}
-            className="rounded-full border border-line bg-white px-3 h-11 text-xs font-semibold text-deep-purple hover:border-soft-purple"
-            title={`Aggiungi {${t}} al pattern ${focus === 'emote' ? 'Emotes' : 'Badges'}`}
+            onClick={() => insert(tok)}
+            className="rounded-full border border-line bg-surface px-3 h-11 text-xs font-semibold text-deep-purple hover:border-soft-purple"
+            title={t('export.naming.insertTitle', { token: `{${tok}}`, target: focus === 'emote' ? t('export.naming.emotes') : t('export.naming.badges') })}
           >
-            {`{${t}}`} <span className="font-normal text-ink-soft">{TOKEN_HELP[t]}</span>
+            {`{${tok}}`} <span className="font-normal text-ink-soft">{t(`export.naming.token.${tok}` as TKey)}</span>
           </button>
         ))}
       </div>
       <p className="text-xs text-ink-soft">
-        Gli spazi nei valori vengono rimossi (Luna Vtuber → LunaVtuber); i caratteri non validi su Windows vengono tolti e i
-        nomi doppi ricevono _2, _3. Se una piattaforma ha un solo formato badge, {'{size}'} resta vuoto; se ne ha più di uno e il pattern non contiene {'{size}'}, viene aggiunto in coda.
+        {t('export.naming.help')}
       </p>
       <div className="flex flex-wrap gap-2">
         <Button
@@ -70,10 +62,10 @@ export function NamingEditor({ value, clientName, disabled = false }: { value: N
           disabled={disabled || !dirty || !!errors.emote || !!errors.badge}
           onClick={async () => {
             await saveNaming(draft)
-            toast('Naming salvato')
+            toast(t('export.naming.saved'))
           }}
         >
-          Save naming
+          {t('export.naming.save')}
         </Button>
         <Button
           variant="ghost"
@@ -82,10 +74,10 @@ export function NamingEditor({ value, clientName, disabled = false }: { value: N
           onClick={async () => {
             await resetNaming()
             setDraft(DEFAULT_NAMING)
-            toast('Naming ripristinato')
+            toast(t('export.naming.reset'))
           }}
         >
-          Reset to default
+          {t('export.formats.reset')}
         </Button>
       </div>
     </div>

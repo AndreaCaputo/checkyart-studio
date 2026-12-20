@@ -2,6 +2,7 @@ import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Archive, ArchiveRestore, Copy, FolderInput, Layers, Pencil, Plus, Settings2, Trash2, Users } from 'lucide-react'
+import { useT } from '@/i18n'
 import { db } from '@/db/db'
 import { validatePrefix } from '@/db/codes'
 import { servicesRepo } from '@/db/repos'
@@ -21,6 +22,7 @@ import { useSortable } from './useSortable'
 
 /** Services grouped by macro-category, VGen-style rows with drag & drop order. */
 export function ServicesPage() {
+  const { t } = useT()
   const toast = useToast()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
@@ -66,7 +68,7 @@ export function ServicesPage() {
     setOptimistic(next)
     void servicesRepo.reorder(reorderSubset(inCat.map((s) => s.id), next)).catch(() => {
       setOptimistic(null)
-      toast('Ordinamento non salvato', 'error')
+      toast(t('catalog.services.orderNotSaved'), 'error')
     })
   })
 
@@ -75,29 +77,29 @@ export function ServicesPage() {
       await fn()
       toast(ok)
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Operazione non riuscita', 'error')
+      toast(e instanceof Error ? e.message : t('catalog.services.opFailed'), 'error')
     }
   }
 
   const restore = async (s: Service) => {
     const err = await validatePrefix(s.prefix, { serviceId: s.id })
     if (err) {
-      toast(`${err} Cambia il prefisso prima di ripristinarlo.`, 'error')
+      toast(t('catalog.services.restoreBadPrefix', { err }), 'error')
       navigate(`/catalog/services/${s.id}`)
       return
     }
-    await run(() => servicesRepo.setStatus(s.id, 'draft'), `${s.name} ripristinato come Draft`)
+    await run(() => servicesRepo.setStatus(s.id, 'draft'), t('catalog.services.restoredDraft', { name: s.name }))
   }
 
   const doDelete = async () => {
     if (!deleting) return
     setBusy(true)
-    await run(() => servicesRepo.remove(deleting.id), 'Servizio eliminato')
+    await run(() => servicesRepo.remove(deleting.id), t('catalog.services.deleted'))
     setBusy(false)
     setDeleting(undefined)
   }
 
-  if (!categories) return <p className="text-sm text-ink-soft">Caricamento…</p>
+  if (!categories) return <p className="text-sm text-ink-soft">{t('common.loading')}</p>
 
   const rowProps = (s: Service) => ({
     service: s,
@@ -106,9 +108,9 @@ export function ServicesPage() {
     categories: activeCats,
     categoryName: categories.find((c) => c.id === s.categoryId)?.name,
     onStatus: (st: ServiceStatus) => run(() => servicesRepo.setStatus(s.id, st), `${s.name}: ${SERVICE_STATUS_LABEL[st]}`),
-    onDuplicate: () => run(() => servicesRepo.duplicate(s.id), `Duplicato come Draft: ${s.name} (copia)`),
-    onMove: (c: ServiceCategory) => run(() => servicesRepo.moveToCategory(s.id, c.id), `Spostato in ${c.name}`),
-    onArchive: () => run(() => servicesRepo.setStatus(s.id, 'archived'), `${s.name} archiviato`),
+    onDuplicate: () => run(() => servicesRepo.duplicate(s.id), t('catalog.services.duplicated', { name: s.name })),
+    onMove: (c: ServiceCategory) => run(() => servicesRepo.moveToCategory(s.id, c.id), t('catalog.services.movedTo', { name: c.name })),
+    onArchive: () => run(() => servicesRepo.setStatus(s.id, 'archived'), t('catalog.services.archivedToast', { name: s.name })),
     onRestore: () => restore(s),
     onDelete: () => setDeleting(s),
   })
@@ -117,7 +119,7 @@ export function ServicesPage() {
     <div className="grid gap-6">
       {/* Category tabs */}
       <div className="flex flex-wrap items-center gap-2">
-        <div role="tablist" aria-label="Categorie" className="flex flex-wrap gap-2 flex-1">
+        <div role="tablist" aria-label={t('catalog.services.categories')} className="flex flex-wrap gap-2 flex-1">
           {activeCats.map((c) => (
             <button
               key={c.id}
@@ -126,55 +128,55 @@ export function ServicesPage() {
               aria-selected={c.id === catId}
               onClick={() => setCat(c.id)}
               className={`inline-flex items-center gap-2 rounded-full border px-4 min-h-11 text-sm font-bold tracking-wide transition-colors ${
-                c.id === catId ? 'bg-deep-purple border-deep-purple text-white shadow-sm' : 'bg-white border-line text-ink-soft hover:border-soft-purple hover:text-deep-purple'
+                c.id === catId ? 'bg-deep-purple border-deep-purple text-on-accent shadow-sm' : 'bg-surface border-line text-ink-soft hover:border-soft-purple hover:text-deep-purple'
               }`}
             >
               ({c.name.toUpperCase()})
-              <span className={`rounded-full px-2 text-xs tabular-nums ${c.id === catId ? 'bg-white/20' : 'bg-lavender-light text-deep-purple'}`}>{counts.get(c.id) ?? 0}</span>
+              <span className={`rounded-full px-2 text-xs tabular-nums ${c.id === catId ? 'bg-deep-purple-dark' : 'bg-lavender-light text-deep-purple'}`}>{counts.get(c.id) ?? 0}</span>
             </button>
           ))}
           {category?.archived && (
             <span className="inline-flex items-center rounded-full border border-dashed border-line px-4 min-h-11 text-sm font-bold text-ink-soft">
-              ({category.name.toUpperCase()}) · archiviata
+              ({category.name.toUpperCase()}) · {t('catalog.services.categoryArchived')}
             </span>
           )}
         </div>
         <Button variant="ghost" icon={<Settings2 className="size-4" />} onClick={() => setManaging(true)}>
-          Manage categories
+          {t('catalog.services.manageCategories')}
         </Button>
         <Button icon={<Plus className="size-4" />} disabled={!catId} onClick={() => navigate(`/catalog/services/new?category=${catId}`)}>
-          New Service
+          {t('catalog.services.newService')}
         </Button>
       </div>
 
       {!catId ? (
         <EmptyState
           icon={Layers}
-          title="Nessuna categoria"
-          description="Crea una macro-categoria (es. YCH, CUSTOM, BADGES) per organizzare i servizi."
-          action={<Button onClick={() => setManaging(true)}>Manage categories</Button>}
+          title={t('catalog.services.noCategoryTitle')}
+          description={t('catalog.services.noCategoryDescription')}
+          action={<Button onClick={() => setManaging(true)}>{t('catalog.services.manageCategories')}</Button>}
         />
       ) : visibleIds.length === 0 ? (
         <EmptyState
           icon={Layers}
-          title="No services yet"
-          description={`Nessun servizio attivo in ${category?.name ?? 'questa categoria'}. Un servizio raggruppa i design che vendi, con prezzo, slot e prefisso dei codici.`}
+          title={t('catalog.services.emptyTitle')}
+          description={t('catalog.services.emptyDescription', { category: category?.name ?? t('catalog.services.thisCategory') })}
           action={
             <Button icon={<Plus className="size-4" />} onClick={() => navigate(`/catalog/services/new?category=${catId}`)}>
-              CREATE SERVICE
+              {t('catalog.services.createService')}
             </Button>
           }
         />
       ) : (
         <div>
-          <p className="text-xs text-ink-soft mb-2">Trascina dai sei puntini per riordinare: lo stesso ordine viene usato nel wizard New Commission.</p>
+          <p className="text-xs text-ink-soft mb-2">{t('catalog.services.dragHint')}</p>
           <ul ref={sortable.containerRef} className="grid gap-2.5">
             {visibleIds.map((id) => {
               const s = byId.get(id)
               if (!s) return null
               return (
                 <li key={id} ref={sortable.rowRef(id)} style={sortable.rowStyle(id)}>
-                  <ServiceRow {...rowProps(s)} dragging={sortable.draggingId === id} handle={<DragHandle label={`Riordina ${s.name}`} active={sortable.draggingId === id} {...sortable.handleProps(id)} />} />
+                  <ServiceRow {...rowProps(s)} dragging={sortable.draggingId === id} handle={<DragHandle label={t('catalog.services.reorder', { name: s.name })} active={sortable.draggingId === id} {...sortable.handleProps(id)} />} />
                 </li>
               )
             })}
@@ -189,7 +191,7 @@ export function ServicesPage() {
             onClick={() => setShowArchived((v) => !v)}
             className="justify-self-start inline-flex items-center gap-2 rounded-full px-3 min-h-11 text-sm font-semibold text-ink-soft hover:bg-lavender-light hover:text-deep-purple"
           >
-            <Archive className="size-4" /> {showArchived ? 'Nascondi' : 'Mostra'} archiviati ({archived.length})
+            <Archive className="size-4" /> {showArchived ? t('catalog.services.hideArchived', { n: archived.length }) : t('catalog.services.showArchived', { n: archived.length })}
           </button>
           {showArchived && (
             <ul className="grid gap-2.5">
@@ -209,16 +211,15 @@ export function ServicesPage() {
         open={!!deleting}
         danger
         busy={busy}
-        title="Eliminare il servizio?"
-        confirmLabel="Elimina definitivamente"
+        title={t('catalog.services.deleteTitle')}
+        confirmLabel={t('catalog.services.deleteConfirm')}
         onConfirm={doDelete}
         onCancel={() => setDeleting(undefined)}
       >
         <p>
-          <b>{deleting?.name}</b> verrà eliminato definitivamente. I suoi {deleting?.catalogItemIds.length ?? 0} design restano nel catalogo e le commissioni
-          esistenti mantengono il nome del servizio.
+          <b>{deleting?.name}</b> {t('catalog.services.deleteBody', { n: deleting?.catalogItemIds.length ?? 0 })}
         </p>
-        <p>Se vuoi solo toglierlo dalle nuove commissioni, archivialo.</p>
+        <p>{t('catalog.services.deleteHint')}</p>
       </ConfirmDialog>
     </div>
   )
@@ -255,16 +256,17 @@ function ServiceRow({
   onRestore: () => void
   onDelete: () => void
 }) {
+  const { t, tp } = useT()
   const isArchived = s.status === 'archived'
   const moveTargets = categories.filter((c) => c.id !== s.categoryId)
   return (
     <article
-      className={`card flex flex-wrap md:flex-nowrap items-center gap-x-3 gap-y-2 p-2 pr-3 min-h-20 transition-shadow ${
+      className={`card flex flex-wrap xl:flex-nowrap items-center gap-x-3 gap-y-2 p-2 pr-3 min-h-20 transition-shadow ${
         dragging ? 'shadow-xl ring-2 ring-deep-purple' : 'hover:border-soft-purple'
       } ${isArchived ? 'opacity-75' : ''}`}
     >
       {handle ?? <span className="w-2" />}
-      <Link to={`/catalog/services/${s.id}`} className="shrink-0" aria-label={`Modifica ${s.name}`} tabIndex={-1}>
+      <Link to={`/catalog/services/${s.id}`} className="shrink-0" aria-label={t('catalog.services.editAria', { name: s.name })} tabIndex={-1}>
         <ServiceCover service={s} fallbackFileId={fallbackFileId} className="w-28 sm:w-32" />
       </Link>
 
@@ -277,8 +279,8 @@ function ServiceRow({
           {categoryName && <span className="rounded-full bg-lavender-light px-2 py-0.5 font-bold text-deep-purple">({categoryName.toUpperCase()})</span>}
           <span className="font-bold text-deep-purple tracking-wider">{s.prefix}</span>
           <span>{ASSET_TYPE_LABEL[s.assetType]}</span>
-          <span>· {s.catalogItemIds.length} design</span>
-          <span className="font-semibold text-ink">· {formatPrice(s.price, 'prezzo libero')}{s.price !== undefined && '/asset'}</span>
+          <span>· {tp('catalog.page.designs', s.catalogItemIds.length)}</span>
+          <span className="font-semibold text-ink">· {formatPrice(s.price, t('catalog.services.freePrice'))}{s.price !== undefined && t('catalog.services.perAssetSuffix')}</span>
         </div>
       </div>
 
@@ -287,17 +289,17 @@ function ServiceRow({
       <div className="flex items-center gap-1.5 ml-auto">
         {isArchived ? (
           <Button variant="secondary" icon={<ArchiveRestore className="size-4" />} onClick={onRestore}>
-            Restore
+            {t('catalog.services.restore')}
           </Button>
         ) : (
           <>
-            <span className="hidden lg:block">
+            <span className="hidden xl:block">
               <StatusSwitch value={s.status} onChange={onStatus} compact />
             </span>
             <Select
-              className="lg:hidden !w-auto !h-11 font-semibold"
+              className="xl:hidden !w-auto !h-11 font-semibold"
               value={s.status}
-              aria-label="Stato"
+              aria-label={t('catalog.page.status')}
               onChange={(e) => onStatus(e.target.value as ServiceStatus)}
             >
               {(['open', 'closed', 'draft'] as const).map((st) => (
@@ -312,21 +314,21 @@ function ServiceRow({
           to={`/catalog/services/${s.id}`}
           className="inline-flex items-center gap-1.5 rounded-full px-3.5 min-h-11 text-sm font-semibold text-deep-purple bg-lavender-light hover:bg-lavender"
         >
-          <Pencil className="size-4" /> Edit
+          <Pencil className="size-4" /> {t('catalog.services.edit')}
         </Link>
         <Menu
-          label={`Altre azioni per ${s.name}`}
+          label={t('catalog.services.moreActions', { name: s.name })}
           sections={[
-            { items: [{ label: 'Duplicate', icon: <Copy className="size-4" />, onSelect: onDuplicate }] },
+            { items: [{ label: t('catalog.services.duplicate'), icon: <Copy className="size-4" />, onSelect: onDuplicate }] },
             ...(moveTargets.length
-              ? [{ title: 'Move to Category', items: moveTargets.map((c) => ({ label: c.name, icon: <FolderInput className="size-4" />, onSelect: () => onMove(c) })) }]
+              ? [{ title: t('catalog.services.moveToCategory'), items: moveTargets.map((c) => ({ label: c.name, icon: <FolderInput className="size-4" />, onSelect: () => onMove(c) })) }]
               : []),
             {
               items: [
                 isArchived
-                  ? { label: 'Restore', icon: <ArchiveRestore className="size-4" />, onSelect: onRestore }
-                  : { label: 'Archive', icon: <Archive className="size-4" />, onSelect: onArchive },
-                { label: 'Delete', icon: <Trash2 className="size-4" />, onSelect: onDelete, danger: true },
+                  ? { label: t('catalog.services.restore'), icon: <ArchiveRestore className="size-4" />, onSelect: onRestore }
+                  : { label: t('catalog.services.archive'), icon: <Archive className="size-4" />, onSelect: onArchive },
+                { label: t('common.delete'), icon: <Trash2 className="size-4" />, onSelect: onDelete, danger: true },
               ],
             },
           ]}
@@ -337,14 +339,15 @@ function ServiceRow({
 }
 
 function QueueBadge({ queue }: { queue?: ServiceQueue }) {
+  const { t } = useT()
   if (!queue) return null
-  const slotText = queue.slots === undefined ? 'Slot illimitati' : queue.full ? `Full · ${queue.slots}/${queue.slots}` : `${queue.free}/${queue.slots} slot liberi`
+  const slotText = queue.slots === undefined ? t('catalog.services.slotsUnlimited') : queue.full ? t('catalog.services.slotsFull', { slots: queue.slots }) : t('catalog.services.slotsFree', { free: queue.free ?? 0, slots: queue.slots })
   return (
     <div className="flex flex-col items-start md:items-end gap-1 text-xs shrink-0 md:w-36">
       <Tag tone={queue.full ? 'rose' : queue.slots === undefined ? 'plain' : 'mint'}>{slotText}</Tag>
-      <span className="inline-flex items-center gap-1 text-ink-soft" title="Coda: commissioni attive · in attesa">
+      <span className="inline-flex items-center gap-1 text-ink-soft" title={t('catalog.services.queueTitle')}>
         <Users className="size-3.5" />
-        {queue.active} attive · {queue.waiting} in coda
+        {t('catalog.services.queueCounts', { active: queue.active, waiting: queue.waiting })}
       </span>
     </div>
   )

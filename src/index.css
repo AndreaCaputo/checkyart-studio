@@ -2,17 +2,30 @@
 @import '@fontsource-variable/fraunces';
 @import '@fontsource-variable/plus-jakarta-sans';
 
+/*
+ * Colour themes. Every colour the UI uses is a --color-* token below; a theme is
+ * just another set of values, applied with data-theme on <html> (see src/app/theme.ts).
+ * The token NAMES (deep-purple, lavender…) are historical: read them as roles —
+ * deep-purple = accent, lavender = accent tint, soft-purple = accent border/hover.
+ * Generated deliverables (templates, previews, exports) use their own fixed colours.
+ * Values are checked for WCAG AA in src/app/theme.test.ts.
+ */
 @theme {
-  /* Brand palette */
-  --color-lavender: #d8d4fa;
+  /* Brand palette (Lavanda = default; keep in sync with [data-theme='lavanda']) */
+  --color-lavender: #dedafb;
   --color-lavender-light: #eae6fc;
   --color-soft-purple: #b9a8ea;
-  --color-deep-purple: #7564a8;
+  --color-deep-purple: #67579b;
   --color-deep-purple-dark: #5b4c8a;
   --color-canvas: #f8f7fc;
   --color-ink: #302b3d;
   --color-ink-soft: #6b6480;
   --color-line: #e6e2f3;
+  --color-surface: #ffffff;
+  --color-on-accent: #ffffff;
+  --color-glow: #7564a8;
+  --color-chart-axis: #c2c2c2;
+  --color-scrim: #302b3d;
 
   /* Support colors (states, notifications, categories) */
   --color-mint: #bfe8d6;
@@ -30,7 +43,122 @@
   --font-sans: 'Plus Jakarta Sans Variable', system-ui, sans-serif;
 
   --radius-card: 1.25rem;
-  --shadow-soft: 0 1px 2px rgb(48 43 61 / 0.04), 0 8px 24px -12px rgb(117 100 168 / 0.25);
+  --shadow-soft: 0 1px 2px rgb(48 43 61 / 0.04), 0 8px 24px -12px color-mix(in srgb, var(--color-glow) 25%, transparent);
+}
+
+/*
+ * Light-theme shared values (same as the @theme defaults). Needed so a light swatch
+ * inside the dark page (Settings picker) does not inherit dark status colours.
+ */
+/* theme:light-shared */
+[data-theme]:not([data-theme='notte']) {
+  color-scheme: light;
+  --color-chart-axis: #c2c2c2;
+  --color-scrim: #302b3d;
+  --color-mint: #bfe8d6;
+  --color-mint-ink: #2f6b55;
+  --color-peach: #ffd9c7;
+  --color-peach-ink: #8a4a2c;
+  --color-butter: #fbeeb8;
+  --color-butter-ink: #7a6215;
+  --color-sky: #cfe3fb;
+  --color-sky-ink: #2d5a8c;
+  --color-rose: #f9cfdc;
+  --color-rose-ink: #8c2f4c;
+}
+
+/* theme:lavanda */
+[data-theme='lavanda'] {
+  --color-lavender: #dedafb;
+  --color-lavender-light: #eae6fc;
+  --color-soft-purple: #b9a8ea;
+  --color-deep-purple: #67579b;
+  --color-deep-purple-dark: #5b4c8a;
+  --color-canvas: #f8f7fc;
+  --color-ink: #302b3d;
+  --color-ink-soft: #6b6480;
+  --color-line: #e6e2f3;
+  --color-surface: #ffffff;
+  --color-on-accent: #ffffff;
+  --color-glow: #7564a8;
+}
+
+/* theme:menta */
+[data-theme='menta'] {
+  --color-lavender: #d6f2e3;
+  --color-lavender-light: #e3f5eb;
+  --color-soft-purple: #8fd1b2;
+  --color-deep-purple: #2c7558;
+  --color-deep-purple-dark: #215a43;
+  --color-canvas: #f5faf7;
+  --color-ink: #22322b;
+  --color-ink-soft: #57695f;
+  --color-line: #d9eae1;
+  --color-surface: #ffffff;
+  --color-on-accent: #ffffff;
+  --color-glow: #2c7558;
+}
+
+/* theme:pesca */
+[data-theme='pesca'] {
+  --color-lavender: #ffe3d5;
+  --color-lavender-light: #fff0e8;
+  --color-soft-purple: #f2b394;
+  --color-deep-purple: #a8492a;
+  --color-deep-purple-dark: #863920;
+  --color-canvas: #fdf8f5;
+  --color-ink: #3a2a24;
+  --color-ink-soft: #745b52;
+  --color-line: #f1e0d6;
+  --color-surface: #ffffff;
+  --color-on-accent: #ffffff;
+  --color-glow: #a8492a;
+}
+
+/* theme:notte — dark. Status pairs flip: the tint becomes dark, the "-ink" becomes light. */
+[data-theme='notte'] {
+  color-scheme: dark;
+  --color-lavender: #3b3358;
+  --color-lavender-light: #2c2642;
+  --color-soft-purple: #6f62a6;
+  --color-deep-purple: #c4b7ff;
+  --color-deep-purple-dark: #ddd4ff;
+  --color-canvas: #15121d;
+  --color-ink: #eeeaf7;
+  --color-ink-soft: #aaa2c0;
+  --color-line: #342d45;
+  --color-surface: #211c2d;
+  --color-on-accent: #1b1628;
+  --color-glow: #000000;
+  --color-chart-axis: #5d5570;
+  --color-scrim: #000000;
+
+  --color-mint: #1d3a2f;
+  --color-mint-ink: #8fdcbc;
+  --color-peach: #452a1f;
+  --color-peach-ink: #ffb998;
+  --color-butter: #3d3416;
+  --color-butter-ink: #f0d478;
+  --color-sky: #1d3049;
+  --color-sky-ink: #a6cbf5;
+  --color-rose: #47202d;
+  --color-rose-ink: #f5a3bd;
+}
+
+/* theme:cielo */
+[data-theme='cielo'] {
+  --color-lavender: #d3e5fb;
+  --color-lavender-light: #e9f2fd;
+  --color-soft-purple: #9fc3ef;
+  --color-deep-purple: #2f62a5;
+  --color-deep-purple-dark: #234c82;
+  --color-canvas: #f6f9fd;
+  --color-ink: #24303f;
+  --color-ink-soft: #586880;
+  --color-line: #dbe6f3;
+  --color-surface: #ffffff;
+  --color-on-accent: #ffffff;
+  --color-glow: #2f62a5;
 }
 
 @layer base {
@@ -56,7 +184,7 @@
 }
 
 @utility card {
-  @apply rounded-[var(--radius-card)] bg-white border border-line;
+  @apply rounded-[var(--radius-card)] bg-surface border border-line;
   box-shadow: var(--shadow-soft);
 }
 

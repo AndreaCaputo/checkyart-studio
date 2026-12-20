@@ -1,0 +1,396 @@
+/**
+ * "What’s new" (Italian: "Novità") — every user-facing change, newest release first.
+ * Add an entry here with every release (and bump APP_VERSION in db/backup.ts).
+ * Text lives in data, not in components. Each entry is bilingual: write the Italian
+ * text in `it` and the English translation in `en` (same number of sections and items,
+ * same order). Product terms stay as in the app (Dashboard, Commissions, Clients,
+ * Catalog, Analysis, Toolbox, Settings, Rush, Queue, YCH, Open/Waitlist/Closed).
+ */
+export interface ChangelogSection {
+  title: string
+  items: string[]
+}
+
+export interface ChangelogText {
+  headline: string
+  sections: ChangelogSection[]
+}
+
+export interface ChangelogEntry {
+  version: string
+  /** YYYY-MM-DD */
+  date: string
+  it: ChangelogText
+  en: ChangelogText
+}
+
+export const CHANGELOG: ChangelogEntry[] = [
+  {
+    version: '2.3.0',
+    date: '2026-12-20',
+    it: {
+      headline: 'Scegli i colori dell’app: Lavanda, Menta, Pesca, Cielo o Notte (scuro)',
+      sections: [
+        {
+          title: 'Temi colore',
+          items: [
+            'Nuova sezione Aspetto in Settings: scegli il tema guardando un’anteprima dal vivo di ogni palette.',
+            'Cinque temi: Lavanda (quello di sempre), Menta, Pesca, Cielo e Notte, un tema scuro per lavorare di sera.',
+            'Il tema resta salvato sul dispositivo, si applica subito all’avvio senza lampi di colore ed è incluso nel backup.',
+            'Le urgenze restano riconoscibili in ogni tema: rosa per “in ritardo”, giallo per “scade oggi”, pesca per Rush.',
+            'Template, anteprime ed export non cambiano colore: quello che consegni ai clienti resta identico.',
+          ],
+        },
+        {
+          title: 'Leggibilità',
+          items: [
+            'Tutti i temi rispettano il contrasto minimo WCAG AA per i testi. Per riuscirci il viola di Lavanda è appena più scuro.',
+            'Etichette piccole, contatori nelle schede e badge sul colore principale sono più leggibili.',
+          ],
+        },
+      ],
+    },
+    en: {
+      headline: 'Choose the app’s colors: Lavender, Mint, Peach, Sky or Night (dark)',
+      sections: [
+        {
+          title: 'Color themes',
+          items: [
+            'New Appearance section in Settings: pick a theme from a live preview of each palette.',
+            'Five themes: Lavender (the usual one), Mint, Peach, Sky and Night, a dark theme for working in the evening.',
+            'The theme is saved on the device, applied at startup with no color flash, and included in the backup.',
+            'Urgency stays recognizable in every theme: rose for “overdue”, yellow for “due today”, peach for Rush.',
+            'Templates, previews and exports never change color: what you deliver to clients stays identical.',
+          ],
+        },
+        {
+          title: 'Readability',
+          items: [
+            'Every theme meets the WCAG AA minimum contrast for text. To get there, Lavender’s purple is slightly darker.',
+            'Small labels, tab counters and badges on the main color are easier to read.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    version: '2.2.0',
+    date: '2026-12-20',
+    it: {
+      headline: 'L’app parla anche inglese: scegli la lingua in Settings',
+      sections: [
+        {
+          title: 'Lingua',
+          items: [
+            'Nuova sezione Settings → Lingua: Italiano (predefinito) o English. Il cambio è immediato, senza ricaricare la pagina.',
+            'Tutti i testi dell’app sono tradotti: menu, Dashboard, Analysis, commissioni, clienti, catalogo, Toolbox, avvisi ed errori. Anche questa pagina Novità.',
+            'Date, numeri e prezzi seguono la lingua scelta (formato italiano o britannico); la valuta resta l’euro.',
+            'Quello che scrivi tu (nomi, note), i codici di ordini e asset e i nomi delle piattaforme non vengono mai tradotti.',
+          ],
+        },
+      ],
+    },
+    en: {
+      headline: 'The app now speaks English too: pick the language in Settings',
+      sections: [
+        {
+          title: 'Language',
+          items: [
+            'New Settings → Language section: Italiano (default) or English. The switch is instant, with no page reload.',
+            'Every text in the app is translated: menus, Dashboard, Analysis, commissions, clients, catalog, Toolbox, notices and errors. This What’s new page too.',
+            'Dates, numbers and prices follow the chosen language (Italian or British format); the currency stays the euro.',
+            'What you type (names, notes), order and asset codes and platform names are never translated.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    version: '2.1.0',
+    date: '2026-12-20',
+    it: {
+      headline: 'Nuova struttura stile VGen e una Dashboard che risponde a “cosa devo fare adesso?”',
+      sections: [
+        {
+          title: 'Navigazione',
+          items: [
+            'Barra laterale con icone e testo: Dashboard, Commissions, Clients, Catalog, Analysis, Toolbox e Settings in fondo.',
+            'Sugli schermi larghi la barra mostra le etichette; su iPad e portatili diventa una colonna di icone con etichetta piccola; sul telefono resta la barra in basso.',
+            'Ricerca globale in alto: commissioni (codice o cliente), clienti (nome, codice, Discord), asset (codice o nome) e servizi (nome o prefisso). Si usa anche da tastiera: frecce, Invio, Esc.',
+            'Ora sempre visibile in alto (grande) con la data (piccola).',
+            'Stato dello studio Open / Waitlist / Closed, scelto dalla tendina in alto. Per ora è un’indicazione salvata: servirà alla futura vista pubblica per i clienti.',
+            'Menu dell’avatar con “Profilo e impostazioni” e “Novità”.',
+            'Nuova sezione Novità (questa pagina) con tutti gli aggiornamenti; dopo ogni aggiornamento un avviso in Dashboard ti porta qui.',
+          ],
+        },
+        {
+          title: 'Dashboard',
+          items: [
+            'Titolo “Dashboard” con una sola riga di contatori: in ritardo, scadono oggi, Rush, in lavorazione, in attesa. Il puntino colorato appare solo quando c’è qualcosa di urgente.',
+            '“Da fare” sostituisce Recent Orders e Upcoming Deadlines: le commissioni aperte in ordine di priorità, in ritardo → Rush → scadenza oggi/domani → altre scadenze → senza data. A parità di data vince il Rush.',
+            'Calendario dei prossimi 7 giorni con i puntini delle scadenze (arancione per i Rush): tocca un giorno per vedere solo quelle scadenze.',
+            'Queue compatta per servizio: slot occupati, Full, clienti in coda.',
+            'Quando non c’è niente da fare basta una riga, non un blocco vuoto.',
+          ],
+        },
+        {
+          title: 'Analysis',
+          items: [
+            'Nuova pagina Analysis con tutta la Business Overview: periodo, incassi, completamento, clienti, servizio più venduto e grafici.',
+            'Sistemata la legenda di Commission Performance che andava a capo male.',
+          ],
+        },
+        {
+          title: 'Correzioni di layout',
+          items: [
+            'Wizard New Commission: il riepilogo laterale non copre più il contenuto; gli step mostrano le etichette solo quando c’è spazio.',
+            'Services: le righe vanno a capo su iPad invece di uscire dallo schermo.',
+            'Dashboard sul telefono: niente più scorrimento laterale.',
+          ],
+        },
+      ],
+    },
+    en: {
+      headline: 'VGen-style layout and a Dashboard that answers “what do I do now?”',
+      sections: [
+        {
+          title: 'Navigation',
+          items: [
+            'Sidebar with icons and text: Dashboard, Commissions, Clients, Catalog, Analysis, Toolbox and Settings at the bottom.',
+            'On wide screens the sidebar shows labels; on iPad and laptops it becomes a column of icons with small labels; on phones the bottom bar stays.',
+            'Global search at the top: commissions (code or client), clients (name, code, Discord), assets (code or name) and services (name or prefix). Also works from the keyboard: arrows, Enter, Esc.',
+            'Time always visible at the top (large), with the date (small).',
+            'Studio status Open / Waitlist / Closed, chosen from the dropdown at the top. For now it is a saved indication: it will serve the future public view for clients.',
+            'Avatar menu with “Profile and settings” and “What’s new”.',
+            'New What’s new section (this page) with all updates; after each update, a notice on the Dashboard takes you here.',
+          ],
+        },
+        {
+          title: 'Dashboard',
+          items: [
+            '“Dashboard” title with a single row of counters: overdue, due today, Rush, in progress, waiting. The coloured dot appears only when something is urgent.',
+            '“To do” replaces Recent Orders and Upcoming Deadlines: open commissions in priority order: overdue → Rush → due today/tomorrow → other deadlines → no date. When dates tie, Rush comes first.',
+            'Calendar of the next 7 days with deadline dots (orange for Rush): tap a day to see only those deadlines.',
+            'Compact Queue per service: occupied slots, Full, clients waiting.',
+            'When there is nothing to do, a single line is shown instead of an empty block.',
+          ],
+        },
+        {
+          title: 'Analysis',
+          items: [
+            'New Analysis page with the whole Business Overview: period, earnings, completion, clients, best-selling service and charts.',
+            'Fixed the Commission Performance legend, which wrapped badly.',
+          ],
+        },
+        {
+          title: 'Layout fixes',
+          items: [
+            'New Commission wizard: the side summary no longer covers the content; steps show labels only when there is room.',
+            'Services: rows wrap on iPad instead of running off the screen.',
+            'Dashboard on phones: no more sideways scrolling.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    version: '2.0.0',
+    date: '2026-12-19',
+    it: {
+      headline: 'Checkyart Studio V2: commissioni con più servizi, prezzi completi, catalogo a servizi e Dashboard di controllo',
+      sections: [
+        {
+          title: 'New Commission in 5 passi',
+          items: [
+            'Client → Services & Assets → Platforms → Details & Pricing → Review, con il riepilogo sempre visibile e salvataggio automatico.',
+            'Nuovo cliente creabile al volo dentro la commissione.',
+            'Carrello con più servizi insieme; lo stesso asset si può aggiungere più volte e il carrello non si svuota mai da solo.',
+            'Schede YCH / CUSTOM, servizi nell’ordine che decidi tu, espressioni personalizzate con nome.',
+            'Piattaforme proposte in base a cosa c’è nel carrello.',
+            'Palette: HEX, selettore colore, contagocce dallo schermo (dove il browser lo permette), colore preso da un’immagine, salvataggio nel profilo del cliente e import in un altro ordine.',
+          ],
+        },
+        {
+          title: 'Prezzi e condizioni',
+          items: [
+            'Commercial (uso commerciale) +100%, modificabile in Settings.',
+            'Privacy a scelta singola; NDA con fee fissa (100 € di default).',
+            'Deadline con fuso orario, corretta anche con il cambio dell’ora legale.',
+            'Rush: Standard, meno di una settimana (+50%), 1–3 giorni (+100%), calcolato su base + Commercial. Avviso se la deadline è vicina, senza cambiare nulla da solo.',
+            'Prezzo finale manuale che non cancella il dettaglio del calcolo.',
+            'Ogni ordine conserva i prezzi e le regole del momento in cui è stato creato.',
+          ],
+        },
+        {
+          title: 'Catalogo: Categoria → Servizio → Asset',
+          items: [
+            'Categorie YCH, CUSTOM e BADGES, gestibili.',
+            'Pagina Services in stile VGen: copertina 16:9, stato Open / Closed / Draft, slot e coda, ordine trascinabile, menu Duplicate / Move / Archive / Delete.',
+            'Pagina servizio con copertina e designs collegati, da cercare o creare lì.',
+            'Asset in più servizi, archiviazione, sostituzione dell’immagine, caricamento multiplo.',
+            'Immagini doppie riconosciute con la proposta “Usa e collega”.',
+          ],
+        },
+        {
+          title: 'Codici',
+          items: [
+            'Codice = prefisso del servizio + numero (YSU001, YSU002…).',
+            'Cambiare il prefisso non cambia i codici già dati; un codice eliminato non viene mai riusato; due servizi attivi non possono avere lo stesso prefisso.',
+            'Anteprima del prossimo codice mentre crei un asset.',
+          ],
+        },
+        {
+          title: 'Clienti',
+          items: [
+            'Nome o handle, link VGen / Twitch / Instagram, Discord, email, altri link e note.',
+            'Scheda con storico commissioni e palette.',
+            'Archivia o elimina; l’eliminazione con commissioni chiede conferma esplicita.',
+          ],
+        },
+        {
+          title: 'Dashboard e impostazioni',
+          items: [
+            'Ora locale e fuso, scadenze, coda per servizio e Business Overview con periodo e grafici.',
+            'Settings: profilo, fuso orario, regole di prezzo, prefissi di default controllati.',
+          ],
+        },
+        {
+          title: 'Template, Slicer ed Export',
+          items: ['Ordini misti emote + badge: ogni cella mantiene il suo tipo e l’export usa le dimensioni giuste per ciascuno.'],
+        },
+        {
+          title: 'Dati e affidabilità',
+          items: [
+            'Aggiornamento automatico dei dati della 1.0 al primo avvio, senza cambiare i codici.',
+            'I backup della 1.0 si possono ancora importare.',
+            'Se una scheda vecchia rimasta aperta salva dati nel formato precedente, vengono convertiti alla riapertura.',
+            'Una data rovinata non blocca più l’app; se una pagina si rompe il menu resta usabile.',
+          ],
+        },
+      ],
+    },
+    en: {
+      headline: 'Checkyart Studio V2: commissions with several services, full pricing, a service-based catalog and a control Dashboard',
+      sections: [
+        {
+          title: 'New Commission in 5 steps',
+          items: [
+            'Client → Services & Assets → Platforms → Details & Pricing → Review, with the summary always visible and automatic saving.',
+            'New client can be created on the fly within a commission.',
+            'Basket with several services together; the same asset can be added more than once, and the basket never empties on its own.',
+            'YCH / CUSTOM tabs, services in the order you decide, custom named expressions.',
+            'Platforms suggested based on what is in the basket.',
+            'Palette: HEX, colour picker, eyedropper from the screen (where the browser allows it), colour taken from an image, saved to the client’s profile and importable into another order.',
+          ],
+        },
+        {
+          title: 'Pricing and terms',
+          items: [
+            'Commercial (commercial use) +100%, editable in Settings.',
+            'Privacy as a single choice; NDA with a fixed fee (€100 by default).',
+            'Deadlines with time zone, correct even when daylight saving time changes.',
+            'Rush: Standard, less than a week (+50%), 1–3 days (+100%), calculated on base + Commercial. A warning appears if the deadline is close, without changing anything on its own.',
+            'Manual final price that does not erase the pricing breakdown.',
+            'Each order keeps the prices and rules in force when it was created.',
+          ],
+        },
+        {
+          title: 'Catalog: Category → Service → Asset',
+          items: [
+            'YCH, CUSTOM and BADGES categories, manageable.',
+            'Services page in VGen style: 16:9 cover, Open / Closed / Draft status, slots and queue, drag-to-reorder, Duplicate / Move / Archive / Delete menu.',
+            'Service page with cover and linked designs, to search for or create there.',
+            'Assets in several services, archiving, image replacement, multiple upload.',
+            'Duplicate images recognised, with the “Use and link” suggestion.',
+          ],
+        },
+        {
+          title: 'Codes',
+          items: [
+            'Code = service prefix + number (YSU001, YSU002…).',
+            'Changing the prefix does not change codes already given; a deleted code is never reused; two active services cannot share the same prefix.',
+            'Preview of the next code while you create an asset.',
+          ],
+        },
+        {
+          title: 'Clients',
+          items: [
+            'Name or handle, VGen / Twitch / Instagram links, Discord, email, other links and notes.',
+            'Profile with commission history and palette.',
+            'Archive or delete; deleting a client who has commissions asks for explicit confirmation.',
+          ],
+        },
+        {
+          title: 'Dashboard and settings',
+          items: [
+            'Local time and time zone, deadlines, queue per service and Business Overview with period and charts.',
+            'Settings: profile, time zone, pricing rules, controlled default prefixes.',
+          ],
+        },
+        {
+          title: 'Template, Slicer and Export',
+          items: ['Mixed emote + badge orders: each cell keeps its type, and the export uses the right sizes for each.'],
+        },
+        {
+          title: 'Data and reliability',
+          items: [
+            'Automatic update of 1.0 data on first launch, without changing codes.',
+            '1.0 backups can still be imported.',
+            'If an old tab left open saves data in the previous format, it is converted when reopened.',
+            'A corrupted date no longer blocks the app; if a page breaks, the menu stays usable.',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    version: '1.0.0',
+    date: '2026-12-18',
+    it: {
+      headline: 'Prima versione: lo studio per commissioni di emote e badge, offline su PC e iPad',
+      sections: [
+        {
+          title: 'Lavoro',
+          items: [
+            'Commissioni, clienti e catalogo dei design.',
+            'Template Generator: tavola PNG per Procreate con le coordinate delle celle.',
+            'Auto-Slicer: riconosce le celle, ritaglia e centra i disegni su sfondo trasparente.',
+            'Export & Packager: dimensioni per Twitch, Discord e YouTube, nomi automatici, ZIP.',
+            'Preview Generator per mostrare il lavoro al cliente.',
+          ],
+        },
+        {
+          title: 'App',
+          items: [
+            'Funziona offline e si installa come app su PC e iPad.',
+            'Aggiornamenti automatici con l’avviso “Nuova versione disponibile”.',
+            'Backup completo (immagini incluse) da esportare e importare su un altro dispositivo.',
+          ],
+        },
+      ],
+    },
+    en: {
+      headline: 'First version: the studio for emote and badge commissions, offline on PC and iPad',
+      sections: [
+        {
+          title: 'Work',
+          items: [
+            'Commissions, clients and the design catalog.',
+            'Template Generator: PNG sheet for Procreate with the cell coordinates.',
+            'Auto-Slicer: recognises the cells, crops and centres the drawings on a transparent background.',
+            'Export & Packager: sizes for Twitch, Discord and YouTube, automatic names, ZIP.',
+            'Preview Generator to show the work to the client.',
+          ],
+        },
+        {
+          title: 'App',
+          items: [
+            'Works offline and installs as an app on PC and iPad.',
+            'Automatic updates with the “New version available” notice.',
+            'Full backup (images included) to export and import on another device.',
+          ],
+        },
+      ],
+    },
+  },
+]
