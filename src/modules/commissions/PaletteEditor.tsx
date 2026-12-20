@@ -159,7 +159,7 @@ function PaletteRow({ color, onChange, onRemove }: { color: PaletteColor; onChan
   const [hexText, setHexText] = useState(color.hex)
   useEffect(() => setHexText(color.hex), [color.hex])
   return (
-    <li className="grid grid-cols-[auto_6.5rem_1fr_auto] gap-2 items-center bg-white border border-line rounded-2xl p-1.5">
+    <li className="grid grid-cols-[auto_6.5rem_1fr_auto] gap-2 items-center bg-surface border border-line rounded-2xl p-1.5">
       <label className="relative size-10 rounded-xl overflow-hidden border border-ink/10 cursor-pointer" style={{ background: color.hex }}>
         <input type="color" aria-label="Modifica colore" value={color.hex} onChange={(e) => onChange({ hex: e.target.value.toUpperCase() })} className="absolute inset-0 opacity-0 cursor-pointer" />
       </label>

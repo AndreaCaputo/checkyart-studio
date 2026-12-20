@@ -53,7 +53,7 @@ export function NamingEditor({ value, clientName, disabled = false }: { value: N
             key={t}
             type="button"
             onClick={() => insert(t)}
-            className="rounded-full border border-line bg-white px-3 h-11 text-xs font-semibold text-deep-purple hover:border-soft-purple"
+            className="rounded-full border border-line bg-surface px-3 h-11 text-xs font-semibold text-deep-purple hover:border-soft-purple"
             title={`Aggiungi {${t}} al pattern ${focus === 'emote' ? 'Emotes' : 'Badges'}`}
           >
             {`{${t}}`} <span className="font-normal text-ink-soft">{TOKEN_HELP[t]}</span>

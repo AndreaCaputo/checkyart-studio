@@ -54,7 +54,7 @@ export function PlatformPicker({ value, onChange }: { value: Platform[]; onChang
             aria-pressed={on}
             onClick={() => onChange(on ? value.filter((x) => x !== p) : PLATFORMS.filter((x) => x === p || value.includes(x)))}
             className={`h-11 rounded-full border px-4 text-sm font-semibold transition-colors ${
-              on ? 'border-deep-purple bg-deep-purple text-white' : 'border-line bg-white text-ink-soft hover:border-soft-purple'
+              on ? 'border-deep-purple bg-deep-purple text-on-accent' : 'border-line bg-surface text-ink-soft hover:border-soft-purple'
             }`}
           >
             {PLATFORM_LABEL[p]}

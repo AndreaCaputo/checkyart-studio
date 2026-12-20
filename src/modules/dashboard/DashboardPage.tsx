@@ -207,16 +207,16 @@ function WeekStrip({
                 aria-pressed={isSel}
                 aria-label={`${fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })}: ${c.count} scadenze${c.rush ? `, ${c.rush} Rush` : ''}`}
                 className={`w-full rounded-xl py-2 flex flex-col items-center gap-1 transition-colors ${
-                  isSel ? 'bg-deep-purple text-white' : i === 0 ? 'bg-lavender-light' : ''
+                  isSel ? 'bg-deep-purple text-on-accent' : i === 0 ? 'bg-lavender-light' : ''
                 } ${c.count ? 'hover:bg-lavender cursor-pointer' : 'cursor-default'}`}
               >
-                <span className={`text-[10px] font-semibold uppercase ${isSel ? 'text-white/80' : 'text-ink-soft'}`}>
+                <span className={`text-[10px] font-semibold uppercase ${isSel ? 'text-on-accent/80' : 'text-ink-soft'}`}>
                   {fmt(d, { weekday: 'narrow' })}
                 </span>
                 <span className="text-sm font-semibold tabular-nums">{fmt(d, { day: 'numeric' })}</span>
                 <span className="flex gap-0.5 h-1.5" aria-hidden>
                   {c.rush > 0 && <span className="size-1.5 rounded-full bg-peach-ink" />}
-                  {c.count - c.rush > 0 && <span className={`size-1.5 rounded-full ${isSel ? 'bg-white' : 'bg-deep-purple'}`} />}
+                  {c.count - c.rush > 0 && <span className={`size-1.5 rounded-full ${isSel ? 'bg-surface' : 'bg-deep-purple'}`} />}
                 </span>
               </button>
             </li>
@@ -304,7 +304,7 @@ export function DashboardPage() {
         </div>
         <Link
           to="/commissions/new"
-          className="inline-flex items-center justify-center gap-2 rounded-full bg-deep-purple text-white hover:bg-deep-purple-dark shadow-sm h-12 px-6 text-sm font-bold tracking-wide uppercase transition-colors shrink-0"
+          className="inline-flex items-center justify-center gap-2 rounded-full bg-deep-purple text-on-accent hover:bg-deep-purple-dark shadow-sm h-12 px-6 text-sm font-bold tracking-wide uppercase transition-colors shrink-0"
         >
           <Plus className="size-5" /> New Commission
         </Link>

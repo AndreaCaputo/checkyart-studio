@@ -261,8 +261,8 @@ function AssetGrid({
           >
             <div className="relative aspect-square bg-lavender-light p-2.5">
               <Thumb fileId={i.imageFileId} alt={i.name} className="size-full !bg-transparent" />
-              <span className="absolute top-2 left-2 rounded-full bg-white/90 px-2.5 py-0.5 text-xs font-bold tracking-wide text-deep-purple">{i.code}</span>
-              {i.status === 'archived' && <span className="absolute top-2 right-2 rounded-full bg-ink/70 px-2 py-0.5 text-[11px] text-white">Archived</span>}
+              <span className="absolute top-2 left-2 rounded-full bg-surface/90 px-2.5 py-0.5 text-xs font-bold tracking-wide text-deep-purple">{i.code}</span>
+              {i.status === 'archived' && <span className="absolute top-2 right-2 rounded-full bg-ink/70 px-2 py-0.5 text-[11px] text-surface">Archived</span>}
             </div>
             <div className="p-3 grid gap-1.5">
               <p className="font-semibold leading-snug">{i.name}</p>

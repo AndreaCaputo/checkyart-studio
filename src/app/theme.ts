@@ -9,7 +9,7 @@ import { useEffect } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db, type CheckyartDB } from '@/db/db'
 
-export const THEME_IDS = ['lavanda', 'menta', 'pesca', 'cielo'] as const
+export const THEME_IDS = ['lavanda', 'menta', 'pesca', 'cielo', 'notte'] as const
 export type ThemeId = (typeof THEME_IDS)[number]
 export const DEFAULT_THEME: ThemeId = 'lavanda'
 
@@ -27,6 +27,7 @@ export const THEMES: ThemeInfo[] = [
   { id: 'menta', label: 'Menta', description: 'Verde menta, fresco e calmo', metaColor: '#2C7558', dark: false },
   { id: 'pesca', label: 'Pesca', description: 'Pesca e terracotta, caldo', metaColor: '#A8492A', dark: false },
   { id: 'cielo', label: 'Cielo', description: 'Azzurro e blu, pulito', metaColor: '#2F62A5', dark: false },
+  { id: 'notte', label: 'Notte', description: 'Tema scuro, riposa gli occhi di sera', metaColor: '#15121D', dark: true },
 ]
 
 /** Must match the key read by the inline script in index.html. */

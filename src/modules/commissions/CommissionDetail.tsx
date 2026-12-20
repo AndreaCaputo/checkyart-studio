@@ -157,7 +157,7 @@ export function CommissionDetail() {
                 <ul className="grid gap-1.5">
                   {sliceSets.map((s) => (
                     <li key={s.id} className="flex items-center gap-3 text-sm bg-canvas rounded-xl p-2">
-                      <span className="flex -space-x-2">{s.items.slice(0, 4).map((i) => <Thumb key={i.fileId} fileId={i.fileId} className="size-9 ring-2 ring-white" />)}</span>
+                      <span className="flex -space-x-2">{s.items.slice(0, 4).map((i) => <Thumb key={i.fileId} fileId={i.fileId} className="size-9 ring-2 ring-surface" />)}</span>
                       <span className="flex-1">{s.items.length} asset · {formatDate(s.createdAt)}</span>
                       <Link to={`/toolbox/export?set=${s.id}`} className="text-deep-purple font-semibold text-xs">Export</Link>
                       <Link to={`/toolbox/preview?set=${s.id}`} className="text-deep-purple font-semibold text-xs">Preview</Link>

@@ -6,7 +6,7 @@ import { ServicesPage } from './ServicesPage'
 
 const seg = ({ isActive }: { isActive: boolean }) =>
   `rounded-full px-5 min-h-11 inline-flex items-center text-sm font-semibold transition-colors ${
-    isActive ? 'bg-deep-purple text-white shadow-sm' : 'text-ink-soft hover:text-deep-purple'
+    isActive ? 'bg-deep-purple text-on-accent shadow-sm' : 'text-ink-soft hover:text-deep-purple'
   }`
 
 /**

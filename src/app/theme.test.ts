@@ -42,9 +42,11 @@ const TEXT_PAIRS: [string, string][] = [
   ['ink-soft', 'lavender-light'],
   ['deep-purple', 'surface'],
   ['deep-purple', 'canvas'],
+  ['deep-purple', 'lavender'],
   ['deep-purple', 'lavender-light'],
   ['on-accent', 'deep-purple'],
   ['on-accent', 'deep-purple-dark'],
+  ['surface', 'ink'], // e.g. "Archived" badge: surface text on ink/70
   // status colours (overdue = rose, today = butter, rush = peach, done = mint)
   ...(['rose', 'peach', 'butter', 'mint', 'sky'] as const).flatMap((t): [string, string][] => [
     [`${t}-ink`, t],
@@ -62,8 +64,11 @@ describe('colour themes', () => {
     }
   })
 
-  it('the default theme block matches the @theme defaults', () => {
+  it('the default theme block and the light shared block match the @theme defaults', () => {
     for (const [k, v] of Object.entries(blockOf(DEFAULT_THEME)!)) expect(v, k).toBe(defaults[k])
+    const shared = colors(css.match(/theme:light-shared \*\/\s*[^{]*{([\s\S]*?)}/)![1])
+    expect(Object.keys(shared).length).toBeGreaterThan(5)
+    for (const [k, v] of Object.entries(shared)) expect(v, k).toBe(defaults[k])
   })
 
   it.each(THEME_IDS)('%s meets WCAG AA for text', (id) => {

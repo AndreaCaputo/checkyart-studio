@@ -62,7 +62,7 @@ function Segmented<T extends string>({
           type="button"
           onClick={() => onChange(o.id)}
           className={`flex-1 min-h-11 px-3 rounded-xl text-sm font-semibold transition-colors ${
-            value === o.id ? 'bg-white text-deep-purple shadow-sm' : 'text-ink-soft hover:text-deep-purple'
+            value === o.id ? 'bg-surface text-deep-purple shadow-sm' : 'text-ink-soft hover:text-deep-purple'
           }`}
         >
           {o.label}
@@ -327,7 +327,7 @@ export function PreviewPage() {
             ) : (
               <ul className="grid gap-2">
                 {assets.map((a, i) => (
-                  <li key={a.key} className={`flex items-center gap-2 rounded-2xl border p-2 ${a.included ? 'border-line bg-white' : 'border-line bg-canvas opacity-60'}`}>
+                  <li key={a.key} className={`flex items-center gap-2 rounded-2xl border p-2 ${a.included ? 'border-line bg-surface' : 'border-line bg-canvas opacity-60'}`}>
                     <AssetThumb blob={a.blob} />
                     <span className="flex-1 min-w-0 text-sm font-semibold truncate" title={a.name}>
                       {a.name}

@@ -29,12 +29,12 @@ export function StepPlatforms({ form, update }: StepProps) {
                 aria-pressed={on}
                 onClick={() => update((f) => ({ platforms: togglePlatform(f.platforms, o.platform) }))}
                 className={`relative text-left rounded-2xl border-2 p-4 transition-colors ${
-                  on ? 'border-deep-purple bg-lavender-light shadow-sm' : 'border-line bg-white hover:border-soft-purple'
+                  on ? 'border-deep-purple bg-lavender-light shadow-sm' : 'border-line bg-surface hover:border-soft-purple'
                 }`}
               >
                 <span className="flex items-center justify-between">
                   <span className="font-display text-lg font-semibold uppercase tracking-wide">{PLATFORM_LABEL[o.platform]}</span>
-                  <span className={`grid place-items-center size-7 rounded-full border-2 ${on ? 'bg-deep-purple border-deep-purple text-white' : 'border-line'}`}>
+                  <span className={`grid place-items-center size-7 rounded-full border-2 ${on ? 'bg-deep-purple border-deep-purple text-on-accent' : 'border-line'}`}>
                     {on && <Check className="size-4" />}
                   </span>
                 </span>

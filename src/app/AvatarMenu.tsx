@@ -28,7 +28,7 @@ export function AvatarMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label="Menu profilo"
-        className="grid place-items-center size-11 rounded-full bg-deep-purple text-white text-sm font-bold ring-2 ring-white hover:bg-deep-purple-dark transition-colors"
+        className="grid place-items-center size-11 rounded-full bg-deep-purple text-on-accent text-sm font-bold ring-2 ring-surface hover:bg-deep-purple-dark transition-colors"
       >
         {initials(name)}
       </button>

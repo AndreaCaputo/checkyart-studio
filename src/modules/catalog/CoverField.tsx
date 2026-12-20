@@ -60,7 +60,7 @@ export function ImageField({
           <img src={url} alt="" className={`size-full ${aspect === 'video' ? 'object-cover' : 'object-contain p-3'}`} draggable={false} />
         ) : (
           <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 p-4 text-center">
-            <span className="grid place-items-center size-14 rounded-2xl bg-white text-deep-purple shadow-sm">
+            <span className="grid place-items-center size-14 rounded-2xl bg-surface text-deep-purple shadow-sm">
               <ImagePlus className="size-7" />
             </span>
             <p className="text-sm font-semibold">{title}</p>

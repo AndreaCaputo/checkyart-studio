@@ -1,7 +1,7 @@
 import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
 
 export const inputClass =
-  'w-full min-w-0 rounded-xl border border-line bg-white px-3 text-sm text-ink placeholder:text-ink-soft/60 outline-none transition-colors focus:border-deep-purple focus:ring-2 focus:ring-lavender disabled:bg-canvas disabled:text-ink-soft'
+  'w-full min-w-0 rounded-xl border border-line bg-surface px-3 text-sm text-ink placeholder:text-ink-soft/60 outline-none transition-colors focus:border-deep-purple focus:ring-2 focus:ring-lavender disabled:bg-canvas disabled:text-ink-soft'
 
 export function Field({
   label,
@@ -64,7 +64,7 @@ export function Checkbox({
   return (
     <label
       className={`flex items-start gap-3 rounded-2xl border p-3.5 cursor-pointer transition-colors ${
-        checked ? 'border-deep-purple bg-lavender-light' : 'border-line bg-white hover:border-soft-purple'
+        checked ? 'border-deep-purple bg-lavender-light' : 'border-line bg-surface hover:border-soft-purple'
       }`}
     >
       <input

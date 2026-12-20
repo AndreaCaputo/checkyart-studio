@@ -49,7 +49,7 @@ export function StepDetails({ form, update, orderId }: StepProps & { orderId?: s
               {form.referenceFileIds.map((id) => (
                 <li key={id} className="relative">
                   <Thumb fileId={id} className="w-full aspect-square" fit="cover" />
-                  <button type="button" aria-label="Rimuovi reference" onClick={() => removeRef(id)} className="absolute top-1 right-1 grid place-items-center size-8 rounded-full bg-white/90 text-rose-ink shadow">
+                  <button type="button" aria-label="Rimuovi reference" onClick={() => removeRef(id)} className="absolute top-1 right-1 grid place-items-center size-8 rounded-full bg-surface/90 text-rose-ink shadow">
                     <X className="size-4" />
                   </button>
                 </li>

@@ -144,7 +144,7 @@ export function CommissionWizard() {
           type="button"
           onClick={() => setSheet((s) => !s)}
           aria-expanded={sheet}
-          className="w-full card flex items-center justify-between gap-3 px-4 h-14 bg-deep-purple text-white border-deep-purple"
+          className="w-full card flex items-center justify-between gap-3 px-4 h-14 bg-deep-purple text-on-accent border-deep-purple"
         >
           <span className="text-sm font-semibold">
             Recap · {form.items.length} asset · {formatEUR(total)}

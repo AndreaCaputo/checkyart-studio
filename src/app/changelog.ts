@@ -18,6 +18,30 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2.3.0',
+    date: '2026-12-20',
+    headline: 'Scegli i colori dell’app: Lavanda, Menta, Pesca, Cielo o Notte (scuro)',
+    sections: [
+      {
+        title: 'Temi colore',
+        items: [
+          'Nuova sezione Aspetto in Settings: scegli il tema guardando un’anteprima dal vivo di ogni palette.',
+          'Cinque temi: Lavanda (quello di sempre), Menta, Pesca, Cielo e Notte, un tema scuro per lavorare di sera.',
+          'Il tema resta salvato sul dispositivo, si applica subito all’avvio senza lampi di colore ed è incluso nel backup.',
+          'Le urgenze restano riconoscibili in ogni tema: rosa per “in ritardo”, giallo per “scade oggi”, pesca per Rush.',
+          'Template, anteprime ed export non cambiano colore: quello che consegni ai clienti resta identico.',
+        ],
+      },
+      {
+        title: 'Leggibilità',
+        items: [
+          'Tutti i temi rispettano il contrasto minimo WCAG AA per i testi. Per riuscirci il viola di Lavanda è appena più scuro.',
+          'Etichette piccole, contatori nelle schede e badge sul colore principale sono più leggibili.',
+        ],
+      },
+    ],
+  },
+  {
     version: '2.1.0',
     date: '2026-12-20',
     headline: 'Nuova struttura stile VGen e una Dashboard che risponde a “cosa devo fare adesso?”',

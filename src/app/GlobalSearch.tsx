@@ -130,7 +130,7 @@ export function GlobalSearch({
           }}
           onFocus={() => setOpen(true)}
           onKeyDown={onKeyDown}
-          className="w-full min-h-11 rounded-full border border-line bg-white pl-10 pr-10 text-sm text-ink placeholder:text-ink-soft/80 focus:border-soft-purple focus:outline-none focus-visible:outline-2 focus-visible:outline-deep-purple [&::-webkit-search-cancel-button]:hidden"
+          className="w-full min-h-11 rounded-full border border-line bg-surface pl-10 pr-10 text-sm text-ink placeholder:text-ink-soft/80 focus:border-soft-purple focus:outline-none focus-visible:outline-2 focus-visible:outline-deep-purple [&::-webkit-search-cancel-button]:hidden"
         />
         {query && (
           <button

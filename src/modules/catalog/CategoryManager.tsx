@@ -81,7 +81,7 @@ export function CategoryManager({
                 key={id}
                 ref={sortable.rowRef(id)}
                 style={sortable.rowStyle(id)}
-                className={`flex flex-wrap items-center gap-2 rounded-2xl border bg-white p-2 ${sortable.draggingId === id ? 'border-deep-purple shadow-lg' : 'border-line'} ${
+                className={`flex flex-wrap items-center gap-2 rounded-2xl border bg-surface p-2 ${sortable.draggingId === id ? 'border-deep-purple shadow-lg' : 'border-line'} ${
                   c.archived ? 'opacity-60' : ''
                 }`}
               >

@@ -135,7 +135,7 @@ export function TemplatePresetsManager() {
         {presets?.map((p) => {
           const s = normalizeSettings(p.data as GeneratorSettings)
           return (
-            <li key={p.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-white p-3">
+            <li key={p.id} className="flex flex-wrap items-center gap-3 rounded-2xl border border-line bg-surface p-3">
               <span className="flex -space-x-2">
                 <Swatch hex={s.background} size="size-9" />
                 <Swatch hex={s.cellColor} size="size-9" />
