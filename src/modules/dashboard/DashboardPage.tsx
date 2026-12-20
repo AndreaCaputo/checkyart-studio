@@ -10,6 +10,7 @@ import { queueByService } from '@/lib/queue'
 import { deadlinesByDay, prioritizeOrders, priorityCounts, type PrioritizedOrder, type PriorityTier } from '@/lib/priority'
 import { StatusPill } from '@/ui/misc'
 import { orderServices } from './stats'
+import { UpdateNotice } from '@/app/UpdateNotice'
 
 const LIST_SIZE = 8
 const CALENDAR_DAYS = 7
@@ -295,6 +296,7 @@ export function DashboardPage() {
 
   return (
     <>
+      <UpdateNotice />
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between mb-8">
         <div>
           <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight">Dashboard</h1>

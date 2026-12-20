@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { db } from '@/db/db'
 import { Fragment, useEffect, useRef, useState } from 'react'
@@ -294,7 +295,12 @@ export function SettingsPage() {
         <Section icon={Info} title="Informazioni applicazione">
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
             <dt className="text-ink-soft">Versione</dt>
-            <dd className="font-semibold">{APP_VERSION}</dd>
+            <dd className="font-semibold">
+              {APP_VERSION} ·{' '}
+              <Link to="/novita" className="text-deep-purple underline">
+                Novità
+              </Link>
+            </dd>
             <dt className="text-ink-soft">Fase</dt>
             <dd>1 · Artist Workspace (solo locale, nessun account)</dd>
             <dt className="text-ink-soft">Database</dt>

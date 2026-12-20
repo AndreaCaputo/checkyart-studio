@@ -7,6 +7,7 @@ import { ClientsModule } from '@/modules/clients'
 import { CatalogModule } from '@/modules/catalog'
 import { CommissionsModule } from '@/modules/commissions'
 import { AnalysisPage } from '@/modules/analysis/AnalysisPage'
+import { WhatsNewPage } from './WhatsNewPage'
 import { ToolboxPage } from '@/modules/toolbox/ToolboxPage'
 import { TemplateModule } from '@/modules/templates'
 import { SlicerModule } from '@/modules/slicer'
@@ -38,6 +39,7 @@ export function App() {
             <Route path="clients/*" element={<ClientsModule />} />
             <Route path="catalog/*" element={<CatalogModule />} />
             <Route path="analysis" element={<AnalysisPage />} />
+            <Route path="novita" element={<WhatsNewPage />} />
             <Route path="toolbox" element={<ToolboxPage />} />
             <Route path="toolbox/template/*" element={<TemplateModule />} />
             <Route path="toolbox/slicer/*" element={<SlicerModule />} />

@@ -1,8 +1,9 @@
 import { useCallback, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Settings } from 'lucide-react'
+import { Settings, Sparkles } from 'lucide-react'
 import { getArtistProfile } from '@/db/settings'
+import { APP_VERSION } from '@/db/backup'
 import { useDismiss } from './useDismiss'
 
 export function initials(name: string | undefined): string {
@@ -42,6 +43,16 @@ export function AvatarMenu() {
           >
             <Settings className="size-4 text-ink-soft" aria-hidden />
             Profilo e impostazioni
+          </Link>
+          <Link
+            to="/novita"
+            role="menuitem"
+            onClick={close}
+            className="flex items-center gap-3 rounded-xl min-h-11 px-3 text-sm font-semibold text-ink hover:bg-lavender-light"
+          >
+            <Sparkles className="size-4 text-ink-soft" aria-hidden />
+            Novità
+            <span className="ml-auto text-xs font-medium text-ink-soft">v{APP_VERSION}</span>
           </Link>
         </div>
       )}
