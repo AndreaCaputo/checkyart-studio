@@ -123,7 +123,7 @@ export function BusinessOverview({
   const rankMax = Math.max(1, ...ranking.map((r) => r.value))
 
   return (
-    <section aria-labelledby="bo-title" className="mt-10">
+    <section aria-labelledby="bo-title">
       <div className="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between mb-4">
         <div>
           <h2 id="bo-title" className="text-2xl font-semibold">

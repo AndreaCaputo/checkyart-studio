@@ -372,6 +372,16 @@ export interface ArtistProfile {
   timezone: string // IANA
   bio: string
   links: { label: string; url: string }[]
+  /** Commission availability shown to clients (display/state only; does not change services). */
+  studioStatus: StudioStatus
+}
+
+export type StudioStatus = 'open' | 'waitlist' | 'closed'
+export const STUDIO_STATUSES: StudioStatus[] = ['open', 'waitlist', 'closed']
+export const STUDIO_STATUS_LABEL: Record<StudioStatus, string> = {
+  open: 'Open',
+  waitlist: 'Waitlist',
+  closed: 'Closed',
 }
 
 /* ---------------- Slice sets (Auto-Slicer → Export/Preview contract) ---------------- */

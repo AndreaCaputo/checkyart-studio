@@ -1,6 +1,6 @@
 /** Typed app settings stored in the `settings` table. */
 import { db, type CheckyartDB } from './db'
-import { DEFAULT_PRICING_RULES, type ArtistProfile, type PricingRules } from './types'
+import { DEFAULT_PRICING_RULES, STUDIO_STATUSES, type ArtistProfile, type PricingRules, type StudioStatus } from './types'
 
 export const browserTimeZone = (): string => {
   try {
@@ -15,6 +15,7 @@ export const defaultArtistProfile = (): ArtistProfile => ({
   timezone: browserTimeZone(),
   bio: '',
   links: [],
+  studioStatus: 'open',
 })
 
 async function getSetting<T>(key: string, fallback: T, database: CheckyartDB = db): Promise<T> {
@@ -22,7 +23,11 @@ async function getSetting<T>(key: string, fallback: T, database: CheckyartDB = d
   return row ? ({ ...fallback, ...(row.value as object) } as T) : fallback
 }
 
-export const getArtistProfile = (database: CheckyartDB = db) => getSetting('artistProfile', defaultArtistProfile(), database)
+/** Stored values are merged over defaults, so profiles saved by older versions gain new fields. */
+export async function getArtistProfile(database: CheckyartDB = db): Promise<ArtistProfile> {
+  const p = await getSetting('artistProfile', defaultArtistProfile(), database)
+  return STUDIO_STATUSES.includes(p.studioStatus) ? p : { ...p, studioStatus: 'open' }
+}
 export const setArtistProfile = (value: ArtistProfile, database: CheckyartDB = db) =>
   database.settings.put({ key: 'artistProfile', value })
 
@@ -33,3 +38,9 @@ export async function getPricingRules(database: CheckyartDB = db): Promise<Prici
 }
 export const setPricingRules = (value: PricingRules, database: CheckyartDB = db) =>
   database.settings.put({ key: 'pricingRules', value })
+
+/** Read-then-merge so other profile fields are never lost. */
+export async function setStudioStatus(status: StudioStatus, database: CheckyartDB = db) {
+  const current = await getArtistProfile(database)
+  await setArtistProfile({ ...current, studioStatus: status }, database)
+}

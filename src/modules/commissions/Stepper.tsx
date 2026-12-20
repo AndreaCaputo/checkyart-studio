@@ -18,7 +18,7 @@ export function Stepper({
 }) {
   const ci = STEPS.findIndex((s) => s.key === current)
   return (
-    <nav aria-label="Step della commissione" className="card px-2 py-2 sm:px-3">
+    <nav aria-label="Step della commissione" className="@container card px-2 py-2 sm:px-3">
       <ol className="flex items-stretch gap-1">
         {STEPS.map((s, i) => {
           const active = s.key === current
@@ -43,7 +43,7 @@ export function Stepper({
                     <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-rose-ink ring-2 ring-white" aria-label="da completare" />
                   )}
                 </span>
-                <span className={`text-sm font-semibold whitespace-nowrap ${active ? '' : 'text-ink hidden lg:inline'}`}>{s.label}</span>
+                <span className={`text-sm font-semibold whitespace-nowrap ${active ? '' : 'text-ink hidden @[52rem]:inline'}`}>{s.label}</span>
               </button>
               {i < STEPS.length - 1 && <span aria-hidden className="hidden md:block w-3 h-px bg-line shrink-0" />}
             </li>

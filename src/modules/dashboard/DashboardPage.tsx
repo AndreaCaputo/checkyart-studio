@@ -1,18 +1,20 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { AlertTriangle, ArrowRight, CalendarCheck, CalendarClock, ClipboardList, Clock, Layers, Plus, Zap } from 'lucide-react'
+import { ArrowRight, Plus, X, Zap } from 'lucide-react'
 import { db } from '@/db/db'
 import { defaultArtistProfile, getArtistProfile } from '@/db/settings'
 import { RUSH_LABEL, type Client, type Order } from '@/db/types'
-import { formatEUR } from '@/lib/pricing'
-import { dateIn, daysRemaining, dueLabel, formatClock, formatDateLong, tzOffsetLabel, type DueTone } from '@/lib/time'
+import { dateIn, formatDateLong } from '@/lib/time'
 import { queueByService } from '@/lib/queue'
-import { EmptyState, StatusPill, Tag } from '@/ui/misc'
-import { BusinessOverview } from './BusinessOverview'
-import { deadlinePriority, orderServices, orderValue, upcomingDeadlines, type Priority } from './stats'
+import { deadlinesByDay, prioritizeOrders, priorityCounts, type PrioritizedOrder, type PriorityTier } from '@/lib/priority'
+import { StatusPill } from '@/ui/misc'
+import { orderServices } from './stats'
 
-/** Current time, refreshed every 20s (clock + "today" for deadlines and periods). */
+const LIST_SIZE = 8
+const CALENDAR_DAYS = 7
+
+/** Current time, refreshed every 20s ("today" for deadlines). */
 function useNow(intervalMs = 20_000) {
   const [now, setNow] = useState(() => new Date())
   useEffect(() => {
@@ -22,217 +24,255 @@ function useNow(intervalMs = 20_000) {
   return now
 }
 
-function hourIn(tz: string, now: Date) {
-  try {
-    return Number(new Intl.DateTimeFormat('en-GB', { hour: '2-digit', hourCycle: 'h23', timeZone: tz }).format(now))
-  } catch {
-    return now.getHours()
-  }
-}
+/* ---------------- Header: title + one line of counters ---------------- */
 
-function longDateIn(tz: string, now: Date) {
-  try {
-    return new Intl.DateTimeFormat('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: tz }).format(now)
-  } catch {
-    return now.toLocaleDateString('it-IT', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' })
-  }
-}
-
-const DUE_TONE: Record<DueTone, 'rose' | 'peach' | 'butter' | 'plain'> = { overdue: 'rose', soon: 'peach', near: 'butter', ok: 'plain' }
-
-function DueBadge({ order }: { order: Order }) {
-  if (!order.deadline || !['pending', 'in_progress', 'ready_for_review'].includes(order.status)) return null
-  const d = dueLabel(daysRemaining(order.deadline))
-  return <Tag tone={DUE_TONE[d.tone]}>{d.label}</Tag>
-}
-
-function RushBadge({ order }: { order: Order }) {
-  if (order.rush === 'standard') return null
+function Counter({ n, label, dot }: { n: number; label: string; dot?: string }) {
+  const on = n > 0
   return (
-    <span className="inline-flex items-center gap-1 rounded-full bg-peach text-peach-ink px-2.5 py-0.5 text-xs font-bold">
-      <Zap className="size-3" aria-hidden /> Rush · {RUSH_LABEL[order.rush]}
+    <span className={`inline-flex items-center gap-1.5 whitespace-nowrap ${on && dot ? 'text-ink font-semibold' : 'text-ink-soft'}`}>
+      {dot && <span className={`size-2 rounded-full ${on ? dot : 'bg-line'}`} aria-hidden />}
+      <span className="tabular-nums">{n}</span> {label}
     </span>
   )
 }
 
-function SectionTitle({ title, hint, to }: { title: string; hint?: string; to?: string }) {
+function CountersLine({ orders, now }: { orders: Order[]; now: Date }) {
+  const c = priorityCounts(orders, now)
   return (
-    <div className="flex items-end justify-between gap-3 mb-3">
-      <div>
-        <h2 className="text-2xl font-semibold">{title}</h2>
-        {hint && <p className="text-sm text-ink-soft">{hint}</p>}
-      </div>
-      {to && (
-        <Link to={to} className="text-sm font-semibold text-deep-purple inline-flex items-center gap-1 min-h-11">
-          Tutte <ArrowRight className="size-4" />
-        </Link>
-      )}
-    </div>
+    <p className="mt-2 flex flex-wrap items-center gap-x-4 gap-y-1 text-sm" aria-label="Riepilogo commissioni aperte">
+      <Counter n={c.overdue} label="in ritardo" dot="bg-rose-ink" />
+      <Counter n={c.today} label="scadono oggi" dot="bg-butter-ink" />
+      <Counter n={c.rush} label="Rush" dot="bg-peach-ink" />
+      <Counter n={c.inProgress} label="in lavorazione" />
+      <Counter n={c.pending} label="in attesa" />
+    </p>
   )
 }
 
-function RecentOrders({ orders, clients }: { orders: Order[] | undefined; clients: Map<string, Client> | undefined }) {
-  if (orders && orders.length === 0)
-    return (
-      <EmptyState
-        icon={ClipboardList}
-        title="Ancora nessun ordine"
-        description="Le commissioni che registri compariranno qui."
-        action={
-          <Link to="/commissions/new" className="text-sm font-semibold text-deep-purple underline">
-            Crea la prima commissione
-          </Link>
-        }
-      />
-    )
+/* ---------------- Main: what to do, by priority ---------------- */
+
+const TIER: Record<PriorityTier, { bar: string }> = {
+  overdue: { bar: 'bg-rose-ink' },
+  rush: { bar: 'bg-peach-ink' },
+  soon: { bar: 'bg-butter-ink' },
+  later: { bar: 'bg-soft-purple' },
+  none: { bar: 'bg-line' },
+}
+
+function dueText(days: number | undefined) {
+  if (days === undefined) return { big: '—', small: 'senza data' }
+  if (days < 0) return { big: String(-days), small: -days === 1 ? 'giorno fa' : 'giorni fa' }
+  if (days === 0) return { big: 'Oggi', small: '' }
+  if (days === 1) return { big: '1', small: 'giorno' }
+  return { big: String(days), small: 'giorni' }
+}
+
+function PriorityRow({ p, client }: { p: PrioritizedOrder; client?: Client }) {
+  const o = p.order
+  const due = dueText(p.days)
+  const services = orderServices(o)
   return (
-    <ul className="card divide-y divide-line overflow-hidden">
-      {(orders ?? []).map((o) => {
-        const services = orderServices(o)
-        return (
-          <li key={o.id}>
-            <Link
-              to={`/commissions/${o.id}`}
-              className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 px-4 py-3.5 hover:bg-lavender-light/50 active:bg-lavender-light transition-colors"
-            >
-              <div className="min-w-0">
-                <p className="font-semibold">{clients?.get(o.clientId)?.name ?? 'Cliente sconosciuto'}</p>
-                <p className="text-xs text-ink-soft mt-0.5">
-                  <span className="font-mono text-deep-purple">{o.code}</span>
-                  {services.length > 0 && <> · {services.join(', ')}</>}
-                </p>
-              </div>
-              <div className="text-right">
-                <p className="font-semibold tabular-nums">{formatEUR(orderValue(o))}</p>
-                <p className="text-xs text-ink-soft">
-                  {o.items.length} asset
-                </p>
-              </div>
-              <div className="col-span-2 flex flex-wrap items-center gap-1.5">
-                <StatusPill status={o.status} />
-                <DueBadge order={o} />
-                <RushBadge order={o} />
-              </div>
-            </Link>
-          </li>
-        )
-      })}
-    </ul>
-  )
-}
-
-const PRIORITY: Record<Priority, { label: string; bar: string; tone: 'rose' | 'peach' | 'butter' | 'plain' }> = {
-  overdue: { label: 'Overdue', bar: 'bg-rose-ink', tone: 'rose' },
-  rush: { label: 'Rush', bar: 'bg-peach-ink', tone: 'peach' },
-  soon: { label: 'Vicina', bar: 'bg-butter-ink', tone: 'butter' },
-  normal: { label: 'Regolare', bar: 'bg-line', tone: 'plain' },
-}
-
-function UpcomingDeadlines({ orders, clients, now }: { orders: Order[] | undefined; clients: Map<string, Client> | undefined; now: Date }) {
-  const list = useMemo(() => upcomingDeadlines(orders ?? []), [orders])
-  const [showAll, setShowAll] = useState(false)
-  if (orders === undefined) return null
-  if (list.length === 0)
-    return (
-      <div className="card px-6 py-8 flex items-center gap-4 bg-gradient-to-br from-mint/40 to-white">
-        <span className="grid place-items-center size-12 rounded-2xl bg-mint text-mint-ink shrink-0">
-          <CalendarCheck className="size-6" />
-        </span>
-        <div>
-          <p className="font-semibold">Nessuna scadenza in arrivo</p>
-          <p className="text-sm text-ink-soft">Le commissioni aperte con una deadline compariranno qui, dalla più urgente.</p>
+    <li>
+      <Link
+        to={`/commissions/${o.id}`}
+        className="relative flex items-center gap-4 pl-5 pr-4 py-3 hover:bg-lavender-light/50 active:bg-lavender-light transition-colors"
+      >
+        <span className={`absolute left-0 inset-y-0 w-1.5 ${TIER[p.tier].bar}`} aria-hidden />
+        <div className="w-14 shrink-0 text-center">
+          <p
+            className={`font-display font-semibold tabular-nums leading-none ${due.big.length > 3 ? 'text-lg' : 'text-2xl'} ${
+              p.tier === 'overdue' ? 'text-rose-ink' : p.days === 0 ? 'text-peach-ink' : ''
+            }`}
+          >
+            {due.big}
+          </p>
+          {due.small && <p className="text-[11px] text-ink-soft mt-0.5">{due.small}</p>}
         </div>
-      </div>
-    )
-  const shown = showAll ? list : list.slice(0, 6)
+        <div className="min-w-0 flex-1">
+          <p className="font-semibold truncate">{client?.name ?? 'Cliente sconosciuto'}</p>
+          <p className="text-xs text-ink-soft truncate">
+            <span className="font-mono text-deep-purple">{o.code}</span>
+            {services.length > 0 && <> · {services.join(', ')}</>}
+            {o.deadline && <> · {formatDateLong(o.deadline.date)}</>}
+          </p>
+        </div>
+        <div className="flex flex-col items-end gap-1 shrink-0">
+          {p.tier === 'overdue' && <span className="text-xs font-bold text-rose-ink">In ritardo</span>}
+          {o.rush !== 'standard' && (
+            <span className="inline-flex items-center gap-1 rounded-full bg-peach text-peach-ink px-2.5 py-0.5 text-xs font-bold">
+              <Zap className="size-3" aria-hidden /> {RUSH_LABEL[o.rush]}
+            </span>
+          )}
+          <StatusPill status={o.status} />
+        </div>
+      </Link>
+    </li>
+  )
+}
+
+function PriorityList({
+  list,
+  clients,
+  dayFilter,
+  onClearDay,
+}: {
+  list: PrioritizedOrder[]
+  clients: Map<string, Client> | undefined
+  dayFilter?: { index: number; label: string }
+  onClearDay: () => void
+}) {
+  const shown = dayFilter ? list.filter((p) => p.days === dayFilter.index) : list.slice(0, LIST_SIZE)
   return (
-    <div className="card overflow-hidden">
-      <ul className="divide-y divide-line">
-        {shown.map((o) => {
-          const days = daysRemaining(o.deadline!, now)
-          const p = deadlinePriority(days, o.rush)
-          const due = dueLabel(days)
+    <section aria-label="Da fare" className="min-w-0">
+      <div className="flex items-end justify-between gap-3 mb-3">
+        <h2 className="text-xl font-semibold">Da fare</h2>
+        {dayFilter ? (
+          <button type="button" onClick={onClearDay} className="inline-flex items-center gap-1 min-h-11 text-sm font-semibold text-deep-purple">
+            Scadenze di {dayFilter.label} <X className="size-4" aria-label="Mostra tutte" />
+          </button>
+        ) : (
+          list.length > 0 && (
+            <Link to="/commissions" className="inline-flex items-center gap-1 min-h-11 text-sm font-semibold text-deep-purple">
+              Tutte le commissioni <ArrowRight className="size-4" />
+            </Link>
+          )
+        )}
+      </div>
+      {shown.length === 0 ? (
+        <p className="text-sm text-ink-soft py-2">
+          {dayFilter ? 'Nessuna scadenza in questo giorno.' : 'Nessuna commissione aperta: sei in pari.'}{' '}
+          {!dayFilter && (
+            <Link to="/commissions/new" className="font-semibold text-deep-purple underline">
+              Nuova commissione
+            </Link>
+          )}
+        </p>
+      ) : (
+        <ul className="card divide-y divide-line overflow-hidden">
+          {shown.map((p) => (
+            <PriorityRow key={p.order.id} p={p} client={clients?.get(p.order.clientId)} />
+          ))}
+        </ul>
+      )}
+      {!dayFilter && list.length > LIST_SIZE && (
+        <p className="mt-2 text-xs text-ink-soft">
+          Altre {list.length - LIST_SIZE} commissioni aperte in{' '}
+          <Link to="/commissions" className="font-semibold text-deep-purple underline">
+            Commissions
+          </Link>
+          .
+        </p>
+      )}
+    </section>
+  )
+}
+
+/* ---------------- Right column: next 7 days + queue ---------------- */
+
+function addDays(isoDate: string, n: number) {
+  const [y, m, d] = isoDate.split('-').map(Number)
+  return new Date(Date.UTC(y, m - 1, d + n))
+}
+
+function WeekStrip({
+  orders,
+  today,
+  now,
+  selected,
+  onSelect,
+}: {
+  orders: Order[]
+  today: string
+  now: Date
+  selected?: number
+  onSelect: (i: number | undefined, label: string) => void
+}) {
+  const counts = deadlinesByDay(orders, CALENDAR_DAYS, now)
+  const fmt = (d: Date, o: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat('it-IT', { ...o, timeZone: 'UTC' }).format(d)
+  return (
+    <section className="card p-4" aria-label="Prossimi 7 giorni">
+      <h2 className="text-sm font-semibold mb-3">Prossimi 7 giorni</h2>
+      <ol className="grid grid-cols-7 gap-1">
+        {counts.map((c, i) => {
+          const d = addDays(today, i)
+          const label = i === 0 ? 'oggi' : fmt(d, { weekday: 'short', day: 'numeric' })
+          const isSel = selected === i
           return (
-            <li key={o.id}>
-              <Link
-                to={`/commissions/${o.id}`}
-                className="relative flex items-center gap-4 pl-5 pr-4 py-3 hover:bg-lavender-light/50 active:bg-lavender-light transition-colors"
+            <li key={i}>
+              <button
+                type="button"
+                disabled={c.count === 0}
+                onClick={() => onSelect(isSel ? undefined : i, label)}
+                aria-pressed={isSel}
+                aria-label={`${fmt(d, { weekday: 'long', day: 'numeric', month: 'long' })}: ${c.count} scadenze${c.rush ? `, ${c.rush} Rush` : ''}`}
+                className={`w-full rounded-xl py-2 flex flex-col items-center gap-1 transition-colors ${
+                  isSel ? 'bg-deep-purple text-white' : i === 0 ? 'bg-lavender-light' : ''
+                } ${c.count ? 'hover:bg-lavender cursor-pointer' : 'cursor-default'}`}
               >
-                <span className={`absolute left-0 inset-y-0 w-1.5 ${PRIORITY[p].bar}`} aria-hidden />
-                <div className="w-14 shrink-0 text-center">
-                  <p className={`font-display text-2xl font-semibold tabular-nums leading-none ${days < 0 ? 'text-rose-ink' : ''}`}>
-                    {Math.abs(days)}
-                  </p>
-                  <p className="text-[11px] text-ink-soft mt-0.5">{days < 0 ? 'gg fa' : days === 1 ? 'giorno' : 'giorni'}</p>
-                </div>
-                <div className="min-w-0 flex-1">
-                  <p className="font-semibold truncate">{clients?.get(o.clientId)?.name ?? 'Cliente sconosciuto'}</p>
-                  <p className="text-xs text-ink-soft">
-                    <span className="font-mono text-deep-purple">{o.code}</span> · {formatDateLong(o.deadline!.date)} · {due.label}
-                  </p>
-                </div>
-                <div className="flex flex-col items-end gap-1 shrink-0">
-                  {p === 'overdue' ? (
-                    <Tag tone="rose">
-                      <AlertTriangle className="size-3 mr-1" aria-hidden /> Overdue
-                    </Tag>
-                  ) : p === 'soon' ? (
-                    <Tag tone="butter">
-                      <Clock className="size-3 mr-1" aria-hidden /> Vicina
-                    </Tag>
-                  ) : null}
-                  <RushBadge order={o} />
-                </div>
-              </Link>
+                <span className={`text-[10px] font-semibold uppercase ${isSel ? 'text-white/80' : 'text-ink-soft'}`}>
+                  {fmt(d, { weekday: 'narrow' })}
+                </span>
+                <span className="text-sm font-semibold tabular-nums">{fmt(d, { day: 'numeric' })}</span>
+                <span className="flex gap-0.5 h-1.5" aria-hidden>
+                  {c.rush > 0 && <span className="size-1.5 rounded-full bg-peach-ink" />}
+                  {c.count - c.rush > 0 && <span className={`size-1.5 rounded-full ${isSel ? 'bg-white' : 'bg-deep-purple'}`} />}
+                </span>
+              </button>
             </li>
           )
         })}
-      </ul>
-      {list.length > 6 && (
-        <button
-          type="button"
-          onClick={() => setShowAll((v) => !v)}
-          className="w-full min-h-11 text-sm font-semibold text-deep-purple border-t border-line hover:bg-lavender-light/50"
-        >
-          {showAll ? 'Mostra meno' : `Mostra tutte (${list.length})`}
-        </button>
-      )}
-    </div>
+      </ol>
+      <p className="mt-2 flex gap-3 text-[11px] text-ink-soft">
+        <span className="inline-flex items-center gap-1">
+          <span className="size-1.5 rounded-full bg-deep-purple" /> scadenza
+        </span>
+        <span className="inline-flex items-center gap-1">
+          <span className="size-1.5 rounded-full bg-peach-ink" /> Rush
+        </span>
+      </p>
+    </section>
   )
 }
 
-function QueueCard({ orders }: { orders: Order[] | undefined }) {
+function QueueCard({ orders }: { orders: Order[] }) {
   const services = useLiveQuery(() => db.services.where('status').equals('open').sortBy('sortOrder'), [])
-  const queue = useMemo(() => (services && orders ? queueByService(services, orders) : undefined), [services, orders])
+  const queue = useMemo(() => (services ? queueByService(services, orders) : undefined), [services, orders])
   if (!services || services.length === 0 || !queue) return null
   return (
-    <section className="card p-5">
-      <div className="flex items-center gap-2 mb-1">
-        <Layers className="size-4 text-deep-purple" />
-        <h2 className="text-lg font-semibold">Queue</h2>
+    <section className="card p-4" aria-label="Queue">
+      <div className="flex items-baseline justify-between mb-2">
+        <h2 className="text-sm font-semibold">Queue</h2>
+        <Link to="/catalog/services" className="text-xs font-semibold text-deep-purple min-h-8 inline-flex items-center">
+          Servizi
+        </Link>
       </div>
-      <p className="text-xs text-ink-soft mb-3">Servizi aperti: commissioni attive, in attesa e slot liberi.</p>
-      <ul className="grid gap-3">
+      <ul className="grid gap-2.5">
         {services.map((s) => {
           const q = queue.get(s.id)!
           return (
-            <li key={s.id}>
+            <li key={s.id} className="text-sm">
               <div className="flex items-baseline justify-between gap-2">
-                <span className="text-sm font-semibold truncate">{s.name}</span>
-                <span className="text-xs text-ink-soft whitespace-nowrap">
-                  {q.slots !== undefined ? (q.full ? <strong className="text-rose-ink">Full</strong> : `${q.free} liberi`) : 'Slot illimitati'}
+                <span className="truncate">{s.name}</span>
+                <span className="text-xs tabular-nums whitespace-nowrap text-ink-soft">
+                  {q.slots !== undefined ? (
+                    q.full ? (
+                      <strong className="text-rose-ink">Full</strong>
+                    ) : (
+                      `${q.active}/${q.slots}`
+                    )
+                  ) : (
+                    `${q.active} attive`
+                  )}
+                  {q.waiting > 0 && ` · ${q.waiting} in coda`}
                 </span>
               </div>
               {q.slots !== undefined && q.slots > 0 && (
-                <div className="mt-1.5 flex gap-0.5" aria-hidden>
+                <div className="mt-1 flex gap-0.5" aria-hidden>
                   {Array.from({ length: Math.min(q.slots, 12) }, (_, i) => (
-                    <span key={i} className={`h-1.5 flex-1 rounded-full ${i < q.active ? 'bg-deep-purple' : 'bg-lavender-light'}`} />
+                    <span key={i} className={`h-1 flex-1 rounded-full ${i < q.active ? 'bg-deep-purple' : 'bg-lavender-light'}`} />
                   ))}
                 </div>
               )}
-              <p className="text-xs text-ink-soft mt-1">
-                {q.active} attive · {q.waiting} in attesa
-              </p>
             </li>
           )
         })}
@@ -241,103 +281,48 @@ function QueueCard({ orders }: { orders: Order[] | undefined }) {
   )
 }
 
+/* ---------------- Page ---------------- */
+
 export function DashboardPage() {
   const now = useNow()
   const profile = useLiveQuery(() => getArtistProfile(), []) ?? defaultArtistProfile()
-  const tz = profile.timezone
   const orders = useLiveQuery(() => db.orders.toArray(), [])
   const clientList = useLiveQuery(() => db.clients.toArray(), [])
-  const services = useLiveQuery(() => db.services.toArray(), [])
   const clients = useMemo(() => clientList && new Map(clientList.map((c) => [c.id, c])), [clientList])
-  const recent = useMemo(
-    () =>
-      orders
-        ?.filter((o) => o.status !== 'archived')
-        .sort((a, b) => b.updatedAt.localeCompare(a.updatedAt))
-        .slice(0, 6),
-    [orders],
-  )
-  const h = hourIn(tz, now)
-  const greeting = h < 12 ? 'Buongiorno' : h < 18 ? 'Buon pomeriggio' : 'Buonasera'
-  const today = dateIn(tz, now)
+  const list = useMemo(() => prioritizeOrders(orders ?? [], now), [orders, now])
+  const [day, setDay] = useState<{ index: number; label: string }>()
+  const today = dateIn(profile.timezone, now)
 
   return (
     <>
-      <header className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between mb-8">
+      <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between mb-8">
         <div>
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-deep-purple/80 mb-2 flex flex-wrap items-center gap-x-2">
-            <span>{longDateIn(tz, now)}</span>
-            <span aria-hidden>·</span>
-            <time className="tabular-nums" aria-label="Ora locale">
-              {formatClock(tz, now)}
-            </time>
-            <span className="normal-case tracking-normal font-semibold text-ink-soft">
-              {tz.replace(/_/g, ' ')} ({tzOffsetLabel(tz, now)})
-            </span>
-          </p>
-          <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight">
-            {greeting}, {profile.name || 'artista'} ✦
-          </h1>
+          <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight">Dashboard</h1>
+          {orders && <CountersLine orders={orders} now={now} />}
         </div>
         <Link
           to="/commissions/new"
-          className="inline-flex items-center justify-center gap-2 rounded-full bg-deep-purple text-white hover:bg-deep-purple-dark shadow-sm h-14 px-7 text-base font-bold tracking-wide uppercase transition-colors shrink-0"
+          className="inline-flex items-center justify-center gap-2 rounded-full bg-deep-purple text-white hover:bg-deep-purple-dark shadow-sm h-12 px-6 text-sm font-bold tracking-wide uppercase transition-colors shrink-0"
         >
           <Plus className="size-5" /> New Commission
         </Link>
       </header>
 
-      <div className="grid lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] gap-6 items-start">
-        <div className="grid gap-8 min-w-0">
-          <section aria-label="Recent Orders">
-            <SectionTitle title="Recent Orders" to="/commissions" />
-            <RecentOrders orders={recent} clients={clients} />
-          </section>
-          <section aria-label="Upcoming Deadlines">
-            <SectionTitle title="Upcoming Deadlines" hint="Commissioni aperte, dalla più urgente." />
-            <UpcomingDeadlines orders={orders} clients={clients} now={now} />
-          </section>
+      {orders && (
+        <div className="grid lg:grid-cols-[minmax(0,1fr)_18rem] xl:grid-cols-[minmax(0,1fr)_20rem] gap-6 items-start">
+          <PriorityList list={list} clients={clients} dayFilter={day} onClearDay={() => setDay(undefined)} />
+          <aside className="grid gap-4 sm:grid-cols-2 lg:grid-cols-1">
+            <WeekStrip
+              orders={orders}
+              today={today}
+              now={now}
+              selected={day?.index}
+              onSelect={(i, label) => setDay(i === undefined ? undefined : { index: i, label })}
+            />
+            <QueueCard orders={orders} />
+          </aside>
         </div>
-        <aside className="grid gap-4 lg:sticky lg:top-6">
-          <QueueCard orders={orders} />
-          <div className="card p-5 bg-gradient-to-br from-lavender-light to-white">
-            <div className="flex items-center gap-2 mb-1">
-              <CalendarClock className="size-4 text-deep-purple" />
-              <h2 className="text-lg font-semibold">Oggi</h2>
-            </div>
-            <TodaySummary orders={orders} now={now} />
-          </div>
-        </aside>
-      </div>
-
-      {orders && clientList && services && (
-        <BusinessOverview orders={orders} clients={clientList} services={services} tz={tz} today={today} />
       )}
     </>
-  )
-}
-
-/** Small live counters for the day (all link to the commissions list). */
-function TodaySummary({ orders, now }: { orders: Order[] | undefined; now: Date }) {
-  const open = upcomingDeadlines(orders ?? [])
-  const overdue = open.filter((o) => daysRemaining(o.deadline!, now) < 0).length
-  const dueToday = open.filter((o) => daysRemaining(o.deadline!, now) === 0).length
-  const active = (orders ?? []).filter((o) => o.status === 'in_progress' || o.status === 'ready_for_review').length
-  const pending = (orders ?? []).filter((o) => o.status === 'pending').length
-  const rows: [string, number, string][] = [
-    ['In lavorazione', active, 'text-deep-purple'],
-    ['In attesa', pending, 'text-butter-ink'],
-    ['Scadono oggi', dueToday, 'text-peach-ink'],
-    ['In ritardo', overdue, 'text-rose-ink'],
-  ]
-  return (
-    <Link to="/commissions" className="grid grid-cols-2 gap-2 mt-3">
-      {rows.map(([label, n, tone]) => (
-        <span key={label} className="rounded-2xl bg-white/80 border border-line px-3 py-2.5 hover:border-soft-purple transition-colors">
-          <span className={`block font-display text-2xl font-semibold tabular-nums ${n ? tone : 'text-ink-soft'}`}>{n}</span>
-          <span className="block text-xs text-ink-soft">{label}</span>
-        </span>
-      ))}
-    </Link>
   )
 }

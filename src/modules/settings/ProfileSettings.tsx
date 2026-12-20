@@ -50,7 +50,9 @@ export function ArtistProfileSection() {
     if (!p || Object.keys(errors).length) return toast('Controlla i campi evidenziati.', 'error')
     setSaving(true)
     try {
-      const value = { ...p, name: p.name.trim(), bio: p.bio.trim(), links: cleanLinks(p.links) }
+      // Studio status is edited from the top bar: keep the latest stored value.
+      const { studioStatus } = await getArtistProfile()
+      const value = { ...p, name: p.name.trim(), bio: p.bio.trim(), links: cleanLinks(p.links), studioStatus }
       await setArtistProfile(value)
       setSaved(value)
       setP(value)

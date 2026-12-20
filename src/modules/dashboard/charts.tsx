@@ -150,13 +150,13 @@ export function SegmentBar({ segments, ariaLabel }: { segments: Segment[]; ariaL
         {segments.map((s) => (
           <li
             key={s.key}
-            className={`rounded-xl px-2.5 py-2 transition-colors ${hover === s.key ? 'bg-lavender-light' : ''}`}
+            className={`flex flex-col justify-between rounded-xl px-2.5 py-2 transition-colors ${hover === s.key ? 'bg-lavender-light' : ''}`}
             onPointerEnter={() => setHover(s.key)}
             onPointerLeave={() => setHover(null)}
           >
-            <span className="flex items-center gap-1.5 text-xs text-ink-soft">
-              <span className="size-2.5 rounded-full shrink-0" style={{ background: s.color }} />
-              {s.label}
+            <span className="flex items-start gap-1.5 text-xs leading-tight text-ink-soft">
+              <span className="mt-0.5 size-2.5 rounded-full shrink-0" style={{ background: s.color }} />
+              <span>{s.label}</span>
             </span>
             <span className="block mt-0.5 text-lg font-semibold tabular-nums text-ink">
               {s.value}

@@ -15,7 +15,7 @@ describe('profile', () => {
     ])
   })
   it('requires a name and valid link urls', () => {
-    const e = validateProfile({ name: ' ', timezone: 'UTC', bio: '', links: [{ label: 'X', url: 'nope' }, { label: '', url: '' }] })
+    const e = validateProfile({ name: ' ', timezone: 'UTC', bio: '', links: [{ label: 'X', url: 'nope' }, { label: '', url: '' }], studioStatus: 'open' })
     expect(e.name).toBeTruthy()
     expect(e.links).toEqual({ 0: 'URL non valido.' })
   })

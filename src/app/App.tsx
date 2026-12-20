@@ -6,6 +6,7 @@ import { SettingsPage } from '@/modules/settings/SettingsPage'
 import { ClientsModule } from '@/modules/clients'
 import { CatalogModule } from '@/modules/catalog'
 import { CommissionsModule } from '@/modules/commissions'
+import { AnalysisPage } from '@/modules/analysis/AnalysisPage'
 import { ToolboxPage } from '@/modules/toolbox/ToolboxPage'
 import { TemplateModule } from '@/modules/templates'
 import { SlicerModule } from '@/modules/slicer'
@@ -18,6 +19,7 @@ import { ToastProvider } from '@/ui/Toast'
  *   /commissions/*                 Commissions (list, /new, /:id)
  *   /clients/*                     Clients (list, /:id)
  *   /catalog/*                     Catalog + Services
+ *   /analysis                      Analysis (business overview)
  *   /toolbox                       Toolbox hub
  *   /toolbox/template?order=ID     Template Generator (manual without ?order, ?template=ID to reopen)
  *   /toolbox/slicer?template=ID    Auto-Slicer (?order=ID also accepted)
@@ -35,6 +37,7 @@ export function App() {
             <Route path="commissions/*" element={<CommissionsModule />} />
             <Route path="clients/*" element={<ClientsModule />} />
             <Route path="catalog/*" element={<CatalogModule />} />
+            <Route path="analysis" element={<AnalysisPage />} />
             <Route path="toolbox" element={<ToolboxPage />} />
             <Route path="toolbox/template/*" element={<TemplateModule />} />
             <Route path="toolbox/slicer/*" element={<SlicerModule />} />

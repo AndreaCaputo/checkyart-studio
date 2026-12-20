@@ -259,7 +259,7 @@ function ServiceRow({
   const moveTargets = categories.filter((c) => c.id !== s.categoryId)
   return (
     <article
-      className={`card flex flex-wrap md:flex-nowrap items-center gap-x-3 gap-y-2 p-2 pr-3 min-h-20 transition-shadow ${
+      className={`card flex flex-wrap xl:flex-nowrap items-center gap-x-3 gap-y-2 p-2 pr-3 min-h-20 transition-shadow ${
         dragging ? 'shadow-xl ring-2 ring-deep-purple' : 'hover:border-soft-purple'
       } ${isArchived ? 'opacity-75' : ''}`}
     >
@@ -291,11 +291,11 @@ function ServiceRow({
           </Button>
         ) : (
           <>
-            <span className="hidden lg:block">
+            <span className="hidden xl:block">
               <StatusSwitch value={s.status} onChange={onStatus} compact />
             </span>
             <Select
-              className="lg:hidden !w-auto !h-11 font-semibold"
+              className="xl:hidden !w-auto !h-11 font-semibold"
               value={s.status}
               aria-label="Stato"
               onChange={(e) => onStatus(e.target.value as ServiceStatus)}

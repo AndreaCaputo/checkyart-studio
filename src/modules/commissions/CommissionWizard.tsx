@@ -111,7 +111,7 @@ export function CommissionWizard() {
       />
 
       <div className="grid xl:grid-cols-[minmax(0,1fr)_23rem] 2xl:grid-cols-[minmax(0,1fr)_25rem] gap-6 items-start">
-        <div className="grid gap-5 min-w-0">
+        <div className="grid grid-cols-[minmax(0,1fr)] gap-5 min-w-0">
           <Stepper current={step} onGo={go} done={done} issues={new Set(issues.map((x) => x.step))} />
 
           {step === 'client' && <StepClient form={form} update={update} />}
