@@ -1,6 +1,7 @@
 /** Typed app settings stored in the `settings` table. */
 import { db, type CheckyartDB } from './db'
 import { DEFAULT_PRICING_RULES, STUDIO_STATUSES, type ArtistProfile, type PricingRules, type StudioStatus } from './types'
+import { isLang, setLang, type Lang } from '@/i18n'
 
 export const browserTimeZone = (): string => {
   try {
@@ -43,4 +44,15 @@ export const setPricingRules = (value: PricingRules, database: CheckyartDB = db)
 export async function setStudioStatus(status: StudioStatus, database: CheckyartDB = db) {
   const current = await getArtistProfile(database)
   await setArtistProfile({ ...current, studioStatus: status }, database)
+}
+
+/** UI language (key `language`). Default Italian. */
+export async function getLanguage(database: CheckyartDB = db): Promise<Lang> {
+  const row = await database.settings.get('language')
+  return isLang(row?.value) ? row.value : 'it'
+}
+/** Saves the choice and switches the UI live. */
+export async function setLanguage(lang: Lang, database: CheckyartDB = db) {
+  await database.settings.put({ key: 'language', value: lang })
+  setLang(lang)
 }

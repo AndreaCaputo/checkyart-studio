@@ -5,6 +5,9 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { Download, Upload, HardDrive, Hash, Info, ShieldCheck, Palette, LayoutGrid, FileOutput } from 'lucide-react'
 import { PaletteLibrary } from './PaletteLibrary'
 import { Section } from './Section'
+import { LanguageSection } from './LanguageSection'
+import { getLanguage } from '@/db/settings'
+import { setLang } from '@/i18n'
 import { ArtistProfileSection, PricingRulesSection } from './ProfileSettings'
 import { TemplatePresetsManager } from '@/modules/templates/TemplatePresetsManager'
 import { ExportFormatsManager } from '@/modules/export/ExportFormatsManager'
@@ -78,6 +81,7 @@ function BackupSection() {
     setRestoring(true)
     try {
       await restoreBackup(pending)
+      setLang(await getLanguage()) // the backup may carry another language
       toast('Backup ripristinato. Tutti i dati sono stati sostituiti.')
       setPending(null)
     } catch (e) {
@@ -278,6 +282,7 @@ export function SettingsPage() {
     <>
       <PageHeader eyebrow="Settings" title="Dati & impostazioni" description="Profilo, regole di prezzo, backup e configurazione dell'app." />
       <div className="grid lg:grid-cols-2 gap-4 items-start">
+        <LanguageSection />
         <ArtistProfileSection />
         <PricingRulesSection />
         <BackupSection />
