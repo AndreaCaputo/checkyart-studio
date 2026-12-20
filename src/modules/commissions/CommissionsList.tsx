@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { serviceLabel } from '@/lib/serviceName'
 import { useT } from '@/i18n'
 import { formatEUR } from '@/lib/pricing'
 import { daysRemaining, dueLabel } from '@/lib/time'
@@ -127,7 +128,7 @@ export function CommissionsList() {
                     </div>
                     <div className="text-sm text-ink-soft">
                       <p>
-                        {[...new Set(o.items.map((i) => i.serviceName))].join(' + ') || '—'}
+                        {[...new Set(o.items.map((i) => serviceLabel(i.serviceName)))].join(' + ') || '—'}
                       </p>
                       <p className="text-xs">
                         {tp('commissions.assetCount', o.items.length)} · {formatEUR(o.totalPrice)}

@@ -46,6 +46,7 @@
  *   - by assets: number of cart lines (assets sold) of that service.
  */
 import { t } from '@/i18n'
+import { serviceLabel } from '@/lib/serviceName'
 import { dateIn } from '@/lib/time'
 import { priceOrder } from '@/lib/pricing'
 import type { Client, Order, OrderStatus } from '@/db/types'
@@ -242,8 +243,8 @@ export function serviceRanking(orders: Order[], r: DateRange, tz: string, metric
     if (!isCounted(o) || !inRange(dayOf(o.createdAt, tz), r)) continue
     const seen = new Set<string>()
     for (const i of o.items) {
-      const key = i.serviceId ?? `name:${i.serviceName || '—'}`
-      const row = map.get(key) ?? { key, serviceId: i.serviceId, name: i.serviceName || t('dashboard.stats.noService'), value: 0 }
+      const key = i.serviceId ?? `name:${serviceLabel(i.serviceName)}`
+      const row = map.get(key) ?? { key, serviceId: i.serviceId, name: serviceLabel(i.serviceName), value: 0 }
       if (metric === 'assets') row.value++
       else if (!seen.has(key)) row.value++
       seen.add(key)
@@ -335,4 +336,4 @@ export function deadlinePriority(days: number, rush: Order['rush']): Priority {
 }
 
 /** Distinct service names of an order's cart, in cart order. */
-export const orderServices = (o: Order) => [...new Set(o.items.map((i) => i.serviceName).filter(Boolean))]
+export const orderServices = (o: Order) => [...new Set(o.items.map((i) => i.serviceName).filter(Boolean).map(serviceLabel))]

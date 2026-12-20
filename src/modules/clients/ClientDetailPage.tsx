@@ -1,4 +1,5 @@
 import { copyText } from '@/lib/clipboard'
+import { serviceLabel } from '@/lib/serviceName'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
@@ -152,7 +153,7 @@ export function ClientDetailPage() {
                   className="flex flex-wrap items-center gap-x-4 gap-y-1 px-5 py-3 min-h-[56px] hover:bg-lavender-light/60"
                 >
                   <span className="font-mono text-sm font-bold text-deep-purple w-24">{o.code}</span>
-                  <span className="text-sm flex-1 min-w-[8rem]">{[...new Set(o.items.map((i) => i.serviceName))].join(' · ') || '—'}</span>
+                  <span className="text-sm flex-1 min-w-[8rem]">{[...new Set(o.items.map((i) => serviceLabel(i.serviceName)))].join(' · ') || '—'}</span>
                   <span className="text-sm text-ink-soft">{formatDate(o.createdAt)}</span>
                   <span className="text-sm text-ink-soft tabular-nums">{o.items.length} {tp('clients.detail.assets', o.items.length)}</span>
                   <StatusPill status={o.status} />

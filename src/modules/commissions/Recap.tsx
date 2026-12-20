@@ -1,4 +1,5 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { serviceLabel } from '@/lib/serviceName'
 import { AlertCircle, CheckCircle2, Cloud, Loader2, Minus, Sparkles } from 'lucide-react'
 import { useT } from '@/i18n'
 import { db } from '@/db/db'
@@ -69,7 +70,7 @@ export function Recap({
               {groups.map((g) => (
                 <li key={g.key}>
                   <p className="flex justify-between gap-2 font-semibold">
-                    <span>{g.serviceName}</span>
+                    <span>{serviceLabel(g.serviceName)}</span>
                     <span className="tabular-nums text-ink-soft font-normal">{formatEUR(g.subtotal)}</span>
                   </p>
                   <ul className="mt-0.5 grid gap-0.5">

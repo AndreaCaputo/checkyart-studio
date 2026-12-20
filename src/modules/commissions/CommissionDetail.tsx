@@ -1,4 +1,5 @@
 import { useT } from '@/i18n'
+import { serviceLabel } from '@/lib/serviceName'
 import { copyText } from '@/lib/clipboard'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
@@ -85,7 +86,7 @@ export function CommissionDetail() {
         title={client?.name ?? t('commissions.list.clientRemoved')}
         description={t('commissions.detail.summary', {
           assets: tp('commissions.assetCount', order.items.length),
-          services: [...new Set(order.items.map((i) => i.serviceName))].join(', ') || '—',
+          services: [...new Set(order.items.map((i) => serviceLabel(i.serviceName)))].join(', ') || '—',
           created: formatDate(order.createdAt),
           updated: formatDate(order.updatedAt),
         })}
