@@ -1,6 +1,6 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { serviceLabel } from '@/lib/serviceName'
-import { AlertCircle, CheckCircle2, Cloud, Loader2, Minus, Sparkles } from 'lucide-react'
+import { AlertCircle, CheckCircle2, Cloud, Loader2, Minus, Pencil, Sparkles } from 'lucide-react'
 import { useT } from '@/i18n'
 import { db } from '@/db/db'
 import { PLATFORM_LABEL, PRIVACY_LABEL, RUSH_LABEL } from '@/db/types'
@@ -8,7 +8,7 @@ import { formatEUR, priceOrder } from '@/lib/pricing'
 import { daysRemaining, dueLabel, formatDateLong } from '@/lib/time'
 import { assetTypeLabel } from '@/modules/export/platformSpecs'
 import { Button } from '@/ui/Button'
-import { Swatch } from '@/ui/misc'
+import { Swatch, Thumb } from '@/ui/misc'
 import { effectivePlatforms, groupCart, removeLine, type PlatformOption, type StepKey, type ValidationIssue, STEPS } from './logic'
 import type { StepProps } from './wizardTypes'
 
@@ -40,6 +40,11 @@ export function Recap({
   const price = priceOrder(form)
   const platforms = effectivePlatforms(form.platforms, options)
   const days = form.deadline ? daysRemaining(form.deadline) : undefined
+  const assetIds = [...new Set(form.items.flatMap((i) => (i.catalogItemId ? [i.catalogItemId] : [])))]
+  const images = useLiveQuery(
+    async () => new Map((await db.catalogItems.bulkGet(assetIds)).flatMap((a) => (a ? [[a.id, a.imageFileId] as const] : []))),
+    [assetIds.join(',')],
+  )
 
   return (
     <aside className="card overflow-hidden">
@@ -51,41 +56,46 @@ export function Recap({
         <p className="font-display text-2xl font-semibold mt-1">{orderCode ?? t('commissions.recap.newOrder')}</p>
       </div>
 
-      <dl className="px-5 py-4 grid gap-3.5 text-sm">
+      <dl className="px-5 py-2 text-sm divide-y divide-line">
         <Section label={t('commissions.step.client')} onEdit={() => onGo('client')}>
           {client ? (
-            <span>
-              <span className="font-semibold">{client.name}</span> <span className="font-mono text-xs text-deep-purple">{client.code}</span>
+            <span className="flex flex-wrap items-baseline gap-x-2.5 gap-y-0.5">
+              <span className="font-semibold">{client.name}</span>
+              <span className="font-mono text-xs text-deep-purple">{client.code}</span>
             </span>
           ) : (
             <Missing />
           )}
         </Section>
 
-        <Section label={t('commissions.recap.assetsLabel', { n: form.items.length })} onEdit={() => onGo('assets')}>
+        <Section block label={t('commissions.recap.assetsLabel', { n: form.items.length })} onEdit={() => onGo('assets')}>
           {groups.length === 0 ? (
             <Missing />
           ) : (
-            <ul className="grid gap-2.5 max-h-72 overflow-y-auto pr-1">
+            <ul className="grid gap-3 max-h-80 overflow-y-auto pr-1">
               {groups.map((g) => (
                 <li key={g.key}>
                   <p className="flex justify-between gap-2 font-semibold">
-                    <span>{serviceLabel(g.serviceName)}</span>
+                    <span className="min-w-0 truncate">{serviceLabel(g.serviceName)}</span>
                     <span className="tabular-nums text-ink-soft font-normal">{formatEUR(g.subtotal)}</span>
                   </p>
-                  <ul className="mt-0.5 grid gap-0.5">
+                  <ul className="mt-1.5 grid gap-1.5">
                     {g.rows.map((r) => (
-                      <li key={r.key} className="group flex items-center gap-2 text-ink-soft">
-                        <span className="flex-1 min-w-0">
-                          <span className="text-ink">{r.name || <em>{t('commissions.recap.unnamed')}</em>}</span> · <span className="font-mono text-xs text-deep-purple">{r.code}</span>
-                          {r.qty > 1 && <span className="font-semibold text-ink"> × {r.qty}</span>}
+                      <li key={r.key} className="flex items-center gap-2.5">
+                        <Thumb fileId={r.catalogItemId ? images?.get(r.catalogItemId) : undefined} className="size-11 shrink-0" fit="cover" />
+                        <span className="flex-1 min-w-0 leading-tight">
+                          <span className="block truncate text-ink font-medium">
+                            {r.name || <em>{t('commissions.recap.unnamed')}</em>}
+                            {r.qty > 1 && <span className="font-semibold"> × {r.qty}</span>}
+                          </span>
+                          <span className="font-mono text-xs text-deep-purple">{r.code}</span>
                         </span>
                         <button
                           type="button"
                           aria-label={t('commissions.recap.removeOneAria', { name: r.name })}
                           title={t('commissions.recap.removeOne')}
                           onClick={() => update((f) => ({ items: removeLine(f.items, r.ids[r.ids.length - 1]) }))}
-                          className="grid place-items-center size-7 rounded-full text-ink-soft hover:bg-rose hover:text-rose-ink"
+                          className="grid place-items-center size-8 shrink-0 rounded-full text-ink-soft hover:bg-rose hover:text-rose-ink"
                         >
                           <Minus className="size-3.5" />
                         </button>
@@ -119,7 +129,7 @@ export function Recap({
           )}
         </Section>
 
-        <Section label={t('commissions.deadline')} onEdit={() => onGo('details')}>
+        <Section label={t('commissions.deadline')} onEdit={() => onGo('terms')}>
           {form.deadline && days !== undefined ? (
             <span>
               {formatDateLong(form.deadline.date)} · <span className={days < 0 ? 'text-rose-ink font-semibold' : 'text-ink-soft'}>{dueLabel(days).label}</span>
@@ -128,7 +138,6 @@ export function Recap({
             <span className="text-ink-soft">—</span>
           )}
         </Section>
-        <div className="grid grid-cols-2 gap-3">
           <Section label={t('commissions.rush')}>
             {RUSH_LABEL[form.rush]}
             {price.rush > 0 && <span className="block text-ink-soft">+{price.rushPct}% · {formatEUR(price.rush)}</span>}
@@ -142,7 +151,6 @@ export function Recap({
               t('common.no')
             )}
           </Section>
-        </div>
         <Section label={t('commissions.privacy')}>
           {PRIVACY_LABEL[form.privacy.option]}
           {price.privacy > 0 && <span className="text-ink-soft"> · {formatEUR(price.privacy)}</span>}
@@ -153,7 +161,7 @@ export function Recap({
           </Section>
         )}
 
-        <div className="border-t border-line pt-3">
+        <div className="py-3">
           <dt className="text-[11px] font-bold uppercase tracking-widest text-ink-soft mb-1">{t('commissions.total')}</dt>
           <dd className="grid grid-cols-[1fr_auto] gap-y-0.5 text-ink-soft">
             <span>{t('commissions.recap.base')}</span>
@@ -191,19 +199,35 @@ export function Recap({
   )
 }
 
-function Section({ label, onEdit, children }: { label: string; onEdit?: () => void; children: React.ReactNode }) {
+/** One recap row: label on the left, value on the right (block = value below, full width). */
+function Section({ label, onEdit, block, children }: { label: string; onEdit?: () => void; block?: boolean; children: React.ReactNode }) {
   const { t } = useT()
+  const edit = onEdit && (
+    <button
+      type="button"
+      onClick={onEdit}
+      aria-label={`${t('common.edit')}: ${label}`}
+      title={t('common.edit')}
+      className="grid place-items-center size-8 shrink-0 -my-1 rounded-full text-deep-purple hover:bg-lavender-light"
+    >
+      <Pencil className="size-3.5" />
+    </button>
+  )
+  if (block)
+    return (
+      <div className="py-3">
+        <dt className="flex items-center justify-between gap-2 mb-2 text-[11px] font-bold uppercase tracking-widest text-ink-soft">
+          {label}
+          {edit}
+        </dt>
+        <dd>{children}</dd>
+      </div>
+    )
   return (
-    <div>
-      <dt className="flex items-center justify-between text-[11px] font-bold uppercase tracking-widest text-ink-soft mb-0.5">
-        {label}
-        {onEdit && (
-          <button type="button" onClick={onEdit} className="normal-case tracking-normal font-semibold text-deep-purple hover:underline">
-            {t('common.edit')}
-          </button>
-        )}
-      </dt>
-      <dd>{children}</dd>
+    <div className="grid grid-cols-[6.5rem_minmax(0,1fr)_auto] items-start gap-x-3 py-2.5">
+      <dt className="pt-0.5 text-[11px] font-bold uppercase tracking-widest text-ink-soft leading-tight">{label}</dt>
+      <dd className="min-w-0">{children}</dd>
+      {edit ?? <span className="w-8" />}
     </div>
   )
 }

@@ -30,8 +30,7 @@ export function StepDetails({ form, update, orderId }: StepProps & { orderId?: s
   }
 
   return (
-    <div className="grid 2xl:grid-cols-2 gap-5 items-start">
-      <section className="card p-5 sm:p-6 grid gap-6">
+    <section className="card p-5 sm:p-6 grid gap-6">
         <div>
           <h2 className="text-xl font-semibold">{t('commissions.details.character')}</h2>
           <p className="text-sm text-ink-soft">{t('commissions.details.characterHint')}</p>
@@ -62,17 +61,14 @@ export function StepDetails({ form, update, orderId }: StepProps & { orderId?: s
         <Field label={t('commissions.details.notesLabel')}>
           <Textarea value={form.notes} onChange={(e) => update({ notes: e.target.value })} placeholder={t('commissions.details.notesPlaceholder')} />
         </Field>
-      </section>
-
-      <Terms form={form} update={update} />
-    </div>
+    </section>
   )
 }
 
 const RUSH_LEVELS: RushLevel[] = ['standard', 'week', 'express']
 const PRIVACY_OPTIONS: PrivacyOption[] = ['public', 'final_only', 'nda', 'other']
 
-function Terms({ form, update }: StepProps) {
+export function Terms({ form, update }: StepProps) {
   const { t, tp } = useT()
   const profile = useLiveQuery(() => getArtistProfile(), [])
   const tz = form.deadline?.tz ?? profile?.timezone ?? 'UTC'

@@ -6,7 +6,7 @@ import { migrateTablesToV3, type Tables } from './migrate'
 export const BACKUP_FORMAT = 'checkyart-backup'
 /** v2 = app 2.0 data model (schema v3). v1 backups are migrated on import. */
 export const BACKUP_FORMAT_VERSION = 2
-export const APP_VERSION = '2.4.0'
+export const APP_VERSION = '2.5.0'
 
 export interface BackupFileEntry extends Omit<StoredFile, 'blob'> {
   data: string // base64

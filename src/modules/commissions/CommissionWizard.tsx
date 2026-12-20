@@ -17,7 +17,7 @@ import { Stepper } from './Stepper'
 import { StepClient } from './StepClient'
 import { StepAssets } from './StepAssets'
 import { StepPlatforms } from './StepPlatforms'
-import { StepDetails } from './StepDetails'
+import { StepDetails, Terms } from './StepDetails'
 import { useOrderDraft } from './useOrderDraft'
 
 /**
@@ -120,13 +120,22 @@ export function CommissionWizard() {
           {step === 'assets' && <StepAssets form={form} update={update} />}
           {step === 'platforms' && <StepPlatforms form={form} update={update} />}
           {step === 'details' && <StepDetails form={form} update={update} orderId={orderId} />}
-          {step === 'review' && (
-            <Review form={form} issues={issues} onGo={go} busy={busy} onSave={() => save(false)} onSaveAndTemplate={() => save(true)} />
+          {step === 'terms' && (
+            <>
+              <Terms form={form} update={update} />
+              <Review form={form} issues={issues} onGo={go} busy={busy} onSave={() => save(false)} onSaveAndTemplate={() => save(true)} />
+            </>
           )}
 
           <div className="flex items-center justify-between gap-3">
-            <Button variant="ghost" icon={<ArrowLeft className="size-4" />} disabled={i === 0} onClick={() => go(STEPS[i - 1].key)}>
-              {t('common.back')}
+            <Button
+              variant="ghost"
+              icon={<ArrowLeft className="size-4" />}
+              onClick={() =>
+                i > 0 ? go(STEPS[i - 1].key) : navigate(order && order.status !== 'draft' ? `/commissions/${order.id}` : '/commissions')
+              }
+            >
+              {i > 0 ? t('common.back') : t('commissions.detail.backToList')}
             </Button>
             {i < STEPS.length - 1 && (
               <Button onClick={() => go(STEPS[i + 1].key)} disabled={step === 'client' && !form.clientId}>
