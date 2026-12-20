@@ -75,7 +75,7 @@ export type CatalogStatus = 'active' | 'archived'
 
 /** A design in the catalog (e.g. "Eating" YSU001). Linked to services via `Service.catalogItemIds`. */
 export interface CatalogItem extends BaseRecord {
-  /** Stable, globally unique; never changes when prefix/service change. */
+  /** Globally unique. Since 2.4.0 a service prefix change re-codes its assets (db/recode.ts). */
   code: string
   assetType: AssetType
   name: string

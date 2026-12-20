@@ -178,31 +178,6 @@ export const STATUS_TONE: Record<ServiceStatus, string> = {
   archived: 'bg-canvas text-ink-soft',
 }
 
-const EDITABLE: ServiceStatus[] = ['open', 'closed', 'draft']
-
-/** Segmented Open / Closed / Draft control (direct change). */
-export function StatusSwitch({ value, onChange, compact }: { value: ServiceStatus; onChange: (s: ServiceStatus) => void; compact?: boolean }) {
-  const { t } = useT()
-  return (
-    <div role="radiogroup" aria-label={t('catalog.parts.serviceStatus')} className="inline-flex rounded-full bg-canvas border border-line p-0.5">
-      {EDITABLE.map((s) => (
-        <button
-          key={s}
-          type="button"
-          role="radio"
-          aria-checked={value === s}
-          onClick={() => value !== s && onChange(s)}
-          className={`rounded-full ${compact ? 'px-2.5 min-h-10 text-xs' : 'px-3.5 min-h-10 text-sm'} font-semibold transition-colors ${
-            value === s ? `${STATUS_TONE[s]} shadow-sm` : 'text-ink-soft hover:text-ink'
-          }`}
-        >
-          {SERVICE_STATUS_LABEL[s]}
-        </button>
-      ))}
-    </div>
-  )
-}
-
 /* ---------------- Cover with graphic fallback ---------------- */
 
 const FALLBACK_TONES = ['from-lavender to-sky', 'from-peach to-rose', 'from-mint to-sky', 'from-butter to-peach', 'from-lavender to-rose']

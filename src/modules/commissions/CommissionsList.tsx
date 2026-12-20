@@ -1,11 +1,11 @@
-import { useMemo, useState } from 'react'
+import { useMemo, useState, type ReactNode } from 'react'
 import { serviceLabel } from '@/lib/serviceName'
 import { useT } from '@/i18n'
 import { formatEUR } from '@/lib/pricing'
 import { daysRemaining, dueLabel } from '@/lib/time'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ClipboardList, Plus } from 'lucide-react'
+import { ArrowDown, ArrowUp, ClipboardList, Plus } from 'lucide-react'
 import { db } from '@/db/db'
 import {
   ACTIVE_STATUSES,
@@ -20,6 +20,11 @@ import { Button } from '@/ui/Button'
 import { SearchInput } from '@/ui/Field'
 import { EmptyState, StatusPill, Tabs, Tag, Thumb } from '@/ui/misc'
 import { PageHeader } from '@/ui/PageHeader'
+import { DEFAULT_DIR, sortRows, type SortDir, type SortKey } from './listSort'
+
+/** One shared grid template for header + rows: reduced set from md, full set from xl. */
+const GRID =
+  'md:grid-cols-[5.5rem_minmax(0,1fr)_5rem_8.5rem_6.5rem] xl:grid-cols-[6rem_minmax(0,1.2fr)_minmax(0,1fr)_3.5rem_minmax(0,0.8fr)_5.5rem_9rem_7rem]'
 
 type Filter = 'all' | 'pending' | 'active' | 'completed' | 'archived'
 const FILTER_STATUSES: Record<Exclude<Filter, 'all'>, OrderStatus[]> = {
@@ -43,9 +48,10 @@ export function useOrderThumbs(orders: Order[] | undefined) {
 }
 
 export function CommissionsList() {
-  const { t, tp } = useT()
+  const { t } = useT()
   const [filter, setFilter] = useState<Filter>('all')
   const [q, setQ] = useState('')
+  const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: 'updated', dir: 'desc' })
   const orders = useLiveQuery(() => db.orders.orderBy('updatedAt').reverse().toArray(), [])
   const clients = useLiveQuery(async () => new Map((await db.clients.toArray()).map((c) => [c.id, c])), [])
   const thumbs = useOrderThumbs(orders)
@@ -60,13 +66,59 @@ export function CommissionsList() {
     return c
   }, [orders])
 
-  const shown = (orders ?? []).filter((o) => {
+  const filtered = (orders ?? []).filter((o) => {
     if (filter === 'all' ? o.status === 'archived' : !FILTER_STATUSES[filter].includes(o.status)) return false
     if (!q.trim()) return true
     const c = clients?.get(o.clientId)
     const hay = `${o.code} ${c?.name ?? ''} ${c?.code ?? ''} ${o.items.map((i) => i.name).join(' ')}`
     return hay.toLowerCase().includes(q.trim().toLowerCase())
   })
+  const sorted = useMemo(
+    () =>
+      sortRows(
+        filtered.map((o) => ({
+          o,
+          code: o.code,
+          clientName: clients?.get(o.clientId)?.name ?? '',
+          total: o.totalPrice ?? 0,
+          deadline: o.deadline?.date,
+          createdAt: o.createdAt,
+          updatedAt: o.updatedAt,
+        })),
+        sort.key,
+        sort.dir,
+      ).map((r) => r.o),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [orders, clients, filter, q, sort],
+  )
+
+  const toggleSort = (key: SortKey) =>
+    setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: DEFAULT_DIR[key] }))
+
+  const header = (children: ReactNode, className = '') => (
+    <span className={`min-w-0 truncate text-xs font-bold uppercase tracking-[0.12em] text-ink-soft ${className}`}>{children}</span>
+  )
+  const sortHeader = (k: SortKey, label: string, right?: boolean) => {
+    const active = sort.key === k
+    const Icon = sort.dir === 'asc' ? ArrowUp : ArrowDown
+    return (
+      <span
+        key={k}
+        className={`min-w-0 ${right ? 'text-right' : ''}`}
+        aria-sort={active ? (sort.dir === 'asc' ? 'ascending' : 'descending') : 'none'}
+      >
+        <button
+          type="button"
+          onClick={() => toggleSort(k)}
+          aria-label={t('commissions.list.sortBy', { col: label })}
+          className={`inline-flex max-w-full items-center gap-1 text-xs font-bold uppercase tracking-[0.12em] hover:text-ink ${active ? 'text-ink' : 'text-ink-soft'}`}
+        >
+          <span className="truncate">{label}</span>
+          {active && <Icon className="size-3 shrink-0" aria-hidden />}
+        </button>
+      </span>
+    )
+  }
 
   return (
     <>
@@ -106,48 +158,87 @@ export function CommissionsList() {
             </Link>
           }
         />
-      ) : shown.length === 0 ? (
+      ) : filtered.length === 0 ? (
         <p className="text-sm text-ink-soft card p-6">{t('commissions.list.noMatch')}</p>
       ) : (
-        <ul className="grid gap-2.5">
-          {shown.map((o) => {
-            const c = clients?.get(o.clientId)
-            return (
-              <li key={o.id}>
-                <Link
-                  to={o.status === 'draft' ? `/commissions/${o.id}/edit` : `/commissions/${o.id}`}
-                  className="card flex items-center gap-4 p-3 pr-4 hover:border-soft-purple transition-colors"
-                >
-                  <Thumb fileId={thumbs?.get(o.id)} className="size-14" fit="cover" />
-                  <div className="min-w-0 flex-1 grid sm:grid-cols-[1.3fr_1fr_auto] gap-x-4 gap-y-1 items-center">
-                    <div className="min-w-0">
-                      <p className="font-semibold">{c?.name ?? t('commissions.list.clientRemoved')}</p>
-                      <p className="text-xs text-ink-soft">
-                        <span className="font-mono text-deep-purple">{o.code}</span> · {formatDate(o.createdAt)}
-                      </p>
-                    </div>
-                    <div className="text-sm text-ink-soft">
-                      <p>
-                        {[...new Set(o.items.map((i) => serviceLabel(i.serviceName)))].join(' + ') || '—'}
-                      </p>
-                      <p className="text-xs">
-                        {tp('commissions.assetCount', o.items.length)} · {formatEUR(o.totalPrice)}
-                        {o.platforms.length > 0 && ` · ${o.platforms.map((p) => PLATFORM_LABEL[p]).join(', ')}`}
-                      </p>
-                      {(o.deadline || o.rush !== 'standard') && (
-                        <p className="mt-1 flex flex-wrap gap-1">
-                          {o.deadline && !['completed', 'delivered', 'archived'].includes(o.status) && <Tag tone={daysRemaining(o.deadline) < 0 ? 'rose' : daysRemaining(o.deadline) <= 7 ? 'butter' : 'plain'}>{dueLabel(daysRemaining(o.deadline)).label}</Tag>}
-                          {o.rush && o.rush !== 'standard' && <Tag tone="peach">{t('commissions.rush')}</Tag>}
+        <div className="card overflow-hidden">
+          <div className={`hidden md:grid ${GRID} gap-x-3 xl:gap-x-5 items-center px-4 py-2.5 border-b border-line`}>
+            {sortHeader('code', t('commissions.list.col.code'))}
+            {sortHeader('client', t('commissions.list.col.client'))}
+            {header(t('commissions.list.col.services'), "hidden xl:block")}
+            {header(t('commissions.list.col.assets'), "hidden xl:block text-center")}
+            {header(t('commissions.list.col.platforms'), "hidden xl:block")}
+            {sortHeader('total', t('commissions.list.col.total'), true)}
+            {sortHeader('deadline', t('commissions.list.col.deadline'))}
+            {header(t('commissions.list.col.status'))}
+          </div>
+          <ul className="divide-y divide-line">
+            {sorted.map((o) => {
+              const c = clients?.get(o.clientId)
+              const clientName = c?.name ?? t('commissions.list.clientRemoved')
+              const services = [...new Set(o.items.map((i) => serviceLabel(i.serviceName)))].join(' + ') || '—'
+              const platforms = o.platforms.map((p) => PLATFORM_LABEL[p]).join(', ') || '—'
+              const open = !['completed', 'delivered', 'archived'].includes(o.status)
+              const days = o.deadline ? daysRemaining(o.deadline) : 0
+              const rush = !!o.rush && o.rush !== 'standard'
+              const dueTag =
+                o.deadline && open ? (
+                  <Tag tone={days < 0 ? 'rose' : days <= 7 ? 'butter' : 'plain'}>{dueLabel(days).label}</Tag>
+                ) : null
+              const rushTag = rush ? <Tag tone="peach">{t('commissions.rush')}</Tag> : null
+              return (
+                <li key={o.id}>
+                  <Link
+                    to={o.status === 'draft' ? `/commissions/${o.id}/edit` : `/commissions/${o.id}`}
+                    className="block px-4 py-3 hover:bg-lavender-light transition-colors"
+                  >
+                    {/* Below md: compact two-line row */}
+                    <div className="md:hidden flex items-center gap-3">
+                      <Thumb fileId={thumbs?.get(o.id)} className="size-9 shrink-0" fit="cover" />
+                      <div className="min-w-0 flex-1">
+                        <p className="font-semibold truncate">{clientName}</p>
+                        <p className="text-xs text-ink-soft truncate">
+                          <span className="font-mono text-deep-purple">{o.code}</span> · {formatEUR(o.totalPrice)}
+                          {o.deadline ? ` · ${formatDate(`${o.deadline.date}T12:00:00`)}` : ''}
                         </p>
-                      )}
+                      </div>
+                      <div className="flex flex-col items-end gap-1 shrink-0">
+                        <StatusPill status={o.status} />
+                        {(dueTag || rushTag) && <span className="flex gap-1">{dueTag}{rushTag}</span>}
+                      </div>
                     </div>
-                    <StatusPill status={o.status} />
-                  </div>
-                </Link>
-              </li>
-            )
-          })}
-        </ul>
+                    {/* From md: table row */}
+                    <div className={`hidden md:grid ${GRID} gap-x-3 xl:gap-x-5 items-center`}>
+                      <div className="min-w-0">
+                        <p className="font-mono text-deep-purple truncate">{o.code}</p>
+                        <p className="text-xs text-ink-soft truncate">{formatDate(o.createdAt)}</p>
+                      </div>
+                      <div className="min-w-0 flex items-center gap-2.5">
+                        <Thumb fileId={thumbs?.get(o.id)} className="size-9 shrink-0" fit="cover" />
+                        <span className="font-semibold truncate" title={clientName}>{clientName}</span>
+                      </div>
+                      <p className="hidden xl:block min-w-0 truncate text-sm text-ink-soft" title={services}>{services}</p>
+                      <p className="hidden xl:block text-center text-sm tabular-nums">{o.items.length}</p>
+                      <p className="hidden xl:block min-w-0 truncate text-sm text-ink-soft" title={platforms}>{platforms}</p>
+                      <p className="text-right tabular-nums font-semibold">{formatEUR(o.totalPrice)}</p>
+                      <div className="min-w-0 text-sm">
+                        {o.deadline || rush ? (
+                          <div className="flex flex-col items-start gap-1">
+                            {o.deadline && <span className="tabular-nums">{formatDate(`${o.deadline.date}T12:00:00`)}</span>}
+                            {(dueTag || rushTag) && <span className="flex flex-wrap gap-1">{dueTag}{rushTag}</span>}
+                          </div>
+                        ) : (
+                          <span className="text-ink-soft">—</span>
+                        )}
+                      </div>
+                      <div><StatusPill status={o.status} /></div>
+                    </div>
+                  </Link>
+                </li>
+              )
+            })}
+          </ul>
+        </div>
       )}
     </>
   )
