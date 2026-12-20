@@ -306,7 +306,7 @@ function FreeLines({ form, update, service, compact }: StepProps & { service: Se
             <option value="badge">Badge</option>
           </select>
         )}
-        <button type="submit" className="inline-flex items-center gap-1.5 h-11 px-4 rounded-full bg-lavender text-deep-purple font-semibold text-sm hover:bg-soft-purple hover:text-on-accent">
+        <button type="submit" className="inline-flex items-center gap-1.5 h-11 px-4 rounded-full bg-lavender text-deep-purple font-semibold text-sm hover:bg-deep-purple hover:text-on-accent">
           <Plus className="size-4" /> Aggiungi
         </button>
       </form>

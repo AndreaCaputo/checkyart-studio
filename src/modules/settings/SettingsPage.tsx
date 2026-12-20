@@ -279,8 +279,8 @@ export function SettingsPage() {
     <>
       <PageHeader eyebrow="Settings" title="Dati & impostazioni" description="Profilo, regole di prezzo, backup e configurazione dell'app." />
       <div className="grid lg:grid-cols-2 gap-4 items-start">
-        <ArtistProfileSection />
         <AppearanceSection />
+        <ArtistProfileSection />
         <PricingRulesSection />
         <BackupSection />
         <StorageSection />
