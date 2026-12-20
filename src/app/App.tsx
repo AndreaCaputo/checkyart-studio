@@ -14,6 +14,7 @@ import { SlicerModule } from '@/modules/slicer'
 import { ExportModule } from '@/modules/export'
 import { PreviewModule } from '@/modules/preview'
 import { ToastProvider } from '@/ui/Toast'
+import { useThemeSync } from './theme'
 
 /**
  * Route map (query params are the contract between modules):
@@ -28,6 +29,7 @@ import { ToastProvider } from '@/ui/Toast'
  *   /toolbox/preview?set=ID        Preview Generator (?order=ID also accepted)
  */
 export function App() {
+  useThemeSync()
   return (
     <ToastProvider>
       <UpdatePrompt />

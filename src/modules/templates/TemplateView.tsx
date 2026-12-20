@@ -81,7 +81,7 @@ export function TemplateView({ id }: { id: string }) {
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <section className="card grid gap-4 p-4 sm:p-6">
           {url ? (
-            <img src={url} alt={`Template ${t.code}`} className="w-full rounded-xl shadow-[0_10px_40px_-18px_rgb(117_100_168/0.6)]" />
+            <img src={url} alt={`Template ${t.code}`} className="w-full rounded-xl shadow-[0_10px_40px_-18px_color-mix(in_srgb,var(--color-glow)_60%,transparent)]" />
           ) : (
             <div className="grid aspect-[4/3] place-items-center rounded-xl bg-lavender-light p-6 text-center text-sm text-ink-soft">
               {t.pngFileId ? 'Carico il PNG…' : 'Il PNG di questo template non è stato salvato. Rigeneralo dalla geometria salvata.'}

@@ -46,7 +46,7 @@ export function TemplatePreview({ data }: { data: RenderData | null }) {
   return (
     <div ref={wrap} className="w-full">
       {data && data.canvasWidth > 0 ? (
-        <canvas ref={canvas} className="block w-full rounded-xl shadow-[0_10px_40px_-18px_rgb(117_100_168/0.6)]" aria-label="Anteprima template" />
+        <canvas ref={canvas} className="block w-full rounded-xl shadow-[0_10px_40px_-18px_color-mix(in_srgb,var(--color-glow)_60%,transparent)]" aria-label="Anteprima template" />
       ) : (
         <div className="grid aspect-[4/3] place-items-center rounded-xl bg-lavender-light text-sm text-ink-soft">Nessuna anteprima</div>
       )}

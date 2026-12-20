@@ -4,14 +4,16 @@
  * text in ink tokens (never series color), hover tooltip per mark, table view.
  * Palette (validated, light surface #fff, all-pairs): #2e9b74 · #7564a8 · #d99a1e
  * (#d99a1e < 3:1 → always shipped with visible labels/counts).
+ * primary/progress follow the colour theme (CSS variables); done/waiting are semantic
+ * and stay fixed in every theme.
  */
 import { useState, type ReactNode } from 'react'
 
 export const SERIES = {
-  primary: '#7564a8', // deep purple
-  primaryMuted: '#d8d4fa', // out-of-period bars (lavender)
+  primary: 'var(--color-deep-purple)', // theme accent
+  primaryMuted: 'var(--color-lavender)', // out-of-period bars (accent tint)
   done: '#2e9b74',
-  progress: '#7564a8',
+  progress: 'var(--color-deep-purple)',
   waiting: '#d99a1e',
 } as const
 
@@ -56,7 +58,7 @@ export function ColumnChart({ data, height = 180, ariaLabel }: { data: ColumnDat
           {ticks.map((t) => (
             <div
               key={t}
-              className={`absolute inset-x-0 h-px ${t === 0 ? 'bg-[#c2c2c2]' : 'bg-line'}`}
+              className={`absolute inset-x-0 h-px ${t === 0 ? 'bg-chart-axis' : 'bg-line'}`}
               style={{ top: height - (t / max) * height }}
             />
           ))}

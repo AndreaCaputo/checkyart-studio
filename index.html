@@ -11,6 +11,13 @@
     <link rel="icon" type="image/svg+xml" href="./favicon.svg" />
     <link rel="apple-touch-icon" href="./apple-touch-icon.png" />
     <title>Checkyart Studio</title>
+    <script>
+      // Apply the saved colour theme before first paint (mirror of the Dexie setting, see src/app/theme.ts).
+      try {
+        var t = localStorage.getItem('checkyart.theme')
+        if (t && /^[a-z]+$/.test(t)) document.documentElement.setAttribute('data-theme', t)
+      } catch (e) {}
+    </script>
   </head>
   <body>
     <div id="root"></div>

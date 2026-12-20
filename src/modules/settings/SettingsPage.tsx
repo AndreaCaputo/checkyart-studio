@@ -6,6 +6,7 @@ import { Download, Upload, HardDrive, Hash, Info, ShieldCheck, Palette, LayoutGr
 import { PaletteLibrary } from './PaletteLibrary'
 import { Section } from './Section'
 import { ArtistProfileSection, PricingRulesSection } from './ProfileSettings'
+import { AppearanceSection } from './AppearanceSection'
 import { TemplatePresetsManager } from '@/modules/templates/TemplatePresetsManager'
 import { ExportFormatsManager } from '@/modules/export/ExportFormatsManager'
 import {
@@ -279,6 +280,7 @@ export function SettingsPage() {
       <PageHeader eyebrow="Settings" title="Dati & impostazioni" description="Profilo, regole di prezzo, backup e configurazione dell'app." />
       <div className="grid lg:grid-cols-2 gap-4 items-start">
         <ArtistProfileSection />
+        <AppearanceSection />
         <PricingRulesSection />
         <BackupSection />
         <StorageSection />
