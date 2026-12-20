@@ -1,4 +1,5 @@
 import type { Client, ClientLinks } from '@/db/types'
+import { locale, t } from '@/i18n'
 
 export type ClientFilter = 'active' | 'archived'
 
@@ -23,7 +24,10 @@ const HOST_KINDS: [RegExp, LinkKind][] = [
 
 export const KIND_LABEL: Record<LinkKind, string> = {
   vgen: 'VGen', twitch: 'Twitch', instagram: 'Instagram', x: 'X', twitter: 'X', youtube: 'YouTube',
-  tiktok: 'TikTok', bluesky: 'Bluesky', discord: 'Discord', kofi: 'Ko-fi', patreon: 'Patreon', other: 'Link',
+  tiktok: 'TikTok', bluesky: 'Bluesky', discord: 'Discord', kofi: 'Ko-fi', patreon: 'Patreon',
+  get other() {
+    return t('clients.link.other')
+  },
 }
 
 const PLATFORM_BASE: Record<'vgen' | 'twitch' | 'instagram', string> = {
@@ -133,20 +137,18 @@ export type ClientErrors = Partial<Record<'name' | 'vgen' | 'twitch' | 'instagra
 }
 
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/
-const URL_ERR = 'Link non valido'
-
 export function validateClient(v: ClientFormValues): ClientErrors {
   const e: ClientErrors = {}
-  if (!v.name.trim()) e.name = 'Nome o handle obbligatorio'
+  if (!v.name.trim()) e.name = t('clients.validation.nameRequired')
   for (const k of ['vgen', 'twitch', 'instagram'] as const) {
-    if (normalizePlatformUrl(k, v[k]) === null) e[k] = URL_ERR
+    if (normalizePlatformUrl(k, v[k]) === null) e[k] = t('clients.validation.invalidLink')
   }
   const other: Record<number, string> = {}
   v.other.forEach((u, i) => {
-    if (normalizeUrl(u) === null) other[i] = URL_ERR
+    if (normalizeUrl(u) === null) other[i] = t('clients.validation.invalidLink')
   })
   if (Object.keys(other).length) e.other = other
-  if (v.email.trim() && !EMAIL_RE.test(v.email.trim())) e.email = 'Formato email non valido'
+  if (v.email.trim() && !EMAIL_RE.test(v.email.trim())) e.email = t('clients.validation.invalidEmail')
   return e
 }
 
@@ -222,7 +224,7 @@ export function filterClients(list: Client[], query: string, filter: ClientFilte
 export function formatDate(iso?: string): string {
   if (!iso) return '—'
   const d = new Date(iso)
-  return isNaN(d.getTime()) ? '—' : d.toLocaleDateString('it-IT', { day: '2-digit', month: 'short', year: 'numeric' })
+  return isNaN(d.getTime()) ? '—' : d.toLocaleDateString(locale(),{ day: '2-digit', month: 'short', year: 'numeric' })
 }
 
 export interface OrderStat {

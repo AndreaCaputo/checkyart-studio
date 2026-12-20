@@ -1,3 +1,4 @@
+import { useT } from '@/i18n'
 import type { InputHTMLAttributes, ReactNode, SelectHTMLAttributes, TextareaHTMLAttributes } from 'react'
 
 export const inputClass =
@@ -85,7 +86,7 @@ export function Checkbox({
 export function SearchInput({
   value,
   onChange,
-  placeholder = 'Cerca…',
+  placeholder,
   className = '',
 }: {
   value: string
@@ -93,6 +94,7 @@ export function SearchInput({
   placeholder?: string
   className?: string
 }) {
+  const { t } = useT()
   return (
     <div className={`relative ${className}`}>
       <svg
@@ -110,7 +112,7 @@ export function SearchInput({
         type="search"
         value={value}
         onChange={(e) => onChange(e.target.value)}
-        placeholder={placeholder}
+        placeholder={placeholder ?? t('common.search')}
         className={`${inputClass} h-11 pl-9`}
       />
     </div>

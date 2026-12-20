@@ -1,3 +1,4 @@
+import { getLang, t, type Lang } from '@/i18n'
 /**
  * Slicer engine: Web Worker + OffscreenCanvas when available, main-thread fallback
  * otherwise (yielding between cells so the UI keeps painting progress).
@@ -32,11 +33,11 @@ class WorkerEngine implements SlicerEngine {
       if (!p) return
       if (m.type === 'cell') return p.onCell?.(m)
       this.pending.delete(m.reqId)
-      if (m.type === 'error') p.reject(new Error(m.message))
+      if (m.type === 'error') p.reject(new Error(m.message === 'no-image-loaded' ? t('data.worker.noImage') : m.message))
       else p.resolve(m)
     }
     worker.onerror = (e) => {
-      const err = new Error(e.message || 'Errore nel worker')
+      const err = new Error(e.message || t('data.worker.generic'))
       for (const p of this.pending.values()) p.reject(err)
       this.pending.clear()
     }
@@ -45,12 +46,12 @@ class WorkerEngine implements SlicerEngine {
     const reqId = ++this.seq
     return new Promise((resolve, reject) => {
       this.pending.set(reqId, { resolve, reject, onCell })
-      this.worker.postMessage({ ...req, reqId } as SlicerRequest)
+      this.worker.postMessage({ ...req, reqId, lang: getLang() } as SlicerRequest & { lang: Lang })
     })
   }
   async load(blob: Blob) {
     const m = await this.send({ type: 'load', blob })
-    if (m.type !== 'loaded') throw new Error('Risposta inattesa')
+    if (m.type !== 'loaded') throw new Error(t('data.worker.unexpected'))
     return { width: m.width, height: m.height }
   }
   async sample(rects: Rect[]) {
@@ -100,7 +101,7 @@ class MainEngine implements SlicerEngine {
     return this.size
   }
   private need(): ImageSource {
-    if (!this.src) throw new Error('Nessuna immagine caricata')
+    if (!this.src) throw new Error(t('data.worker.noImage'))
     return this.src
   }
   async sample(rects: Rect[]) {
@@ -145,7 +146,7 @@ export async function createSlicerEngine(blob: Blob): Promise<{ engine: SlicerEn
       engine = new WorkerEngine(w)
       const size = await Promise.race([
         engine.load(blob),
-        new Promise<never>((_, rej) => setTimeout(() => rej(new Error('timeout worker')), 20000)),
+        new Promise<never>((_, rej) => setTimeout(() => rej(new Error(t('data.worker.timeout'))), 20000)),
       ])
       return { engine, ...size }
     } catch {

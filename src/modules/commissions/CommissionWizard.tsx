@@ -2,6 +2,7 @@ import { useMemo, useState } from 'react'
 import { useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowLeft, ArrowRight, CheckCircle2, ChevronUp, Sparkles, Trash2 } from 'lucide-react'
+import { useT } from '@/i18n'
 import { ordersRepo } from '@/db/repos'
 import { getExportSpecs } from '@/modules/export/platformSpecs'
 import { formatEUR, priceOrder } from '@/lib/pricing'
@@ -25,6 +26,7 @@ import { useOrderDraft } from './useOrderDraft'
  * URL (?step=) and the draft autosaves, so refresh/back never lose anything.
  */
 export function CommissionWizard() {
+  const { t, tp } = useT()
   const { id } = useParams()
   const [params, setParams] = useSearchParams()
   const navigate = useNavigate()
@@ -39,7 +41,7 @@ export function CommissionWizard() {
   const options = useMemo(() => (form && specs ? platformOptions(form.items, specs) : []), [form, specs])
   const issues = form ? validateOrder(form, specs ? options : undefined) : []
 
-  if (!form) return <p className="text-ink-soft">Caricamento…</p>
+  if (!form) return <p className="text-ink-soft">{t('common.loading')}</p>
 
   const go = (k: StepKey) => {
     setSheet(false)
@@ -68,13 +70,13 @@ export function CommissionWizard() {
     setBusy(true)
     try {
       const savedId = await flush()
-      if (!savedId) throw new Error('Commissione non salvata')
+      if (!savedId) throw new Error(t('commissions.wizard.notSaved'))
       const o = await ordersRepo.get(savedId)
       if (o?.status === 'draft') await ordersRepo.setStatus(savedId, 'pending')
-      toast(`Commissione ${o?.code ?? ''} salvata.`)
+      toast(t('commissions.wizard.saved', { code: o?.code ?? '' }))
       navigate(thenTemplate ? `/toolbox/template?order=${savedId}` : `/commissions/${savedId}`)
     } catch (e) {
-      toast(`Salvataggio non riuscito: ${(e as Error).message}`, 'error')
+      toast(t('commissions.wizard.saveFailed', { message: (e as Error).message }), 'error')
     } finally {
       setBusy(false)
     }
@@ -99,12 +101,12 @@ export function CommissionWizard() {
   return (
     <>
       <PageHeader
-        eyebrow={order ? `Commissions · ${order.code}` : 'Commissions'}
-        title={id ? 'Edit Commission' : 'New Commission'}
+        eyebrow={order ? t('commissions.wizard.eyebrowCode', { code: order.code }) : t('commissions.eyebrow')}
+        title={id ? t('commissions.wizard.edit') : t('commissions.new')}
         actions={
           order?.status === 'draft' && (
             <Button variant="ghost" icon={<Trash2 className="size-4" />} onClick={() => setConfirmDelete(true)}>
-              Elimina bozza
+              {t('commissions.deleteDraft')}
             </Button>
           )
         }
@@ -124,7 +126,7 @@ export function CommissionWizard() {
 
           <div className="flex items-center justify-between gap-3">
             <Button variant="ghost" icon={<ArrowLeft className="size-4" />} disabled={i === 0} onClick={() => go(STEPS[i - 1].key)}>
-              Indietro
+              {t('common.back')}
             </Button>
             {i < STEPS.length - 1 && (
               <Button onClick={() => go(STEPS[i + 1].key)} disabled={step === 'client' && !form.clientId}>
@@ -147,7 +149,7 @@ export function CommissionWizard() {
           className="w-full card flex items-center justify-between gap-3 px-4 h-14 bg-deep-purple text-white border-deep-purple"
         >
           <span className="text-sm font-semibold">
-            Recap · {form.items.length} asset · {formatEUR(total)}
+            {t('commissions.wizard.recapBar', { assets: tp('commissions.assetCount', form.items.length), total: formatEUR(total) })}
           </span>
           <ChevronUp className={`size-5 transition-transform ${sheet ? 'rotate-180' : ''}`} />
         </button>
@@ -155,17 +157,17 @@ export function CommissionWizard() {
 
       <ConfirmDialog
         open={confirmDelete}
-        title="Eliminare questa bozza?"
+        title={t('commissions.deleteDraft.title')}
         danger
-        confirmLabel="Elimina"
+        confirmLabel={t('common.delete')}
         onCancel={() => setConfirmDelete(false)}
         onConfirm={async () => {
           if (orderId) await ordersRepo.deleteDraft(orderId)
-          toast('Bozza eliminata.')
+          toast(t('commissions.deleteDraft.done'))
           navigate('/commissions')
         }}
       >
-        <p>La bozza e le sue reference verranno eliminate definitivamente.</p>
+        <p>{t('commissions.wizard.draftDeleteBody')}</p>
       </ConfirmDialog>
     </>
   )
@@ -186,11 +188,12 @@ function Review({
   onSave: () => void
   onSaveAndTemplate: () => void
 }) {
+  const { t } = useT()
   return (
     <section className="card p-5 sm:p-6 grid gap-5">
       <div>
-        <h2 className="text-xl font-semibold">Review</h2>
-        <p className="text-sm text-ink-soft">Controlla il recap, poi salva la commissione o crea subito il template per Procreate.</p>
+        <h2 className="text-xl font-semibold">{t('commissions.step.review')}</h2>
+        <p className="text-sm text-ink-soft">{t('commissions.wizard.reviewHint')}</p>
       </div>
       {issues.length ? (
         <ul className="grid gap-2">
@@ -198,21 +201,21 @@ function Review({
             <li key={x.message} className="flex flex-wrap items-center justify-between gap-2 rounded-2xl bg-butter/60 px-4 py-3 text-sm text-butter-ink">
               {x.message}
               <Button size="sm" variant="ghost" onClick={() => onGo(x.step)}>
-                Vai a {STEPS.find((s) => s.key === x.step)?.label}
+                {t('commissions.wizard.goTo', { step: STEPS.find((s) => s.key === x.step)?.label ?? '' })}
               </Button>
             </li>
           ))}
         </ul>
       ) : (
         <p className="flex items-center gap-2 rounded-2xl bg-mint/70 px-4 py-3 text-sm text-mint-ink font-semibold">
-          <CheckCircle2 className="size-5" /> Tutto pronto.
+          <CheckCircle2 className="size-5" /> {t('commissions.wizard.allReady')}
         </p>
       )}
       {(form.palette.length > 0 || form.referenceFileIds.length > 0 || form.notes) && (
         <div className="grid sm:grid-cols-2 gap-4">
           {form.palette.length > 0 && (
             <div>
-              <h3 className="text-sm font-semibold mb-2">Palette</h3>
+              <h3 className="text-sm font-semibold mb-2">{t('commissions.paletteLabel')}</h3>
               <ul className="flex flex-wrap gap-2">
                 {form.palette.map((c) => (
                   <li key={c.id} className="flex items-center gap-1.5 rounded-full bg-canvas pr-2.5 text-xs">
@@ -224,7 +227,7 @@ function Review({
           )}
           {form.referenceFileIds.length > 0 && (
             <div>
-              <h3 className="text-sm font-semibold mb-2">Reference</h3>
+              <h3 className="text-sm font-semibold mb-2">{t('commissions.reference')}</h3>
               <div className="flex flex-wrap gap-2">
                 {form.referenceFileIds.map((id) => (
                   <Thumb key={id} fileId={id} className="size-16" fit="cover" />
@@ -234,7 +237,7 @@ function Review({
           )}
           {form.notes && (
             <div className="sm:col-span-2">
-              <h3 className="text-sm font-semibold mb-1">Note</h3>
+              <h3 className="text-sm font-semibold mb-1">{t('common.notes')}</h3>
               <p className="text-sm text-ink-soft whitespace-pre-line">{form.notes}</p>
             </div>
           )}
@@ -242,10 +245,10 @@ function Review({
       )}
       <div className="flex flex-wrap gap-2">
         <Button size="lg" icon={<Sparkles className="size-4" />} disabled={issues.length > 0 || busy} onClick={onSaveAndTemplate}>
-          SAVE &amp; CREATE TEMPLATE
+          {t('commissions.saveAndTemplate')}
         </Button>
         <Button size="lg" variant="secondary" disabled={issues.length > 0 || busy} onClick={onSave}>
-          Salva commissione
+          {t('commissions.saveCommission')}
         </Button>
       </div>
     </section>

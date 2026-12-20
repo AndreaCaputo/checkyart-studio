@@ -1,4 +1,5 @@
 /** Persist a service together with its ordered linked designs (existing + new uploads). */
+import { t } from '@/i18n'
 import { validatePrefix } from '@/db/codes'
 import { deleteFiles, saveFile } from '@/db/files'
 import { catalogRepo, isFileReferenced, servicesRepo, type NewServiceData } from '@/db/repos'
@@ -22,7 +23,7 @@ export interface ServiceSaveInput {
  */
 export async function saveServiceWithDesigns(input: ServiceSaveInput): Promise<{ id: UUID; created: UUID[] }> {
   const current = input.serviceId ? await servicesRepo.get(input.serviceId) : undefined
-  if (input.serviceId && !current) throw new Error('Servizio non trovato.')
+  if (input.serviceId && !current) throw new Error(t('catalog.save.serviceNotFound'))
   if (!current || current.prefix !== input.data.prefix) {
     const err = await validatePrefix(input.data.prefix, { serviceId: current?.id })
     if (err) throw new Error(err)

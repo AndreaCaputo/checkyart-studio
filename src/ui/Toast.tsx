@@ -1,5 +1,6 @@
 import { createContext, useCallback, useContext, useState, type ReactNode } from 'react'
 import { CheckCircle2, AlertTriangle, X } from 'lucide-react'
+import { useT } from '@/i18n'
 
 type ToastKind = 'success' | 'error'
 interface ToastItem {
@@ -11,6 +12,7 @@ interface ToastItem {
 const ToastContext = createContext<(message: string, kind?: ToastKind) => void>(() => {})
 
 export function ToastProvider({ children }: { children: ReactNode }) {
+  const { t: tr } = useT()
   const [items, setItems] = useState<ToastItem[]>([])
   const dismiss = (id: number) => setItems((xs) => xs.filter((t) => t.id !== id))
   const push = useCallback((message: string, kind: ToastKind = 'success') => {
@@ -35,7 +37,7 @@ export function ToastProvider({ children }: { children: ReactNode }) {
               <CheckCircle2 className="size-5 text-mint-ink shrink-0" />
             )}
             <p className="flex-1">{t.message}</p>
-            <button onClick={() => dismiss(t.id)} aria-label="Chiudi" className="text-ink-soft hover:text-ink">
+            <button onClick={() => dismiss(t.id)} aria-label={tr('common.close')} className="text-ink-soft hover:text-ink">
               <X className="size-4" />
             </button>
           </div>

@@ -1,6 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Check, ChevronDown } from 'lucide-react'
+import { useT } from '@/i18n'
 import { getArtistProfile, setStudioStatus } from '@/db/settings'
 import { STUDIO_STATUSES, STUDIO_STATUS_LABEL, type StudioStatus } from '@/db/types'
 import { useToast } from '@/ui/Toast'
@@ -14,6 +15,7 @@ const TONE: Record<StudioStatus, { dot: string; pill: string }> = {
 
 /** Studio availability pill + dropdown. Display/state only: services are not touched. */
 export function StudioStatusMenu() {
+  const { t } = useT()
   const status = useLiveQuery(() => getArtistProfile().then((p) => p.studioStatus), []) ?? 'open'
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -27,7 +29,7 @@ export function StudioStatusMenu() {
     try {
       await setStudioStatus(s)
     } catch (e) {
-      toast(`Stato non salvato: ${(e as Error).message}`, 'error')
+      toast(t('app.status.saveError', { message: (e as Error).message }), 'error')
     }
   }
 
@@ -38,7 +40,7 @@ export function StudioStatusMenu() {
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label={`Stato studio: ${STUDIO_STATUS_LABEL[status]}`}
+        aria-label={t('app.status.aria', { status: STUDIO_STATUS_LABEL[status] })}
         className={`inline-flex items-center gap-1.5 rounded-full min-h-11 pl-3 pr-2.5 text-sm font-semibold transition-colors ${TONE[status].pill}`}
       >
         <span className={`size-2 rounded-full ${TONE[status].dot}`} aria-hidden />
@@ -46,8 +48,8 @@ export function StudioStatusMenu() {
         <ChevronDown className={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
       </button>
       {open && (
-        <div role="menu" aria-label="Stato studio" className="card absolute right-0 top-full mt-2 w-64 p-2 z-40">
-          <p className="px-3 pt-1 pb-2 text-xs font-bold uppercase tracking-wider text-ink-soft">Stato studio</p>
+        <div role="menu" aria-label={t('app.status.title')} className="card absolute right-0 top-full mt-2 w-64 p-2 z-40">
+          <p className="px-3 pt-1 pb-2 text-xs font-bold uppercase tracking-wider text-ink-soft">{t('app.status.title')}</p>
           {STUDIO_STATUSES.map((s) => (
             <button
               key={s}
@@ -63,7 +65,7 @@ export function StudioStatusMenu() {
             </button>
           ))}
           <p className="px-3 pt-2 pb-1 text-xs text-ink-soft border-t border-line mt-1">
-            Stato mostrato ai clienti nella futura vista pubblica.
+            {t('app.status.hint')}
           </p>
         </div>
       )}

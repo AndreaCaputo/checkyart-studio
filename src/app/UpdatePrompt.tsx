@@ -1,5 +1,6 @@
 import { useRegisterSW } from 'virtual:pwa-register/react'
 import { RefreshCw } from 'lucide-react'
+import { useT } from '@/i18n'
 import { Button } from '@/ui/Button'
 
 /** How often an open app asks the server for a new version. */
@@ -14,6 +15,7 @@ const CHECK_EVERY_MS = 30 * 60 * 1000
  * not reloaded, so the foreground check is what makes updates show up there.
  */
 export function UpdatePrompt() {
+  const { t } = useT()
   const {
     needRefresh: [needRefresh, setNeedRefresh],
     updateServiceWorker,
@@ -38,13 +40,13 @@ export function UpdatePrompt() {
     <div className="fixed z-50 top-20 right-4 left-4 md:left-auto md:w-96 card p-4 flex items-center gap-3" role="status">
       <RefreshCw className="size-5 text-deep-purple shrink-0" />
       <p className="flex-1 text-sm">
-        <strong>Nuova versione disponibile.</strong> Salva il lavoro in corso, poi ricarica.
+        <strong>{t('app.prompt.title')}</strong> {t('app.prompt.body')}
       </p>
       <Button size="sm" variant="ghost" onClick={() => setNeedRefresh(false)}>
-        Dopo
+        {t('app.prompt.later')}
       </Button>
       <Button size="sm" onClick={() => updateServiceWorker(true)}>
-        Ricarica
+        {t('app.prompt.reload')}
       </Button>
     </div>
   )

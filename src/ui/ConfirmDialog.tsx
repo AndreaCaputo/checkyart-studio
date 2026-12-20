@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { useT } from '@/i18n'
 import { Button } from './Button'
 
 /** Accessible modal confirm built on <dialog>. */
@@ -6,8 +7,8 @@ export function ConfirmDialog({
   open,
   title,
   children,
-  confirmLabel = 'Conferma',
-  cancelLabel = 'Annulla',
+  confirmLabel,
+  cancelLabel,
   danger,
   busy,
   onConfirm,
@@ -23,6 +24,7 @@ export function ConfirmDialog({
   onConfirm: () => void
   onCancel: () => void
 }) {
+  const { t } = useT()
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const d = ref.current
@@ -46,10 +48,10 @@ export function ConfirmDialog({
       </div>
       <div className="flex justify-end gap-2 px-6 pb-6">
         <Button variant="ghost" onClick={onCancel} disabled={busy}>
-          {cancelLabel}
+          {cancelLabel ?? t('common.cancel')}
         </Button>
         <Button variant={danger ? 'danger' : 'primary'} onClick={onConfirm} disabled={busy}>
-          {busy ? 'Attendi…' : confirmLabel}
+          {busy ? t('app.ui.wait') : (confirmLabel ?? t('common.confirm'))}
         </Button>
       </div>
     </dialog>

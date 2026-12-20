@@ -52,6 +52,7 @@ export function readPrefixes(settings: Row[]): CodePrefixes {
 
 export function migrateClient(c: Row): Client {
   if (c.schemaVersion >= SCHEMA_V3 && typeof c.name === 'string') return c as Client
+  // i18n-ignore: fallback name is persisted by the migration, so it must not depend on the UI language
   const name = String(c.displayName || c.username || c.name || 'Cliente').trim()
   return {
     ...c,

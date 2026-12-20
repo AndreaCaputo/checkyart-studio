@@ -1,5 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
+import { serviceLabel } from '@/lib/serviceName'
 import { AlertCircle, CheckCircle2, Cloud, Loader2, Minus, Sparkles } from 'lucide-react'
+import { useT } from '@/i18n'
 import { db } from '@/db/db'
 import { PLATFORM_LABEL, PRIVACY_LABEL, RUSH_LABEL } from '@/db/types'
 import { formatEUR, priceOrder } from '@/lib/pricing'
@@ -32,6 +34,7 @@ export function Recap({
   onSave: () => void
   onSaveAndTemplate: () => void
 }) {
+  const { t } = useT()
   const client = useLiveQuery(() => (form.clientId ? db.clients.get(form.clientId) : undefined), [form.clientId])
   const groups = groupCart(form.items)
   const price = priceOrder(form)
@@ -42,14 +45,14 @@ export function Recap({
     <aside className="card overflow-hidden">
       <div className="bg-gradient-to-br from-deep-purple to-soft-purple text-white px-5 py-4">
         <div className="flex items-center justify-between gap-2">
-          <p className="text-[11px] font-bold uppercase tracking-[0.2em] opacity-80">Order Recap</p>
+          <p className="text-[11px] font-bold uppercase tracking-[0.2em] opacity-80">{t('commissions.recap.title')}</p>
           <SaveState saving={saving} />
         </div>
-        <p className="font-display text-2xl font-semibold mt-1">{orderCode ?? 'Nuova commissione'}</p>
+        <p className="font-display text-2xl font-semibold mt-1">{orderCode ?? t('commissions.recap.newOrder')}</p>
       </div>
 
       <dl className="px-5 py-4 grid gap-3.5 text-sm">
-        <Section label="Client" onEdit={() => onGo('client')}>
+        <Section label={t('commissions.step.client')} onEdit={() => onGo('client')}>
           {client ? (
             <span>
               <span className="font-semibold">{client.name}</span> <span className="font-mono text-xs text-deep-purple">{client.code}</span>
@@ -59,7 +62,7 @@ export function Recap({
           )}
         </Section>
 
-        <Section label={`Services & Assets · ${form.items.length}`} onEdit={() => onGo('assets')}>
+        <Section label={t('commissions.recap.assetsLabel', { n: form.items.length })} onEdit={() => onGo('assets')}>
           {groups.length === 0 ? (
             <Missing />
           ) : (
@@ -67,20 +70,20 @@ export function Recap({
               {groups.map((g) => (
                 <li key={g.key}>
                   <p className="flex justify-between gap-2 font-semibold">
-                    <span>{g.serviceName}</span>
+                    <span>{serviceLabel(g.serviceName)}</span>
                     <span className="tabular-nums text-ink-soft font-normal">{formatEUR(g.subtotal)}</span>
                   </p>
                   <ul className="mt-0.5 grid gap-0.5">
                     {g.rows.map((r) => (
                       <li key={r.key} className="group flex items-center gap-2 text-ink-soft">
                         <span className="flex-1 min-w-0">
-                          <span className="text-ink">{r.name || <em>senza nome</em>}</span> · <span className="font-mono text-xs text-deep-purple">{r.code}</span>
+                          <span className="text-ink">{r.name || <em>{t('commissions.recap.unnamed')}</em>}</span> · <span className="font-mono text-xs text-deep-purple">{r.code}</span>
                           {r.qty > 1 && <span className="font-semibold text-ink"> × {r.qty}</span>}
                         </span>
                         <button
                           type="button"
-                          aria-label={`Togli un ${r.name}`}
-                          title="Togli uno"
+                          aria-label={t('commissions.recap.removeOneAria', { name: r.name })}
+                          title={t('commissions.recap.removeOne')}
                           onClick={() => update((f) => ({ items: removeLine(f.items, r.ids[r.ids.length - 1]) }))}
                           className="grid place-items-center size-7 rounded-full text-ink-soft hover:bg-rose hover:text-rose-ink"
                         >
@@ -95,7 +98,7 @@ export function Recap({
           )}
         </Section>
 
-        <Section label="Platforms" onEdit={() => onGo('platforms')}>
+        <Section label={t('commissions.step.platforms')} onEdit={() => onGo('platforms')}>
           {platforms.length === 0 ? (
             <Missing />
           ) : (
@@ -116,7 +119,7 @@ export function Recap({
           )}
         </Section>
 
-        <Section label="Deadline" onEdit={() => onGo('details')}>
+        <Section label={t('commissions.deadline')} onEdit={() => onGo('details')}>
           {form.deadline && days !== undefined ? (
             <span>
               {formatDateLong(form.deadline.date)} · <span className={days < 0 ? 'text-rose-ink font-semibold' : 'text-ink-soft'}>{dueLabel(days).label}</span>
@@ -126,40 +129,40 @@ export function Recap({
           )}
         </Section>
         <div className="grid grid-cols-2 gap-3">
-          <Section label="Rush">
+          <Section label={t('commissions.rush')}>
             {RUSH_LABEL[form.rush]}
             {price.rush > 0 && <span className="block text-ink-soft">+{price.rushPct}% · {formatEUR(price.rush)}</span>}
           </Section>
-          <Section label="Commercial">
+          <Section label={t('commissions.commercial')}>
             {form.commercial ? (
               <>
-                Sì<span className="block text-ink-soft">+{price.commercialPct}% · {formatEUR(price.commercial)}</span>
+                {t('common.yes')}<span className="block text-ink-soft">+{price.commercialPct}% · {formatEUR(price.commercial)}</span>
               </>
             ) : (
-              'No'
+              t('common.no')
             )}
           </Section>
         </div>
-        <Section label="Privacy">
+        <Section label={t('commissions.privacy')}>
           {PRIVACY_LABEL[form.privacy.option]}
           {price.privacy > 0 && <span className="text-ink-soft"> · {formatEUR(price.privacy)}</span>}
         </Section>
         {form.palette.length > 0 && (
-          <Section label="Palette">
+          <Section label={t('commissions.paletteLabel')}>
             <span className="flex flex-wrap gap-1">{form.palette.map((c) => <Swatch key={c.id} hex={c.hex} size="size-5" />)}</span>
           </Section>
         )}
 
         <div className="border-t border-line pt-3">
-          <dt className="text-[11px] font-bold uppercase tracking-widest text-ink-soft mb-1">Total</dt>
+          <dt className="text-[11px] font-bold uppercase tracking-widest text-ink-soft mb-1">{t('commissions.total')}</dt>
           <dd className="grid grid-cols-[1fr_auto] gap-y-0.5 text-ink-soft">
-            <span>Base</span>
+            <span>{t('commissions.recap.base')}</span>
             <span className="tabular-nums text-right">{formatEUR(price.base)}</span>
-            {price.commercial > 0 && (<><span>+ Commercial</span><span className="tabular-nums text-right">{formatEUR(price.commercial)}</span></>)}
-            {price.privacy > 0 && (<><span>+ Privacy fee</span><span className="tabular-nums text-right">{formatEUR(price.privacy)}</span></>)}
-            {price.rush > 0 && (<><span>+ Rush</span><span className="tabular-nums text-right">{formatEUR(price.rush)}</span></>)}
-            {price.overridden && (<><span>Calcolato</span><span className="tabular-nums text-right line-through">{formatEUR(price.computed)}</span></>)}
-            <span className="font-display text-2xl font-semibold text-ink mt-1">{price.overridden ? 'Prezzo concordato' : 'Total'}</span>
+            {price.commercial > 0 && (<><span>{t('commissions.recap.commercial')}</span><span className="tabular-nums text-right">{formatEUR(price.commercial)}</span></>)}
+            {price.privacy > 0 && (<><span>{t('commissions.recap.privacyFee')}</span><span className="tabular-nums text-right">{formatEUR(price.privacy)}</span></>)}
+            {price.rush > 0 && (<><span>{t('commissions.recap.rush')}</span><span className="tabular-nums text-right">{formatEUR(price.rush)}</span></>)}
+            {price.overridden && (<><span>{t('commissions.priceComputed')}</span><span className="tabular-nums text-right line-through">{formatEUR(price.computed)}</span></>)}
+            <span className="font-display text-2xl font-semibold text-ink mt-1">{price.overridden ? t('commissions.priceAgreed') : t('commissions.total')}</span>
             <span className="font-display text-2xl font-semibold text-ink tabular-nums text-right mt-1">{formatEUR(price.total)}</span>
           </dd>
         </div>
@@ -178,10 +181,10 @@ export function Recap({
           </ul>
         )}
         <Button size="lg" icon={<Sparkles className="size-4" />} disabled={issues.length > 0 || busy} onClick={onSaveAndTemplate}>
-          SAVE &amp; CREATE TEMPLATE
+          {t('commissions.saveAndTemplate')}
         </Button>
         <Button variant="secondary" disabled={issues.length > 0 || busy} onClick={onSave}>
-          Salva commissione
+          {t('commissions.saveCommission')}
         </Button>
       </div>
     </aside>
@@ -189,13 +192,14 @@ export function Recap({
 }
 
 function Section({ label, onEdit, children }: { label: string; onEdit?: () => void; children: React.ReactNode }) {
+  const { t } = useT()
   return (
     <div>
       <dt className="flex items-center justify-between text-[11px] font-bold uppercase tracking-widest text-ink-soft mb-0.5">
         {label}
         {onEdit && (
           <button type="button" onClick={onEdit} className="normal-case tracking-normal font-semibold text-deep-purple hover:underline">
-            Modifica
+            {t('common.edit')}
           </button>
         )}
       </dt>
@@ -204,30 +208,34 @@ function Section({ label, onEdit, children }: { label: string; onEdit?: () => vo
   )
 }
 
-const Missing = () => <span className="text-ink-soft italic">da completare</span>
+function Missing() {
+  const { t } = useT()
+  return <span className="text-ink-soft italic">{t('commissions.toComplete')}</span>
+}
 
 function SaveState({ saving }: { saving: 'idle' | 'saving' | 'saved' | 'error' }) {
+  const { t } = useT()
   if (saving === 'saving')
     return (
       <span className="flex items-center gap-1 text-xs opacity-90">
-        <Loader2 className="size-3.5 animate-spin" /> Salvataggio…
+        <Loader2 className="size-3.5 animate-spin" /> {t('commissions.recap.saving')}
       </span>
     )
   if (saving === 'saved')
     return (
       <span className="flex items-center gap-1 text-xs opacity-90">
-        <CheckCircle2 className="size-3.5" /> Bozza salvata
+        <CheckCircle2 className="size-3.5" /> {t('commissions.recap.saved')}
       </span>
     )
   if (saving === 'error')
     return (
       <span className="flex items-center gap-1 text-xs bg-rose text-rose-ink rounded-full px-2">
-        <AlertCircle className="size-3.5" /> Errore salvataggio
+        <AlertCircle className="size-3.5" /> {t('commissions.recap.error')}
       </span>
     )
   return (
     <span className="flex items-center gap-1 text-xs opacity-80">
-      <Cloud className="size-3.5" /> Salvataggio automatico
+      <Cloud className="size-3.5" /> {t('commissions.recap.auto')}
     </span>
   )
 }

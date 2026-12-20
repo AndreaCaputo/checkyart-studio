@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Upload } from 'lucide-react'
+import { useT } from '@/i18n'
 import { peekAssetCode } from '@/db/codes'
 import { saveFile } from '@/db/files'
 import { catalogRepo, fallbackAssetPrefix } from '@/db/repos'
@@ -33,6 +34,7 @@ export function BulkImportPanel({
   categories: ServiceCategory[]
   onClose: () => void
 }) {
+  const { t } = useT()
   const toast = useToast()
   const [list, setList] = useState<PendingAsset[]>([])
   const [serviceIds, setServiceIds] = useState<string[]>([])
@@ -89,8 +91,8 @@ export function BulkImportPanel({
     if (serviceIds.length) {
       const current = services.filter((s) => s.catalogItemIds.includes(item.id)).map((s) => s.id)
       await catalogRepo.setServices(item.id, [...new Set([...current, ...serviceIds])])
-      toast(`${item.code} collegato ai servizi scelti`)
-    } else toast(`${item.code} è già nel catalogo: file scartato`)
+      toast(t('catalog.bulk.linked', { code: item.code }))
+    } else toast(t('catalog.bulk.discarded', { code: item.code }))
     setList((cur) => relinkSameAs(cur.filter((x) => x.key !== key)))
   }
 
@@ -104,10 +106,10 @@ export function BulkImportPanel({
         await catalogRepo.create({ name: p.name.trim(), assetType, imageFileId }, { prefix, serviceIds })
         done++
       }
-      toast(`Creati ${done} asset`)
+      toast(t('catalog.bulk.created', { n: done }))
       onClose()
     } catch (e) {
-      toast(`${done} asset creati, poi errore: ${e instanceof Error ? e.message : 'import non riuscito'}`, 'error')
+      toast(t('catalog.bulk.partial', { n: done, error: e instanceof Error ? e.message : t('catalog.bulk.importFailed') }), 'error')
       setList((cur) => cur.slice(done))
       setBusy(false)
     }
@@ -118,40 +120,40 @@ export function BulkImportPanel({
       open={open}
       onClose={onClose}
       wide
-      eyebrow="Catalog"
-      title="Upload designs"
+      eyebrow={t('catalog.bulk.eyebrow')}
+      title={t('catalog.page.upload')}
       footer={
         <>
           <p className="text-xs text-ink-soft mr-auto">
-            {blocked ? `${blocked} file da sistemare prima dell’import.` : `${list.length} asset verranno creati con prefisso ${prefix}.`}
+            {blocked ? t('catalog.bulk.toFix', { n: blocked }) : t('catalog.bulk.willCreate', { n: list.length, prefix })}
           </p>
           <Button variant="ghost" onClick={onClose} disabled={busy}>
-            Annulla
+            {t('common.cancel')}
           </Button>
           <Button onClick={importAll} disabled={busy || preparing || !list.length || blocked > 0} icon={<Upload className="size-4" />}>
-            {busy ? 'Importo…' : `Import ${list.length}`}
+            {busy ? t('catalog.bulk.importing') : t('catalog.bulk.import', { n: list.length })}
           </Button>
         </>
       }
     >
       <div className="grid gap-5">
         <div className="grid gap-4 sm:grid-cols-[minmax(0,1fr)_10rem]">
-          <Field group label="Present in services" hint="Facoltativo. Il codice usa il prefisso del primo servizio scelto.">
+          <Field group label={t('catalog.bulk.presentIn')} hint={t('catalog.bulk.presentInHint')}>
             <ServicePicker key={String(open)} value={serviceIds} onChange={setServiceIds} services={services} categories={categories} />
           </Field>
-          <Field label="Tipo">
+          <Field label={t('catalog.cats.kind')}>
             <Select value={assetType} onChange={(e) => setAssetType(e.target.value as AssetType)}>
-              {(Object.keys(ASSET_TYPE_LABEL) as AssetType[]).map((t) => (
-                <option key={t} value={t}>
-                  {ASSET_TYPE_LABEL[t]}
+              {(Object.keys(ASSET_TYPE_LABEL) as AssetType[]).map((ty) => (
+                <option key={ty} value={ty}>
+                  {ASSET_TYPE_LABEL[ty]}
                 </option>
               ))}
             </Select>
           </Field>
         </div>
 
-        <ImageDropzone multiple compact onFiles={(f) => void add(f, list)} label="Aggiungi altre immagini" hint="Un asset per immagine; il nome viene dal file e puoi cambiarlo." />
-        {preparing && <p className="text-sm text-ink-soft">Controllo duplicati…</p>}
+        <ImageDropzone multiple compact onFiles={(f) => void add(f, list)} label={t('catalog.bulk.addMore')} hint={t('catalog.bulk.addMoreHint')} />
+        {preparing && <p className="text-sm text-ink-soft">{t('catalog.bulk.checking')}</p>}
 
         <ol className="grid gap-2">
           {list.map((p, i) => (
@@ -164,7 +166,7 @@ export function BulkImportPanel({
                 onRemove={() => setList((cur) => relinkSameAs(cur.filter((x) => x.key !== p.key)))}
                 onUseExisting={(it) => void useExisting(p.key, it)}
                 onKeep={() => patch(p.key, { keepAnyway: true })}
-                useLabel={serviceIds.length ? 'Usa e collega' : 'Usa esistente'}
+                useLabel={serviceIds.length ? t('catalog.bulk.useAndLink') : t('catalog.bulk.useExisting')}
               />
             </li>
           ))}

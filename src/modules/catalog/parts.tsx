@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { Check, MoreHorizontal, X } from 'lucide-react'
+import { useT } from '@/i18n'
 import { SERVICE_STATUS_LABEL, type Service, type ServiceCategory, type ServiceStatus } from '@/db/types'
 import { inputClass } from '@/ui/Field'
 import { Thumb } from '@/ui/misc'
@@ -7,11 +8,12 @@ import { Thumb } from '@/ui/misc'
 /* ---------------- Drag handle (six dots) ---------------- */
 
 export function DragHandle({ label, active, ...rest }: { label: string; active?: boolean } & ComponentProps<'button'>) {
+  const { t } = useT()
   return (
     <button
       type="button"
       aria-label={label}
-      title="Trascina per riordinare (o usa le frecce ↑ ↓)"
+      title={t('catalog.parts.dragTitle')}
       className={`grid place-items-center w-9 min-h-11 self-stretch shrink-0 rounded-xl text-soft-purple transition-colors hover:bg-lavender-light hover:text-deep-purple select-none ${
         active ? 'bg-lavender text-deep-purple' : ''
       }`}
@@ -125,6 +127,7 @@ export function SidePanel({
   footer?: ReactNode
   wide?: boolean
 }) {
+  const { t } = useT()
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const d = ref.current
@@ -152,7 +155,7 @@ export function SidePanel({
             <button
               type="button"
               onClick={onClose}
-              aria-label="Chiudi"
+              aria-label={t('common.close')}
               className="grid place-items-center size-11 shrink-0 rounded-full text-ink-soft hover:bg-lavender-light hover:text-ink"
             >
               <X className="size-5" />
@@ -179,8 +182,9 @@ const EDITABLE: ServiceStatus[] = ['open', 'closed', 'draft']
 
 /** Segmented Open / Closed / Draft control (direct change). */
 export function StatusSwitch({ value, onChange, compact }: { value: ServiceStatus; onChange: (s: ServiceStatus) => void; compact?: boolean }) {
+  const { t } = useT()
   return (
-    <div role="radiogroup" aria-label="Stato del servizio" className="inline-flex rounded-full bg-canvas border border-line p-0.5">
+    <div role="radiogroup" aria-label={t('catalog.parts.serviceStatus')} className="inline-flex rounded-full bg-canvas border border-line p-0.5">
       {EDITABLE.map((s) => (
         <button
           key={s}
@@ -228,6 +232,7 @@ export function ServicePicker({
   services: Service[]
   categories: ServiceCategory[]
 }) {
+  const { t } = useT()
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(false)
   const root = useRef<HTMLDivElement>(null)
@@ -257,11 +262,11 @@ export function ServicePicker({
             const s = byId.get(id)
             return (
               <span key={id} className="inline-flex items-center gap-1 rounded-full bg-lavender-light pl-3 pr-1 min-h-9 text-sm font-semibold text-deep-purple">
-                {s ? s.name : 'Servizio eliminato'}
+                {s ? s.name : t('catalog.parts.serviceDeleted')}
                 {s && <span className="text-xs font-bold text-deep-purple/60">{s.prefix}</span>}
                 <button
                   type="button"
-                  aria-label={`Rimuovi da ${s?.name ?? 'servizio'}`}
+                  aria-label={t('catalog.parts.removeFrom', { name: s?.name ?? t('catalog.parts.serviceLower') })}
                   onClick={() => toggle(id)}
                   className="grid place-items-center size-8 rounded-full hover:bg-lavender"
                 >
@@ -282,12 +287,12 @@ export function ServicePicker({
           setOpen(true)
         }}
         onKeyDown={(e) => e.key === 'Escape' && setOpen(false)}
-        placeholder={value.length ? 'Aggiungi un altro servizio…' : 'Cerca un servizio…'}
+        placeholder={value.length ? t('catalog.parts.addAnother') : t('catalog.parts.searchService')}
         className={`${inputClass} h-11`}
       />
       {open && (
         <ul role="listbox" aria-multiselectable className="absolute left-0 right-0 top-full z-40 mt-1 max-h-72 overflow-y-auto card p-1.5">
-          {options.length === 0 && <li className="px-3 py-2.5 text-sm text-ink-soft">Nessun servizio trovato</li>}
+          {options.length === 0 && <li className="px-3 py-2.5 text-sm text-ink-soft">{t('catalog.parts.noServiceFound')}</li>}
           {options.map((s) => {
             const on = value.includes(s.id)
             return (

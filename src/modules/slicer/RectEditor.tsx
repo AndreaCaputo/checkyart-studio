@@ -108,7 +108,7 @@ export function RectEditor({
             stroke={r.color}
             strokeWidth={2}
             strokeDasharray={r.dashed ? '6 4' : undefined}
-            vectorEffect="non-scaling-stroke"
+            vectorEffect="non-scaling-stroke" // i18n-ignore: SVG attribute
             style={{ cursor: r.editable ? 'move' : onSelect ? 'pointer' : 'default', touchAction: r.editable ? 'none' : 'auto' }}
             onPointerDown={(e) => start(e, r, 'move')}
           />
@@ -138,7 +138,7 @@ export function RectEditor({
                   fill="#fff"
                   stroke={r.color}
                   strokeWidth={2}
-                  vectorEffect="non-scaling-stroke"
+                  vectorEffect="non-scaling-stroke" // i18n-ignore: SVG attribute
                   pointerEvents="none"
                 />
                 {/* larger invisible hit area for fingers / Pencil */}

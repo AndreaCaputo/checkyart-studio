@@ -5,6 +5,9 @@ import { Fragment, useEffect, useRef, useState } from 'react'
 import { Download, Upload, HardDrive, Hash, Info, ShieldCheck, Palette, LayoutGrid, FileOutput } from 'lucide-react'
 import { PaletteLibrary } from './PaletteLibrary'
 import { Section } from './Section'
+import { LanguageSection } from './LanguageSection'
+import { getLanguage } from '@/db/settings'
+import { setLang } from '@/i18n'
 import { ArtistProfileSection, PricingRulesSection } from './ProfileSettings'
 import { TemplatePresetsManager } from '@/modules/templates/TemplatePresetsManager'
 import { ExportFormatsManager } from '@/modules/export/ExportFormatsManager'
@@ -27,22 +30,27 @@ import { Button } from '@/ui/Button'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { PageHeader } from '@/ui/PageHeader'
 import { useToast } from '@/ui/Toast'
+import { t, useT, type TKey } from '@/i18n'
 
-const COUNT_LABEL: Record<string, string> = {
-  clients: 'Clienti',
-  orders: 'Ordini',
-  catalogItems: 'Asset catalogo',
-  services: 'Servizi',
-  templates: 'Template',
-  presets: 'Preset',
-  files: 'File e immagini',
-  settings: 'Impostazioni',
-  counters: 'Contatori codici',
-  sliceSets: 'Sessioni di ritaglio',
-  palettes: 'Palette in libreria',
+const COUNT_KEYS: Record<string, TKey> = {
+  clients: 'settings.count.clients',
+  orders: 'settings.count.orders',
+  catalogItems: 'settings.count.catalogItems',
+  services: 'settings.count.services',
+  templates: 'settings.count.templates',
+  presets: 'settings.count.presets',
+  files: 'settings.count.files',
+  settings: 'settings.count.settings',
+  counters: 'settings.count.counters',
+  sliceSets: 'settings.count.sliceSets',
+  palettes: 'settings.count.palettes',
 }
 
+/** Label for a backup count; read at call time so it follows the language. */
+const countLabel = (k: string): string => (COUNT_KEYS[k] ? t(COUNT_KEYS[k]) : k)
+
 function BackupSection() {
+  const { t } = useT()
   const toast = useToast()
   const fileInput = useRef<HTMLInputElement>(null)
   const [exporting, setExporting] = useState(false)
@@ -54,9 +62,9 @@ function BackupSection() {
     try {
       const blob = await exportBackup()
       downloadBlob(blob, backupFileName())
-      toast(`Backup esportato (${formatBytes(blob.size)}).`)
+      toast(t('settings.backup.exported', { size: formatBytes(blob.size) }))
     } catch (e) {
-      toast(`Export non riuscito: ${(e as Error).message}`, 'error')
+      toast(t('settings.backup.exportFailed', { message: (e as Error).message }), 'error')
     } finally {
       setExporting(false)
     }
@@ -67,7 +75,7 @@ function BackupSection() {
     try {
       setPending(await parseBackupFile(file))
     } catch (e) {
-      toast(e instanceof BackupError ? e.message : `File non valido: ${(e as Error).message}`, 'error')
+      toast(e instanceof BackupError ? e.message : t('settings.backup.invalidFile', { message: (e as Error).message }), 'error')
     } finally {
       if (fileInput.current) fileInput.current.value = ''
     }
@@ -78,10 +86,11 @@ function BackupSection() {
     setRestoring(true)
     try {
       await restoreBackup(pending)
-      toast('Backup ripristinato. Tutti i dati sono stati sostituiti.')
+      setLang(await getLanguage()) // the backup may carry another language
+      toast(t('settings.backup.restored'))
       setPending(null)
     } catch (e) {
-      toast(`Ripristino annullato, i dati attuali non sono stati modificati. (${(e as Error).message})`, 'error')
+      toast(t('settings.backup.restoreFailed', { message: (e as Error).message }), 'error')
     } finally {
       setRestoring(false)
     }
@@ -92,15 +101,15 @@ function BackupSection() {
   return (
     <Section
       icon={HardDrive}
-      title="Backup & Restore"
-      description="I dati restano solo su questo dispositivo. Per spostarli su un altro (PC ↔ iPad) esporta il backup e importalo lì: non c'è sincronizzazione automatica."
+      title={t('settings.backup.title')}
+      description={t('settings.backup.description')}
     >
       <div className="flex flex-wrap gap-2">
         <Button icon={<Download className="size-4" />} onClick={doExport} disabled={exporting}>
-          {exporting ? 'Preparazione…' : 'Export Full Backup JSON'}
+          {exporting ? t('settings.backup.preparing') : t('settings.backup.export')}
         </Button>
         <Button variant="secondary" icon={<Upload className="size-4" />} onClick={() => fileInput.current?.click()}>
-          Import Backup JSON
+          {t('settings.backup.import')}
         </Button>
         <input
           ref={fileInput}
@@ -111,13 +120,13 @@ function BackupSection() {
         />
       </div>
       <p className="text-xs text-ink-soft mt-3">
-        Il backup include clienti, ordini, catalogo, immagini, palette, template, preset e impostazioni.
+        {t('settings.backup.includes')}
       </p>
 
       <ConfirmDialog
         open={!!pending}
-        title="Ripristinare questo backup?"
-        confirmLabel="Sostituisci tutti i dati"
+        title={t('settings.backup.restoreTitle')}
+        confirmLabel={t('settings.backup.restoreConfirm')}
         danger
         busy={restoring}
         onCancel={() => setPending(null)}
@@ -126,23 +135,20 @@ function BackupSection() {
         {summary && (
           <>
             <p>
-              Backup del <strong className="text-ink">{formatDate(summary.exportedAt)}</strong> (app v
-              {summary.appVersion}). Contiene:
+              {t('settings.backup.from')} <strong className="text-ink">{formatDate(summary.exportedAt)}</strong>{' '}
+              {t('settings.backup.appVersion', { version: summary.appVersion })}
             </p>
             <ul className="grid grid-cols-2 gap-x-4 gap-y-1 bg-canvas rounded-xl p-3">
               {Object.entries(summary.counts).map(([k, v]) => (
                 <li key={k} className="flex justify-between">
-                  <span>{COUNT_LABEL[k] ?? k}</span>
+                  <span>{countLabel(k)}</span>
                   <span className="font-semibold text-ink tabular-nums">{v}</span>
                 </li>
               ))}
             </ul>
-            <p className="text-rose-ink font-medium">
-              Tutti i dati attualmente su questo dispositivo verranno sostituiti. Se non ne hai una copia, annulla
-              ed esporta prima un backup.
-            </p>
+            <p className="text-rose-ink font-medium">{t('settings.backup.replaceWarning')}</p>
             <button type="button" className="underline text-deep-purple font-semibold" onClick={doExport}>
-              Scarica prima un backup dei dati attuali
+              {t('settings.backup.downloadFirst')}
             </button>
           </>
         )}
@@ -152,6 +158,7 @@ function BackupSection() {
 }
 
 function StorageSection() {
+  const { t } = useT()
   const toast = useToast()
   const [info, setInfo] = useState<Awaited<ReturnType<typeof storageEstimate>>>(null)
   const refresh = () => storageEstimate().then(setInfo)
@@ -162,8 +169,8 @@ function StorageSection() {
   return (
     <Section
       icon={ShieldCheck}
-      title="Archiviazione locale"
-      description="Su Safari/iPad il browser può liberare spazio dei siti poco usati: installa l'app sulla Home e fai backup regolari."
+      title={t('settings.storage.title')}
+      description={t('settings.storage.description')}
     >
       {info ? (
         <div className="space-y-3 text-sm">
@@ -174,13 +181,13 @@ function StorageSection() {
             />
           </div>
           <p className="text-ink-soft">
-            Usati <strong className="text-ink">{formatBytes(info.usage)}</strong> su circa {formatBytes(info.quota)}{' '}
-            disponibili.
+            {t('settings.storage.used')} <strong className="text-ink">{formatBytes(info.usage)}</strong>{' '}
+            {t('settings.storage.outOf', { quota: formatBytes(info.quota) })}
           </p>
           <p>
-            Archiviazione persistente:{' '}
+            {t('settings.storage.persistent')}{' '}
             <strong className={info.persisted ? 'text-mint-ink' : 'text-butter-ink'}>
-              {info.persisted ? 'attiva' : 'non attiva'}
+              {info.persisted ? t('settings.storage.active') : t('settings.storage.inactive')}
             </strong>
           </p>
           {!info.persisted && (
@@ -189,22 +196,23 @@ function StorageSection() {
               variant="secondary"
               onClick={async () => {
                 const ok = await requestPersistentStorage()
-                toast(ok ? 'Archiviazione persistente attivata.' : 'Il browser non ha concesso la persistenza.', ok ? 'success' : 'error')
+                toast(ok ? t('settings.storage.granted') : t('settings.storage.denied'), ok ? 'success' : 'error')
                 refresh()
               }}
             >
-              Richiedi archiviazione persistente
+              {t('settings.storage.request')}
             </Button>
           )}
         </div>
       ) : (
-        <p className="text-sm text-ink-soft">Informazioni sullo spazio non disponibili in questo browser.</p>
+        <p className="text-sm text-ink-soft">{t('settings.storage.unavailable')}</p>
       )}
     </Section>
   )
 }
 
 function CodesSection() {
+  const { t } = useT()
   const toast = useToast()
   const [p, setP] = useState<CodePrefixes | null>(null)
   const services = useLiveQuery(() => db.services.toArray(), [])
@@ -228,21 +236,18 @@ function CodesSection() {
   return (
     <Section
       icon={Hash}
-      title="Codici progressivi"
-      description="Prefissi dei codici generati automaticamente. Cambiare un prefisso avvia una nuova numerazione, senza toccare i codici esistenti."
+      title={t('settings.codes.title')}
+      description={t('settings.codes.description')}
     >
       <div className="grid grid-cols-2 gap-3">
-        {field('Clienti', p.client, (v) => setP({ ...p, client: v }))}
-        {field('Ordini', p.order, (v) => setP({ ...p, order: v }))}
-        {field('Template', p.template, (v) => setP({ ...p, template: v }))}
-        {field('Servizi', p.service, (v) => setP({ ...p, service: v }))}
+        {field(t('settings.codes.clients'), p.client, (v) => setP({ ...p, client: v }))}
+        {field(t('settings.codes.orders'), p.order, (v) => setP({ ...p, order: v }))}
+        {field(t('settings.codes.template'), p.template, (v) => setP({ ...p, template: v }))}
+        {field(t('settings.codes.services'), p.service, (v) => setP({ ...p, service: v }))}
       </div>
       <div className="mt-5 rounded-2xl bg-canvas p-4">
-        <h3 className="text-sm font-semibold font-sans">Prefissi di default per asset senza servizio</h3>
-        <p className="text-xs text-ink-soft mt-1 mb-3">
-          Il codice di un asset usa il prefisso del suo servizio (si imposta in Catalog → servizio, es. YSU001). Questi
-          prefissi valgono solo per gli asset non collegati a nessun servizio e come suggerimento per i nuovi servizi.
-        </p>
+        <h3 className="text-sm font-semibold font-sans">{t('settings.codes.defaultsTitle')}</h3>
+        <p className="text-xs text-ink-soft mt-1 mb-3">{t('settings.codes.defaultsDescription')}</p>
         <div className="grid grid-cols-3 gap-3">
           {(Object.keys(p.catalog) as Category[]).map((c) => (
             <Fragment key={c}>{field(CATEGORY_LABEL[c], p.catalog[c], (v) => setP({ ...p, catalog: { ...p.catalog, [c]: v } }))}</Fragment>
@@ -254,59 +259,61 @@ function CodesSection() {
         size="sm"
         onClick={async () => {
           const all = [p.client, p.order, p.template, p.service, ...Object.values(p.catalog)]
-          if (all.some((x) => !x)) return toast('Nessun prefisso può essere vuoto.', 'error')
+          if (all.some((x) => !x)) return toast(t('settings.codes.emptyPrefix'), 'error')
           // Default asset prefixes produce real asset codes: same rules as a service prefix.
           // (Only custom/badge are used for codes; the YCH one is just a suggestion for new services.)
           for (const [k, x] of Object.entries(p.catalog)) {
-            if (!PREFIX_RE.test(x)) return toast(`${x}: servono 2–6 lettere maiuscole (es. CST).`, 'error')
+            if (!PREFIX_RE.test(x)) return toast(t('settings.codes.invalidPrefix', { prefix: x }), 'error')
             if (k === 'ych') continue
             const clash = services?.find((s) => s.status !== 'archived' && s.prefix === x)
-            if (clash) return toast(`Il prefisso ${x} è già usato dal servizio "${clash.name}".`, 'error')
+            if (clash) return toast(t('settings.codes.clash', { prefix: x, name: clash.name }), 'error')
           }
           await setCodePrefixes(p)
-          toast('Prefissi salvati.')
+          toast(t('settings.codes.saved'))
         }}
       >
-        Salva prefissi
+        {t('settings.codes.save')}
       </Button>
     </Section>
   )
 }
 
 export function SettingsPage() {
+  const { t } = useT()
   return (
     <>
-      <PageHeader eyebrow="Settings" title="Dati & impostazioni" description="Profilo, regole di prezzo, backup e configurazione dell'app." />
+      <PageHeader eyebrow={t('settings.page.eyebrow')} title={t('settings.page.title')} description={t('settings.page.description')} />
       <div className="grid lg:grid-cols-2 gap-4 items-start">
+        <LanguageSection />
         <ArtistProfileSection />
         <PricingRulesSection />
         <BackupSection />
         <StorageSection />
         <CodesSection />
-        <Section icon={FileOutput} title="Formati di esportazione" description="Dimensioni per piattaforma e tipo di asset. Modificabili se le piattaforme cambiano le specifiche.">
+        <Section icon={FileOutput} title={t('settings.page.exportFormats')} description={t('settings.page.exportFormatsDescription')}>
           <ExportFormatsManager />
         </Section>
-        <Section icon={LayoutGrid} title="Preset dei template" description="Impostazioni salvate del Template Generator.">
+        <Section icon={LayoutGrid} title={t('settings.page.templatePresets')} description={t('settings.page.templatePresetsDescription')}>
           <TemplatePresetsManager />
         </Section>
-        <Section icon={Palette} title="Libreria palette" description="Palette riutilizzabili tra le commissioni.">
+        <Section icon={Palette} title={t('settings.page.paletteLibrary')} description={t('settings.page.paletteLibraryDescription')}>
           <PaletteLibrary />
         </Section>
-        <Section icon={Info} title="Informazioni applicazione">
+        <Section icon={Info} title={t('settings.info.title')}>
           <dl className="grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 text-sm">
-            <dt className="text-ink-soft">Versione</dt>
+            <dt className="text-ink-soft">{t('settings.info.version')}</dt>
             <dd className="font-semibold">
               {APP_VERSION} ·{' '}
               <Link to="/novita" className="text-deep-purple underline">
-                Novità
+                {t('settings.info.whatsNew')}
               </Link>
             </dd>
-            <dt className="text-ink-soft">Fase</dt>
-            <dd>1 · Artist Workspace (solo locale, nessun account)</dd>
-            <dt className="text-ink-soft">Database</dt>
-            <dd>IndexedDB su questo dispositivo</dd>
-            <dt className="text-ink-soft">Sincronizzazione</dt>
-            <dd>Manuale, tramite export/import del backup</dd>
+            <dt className="text-ink-soft">{t('settings.info.phase')}</dt>
+            <dd>{t('settings.info.phaseValue')}</dd>
+            <dt className="text-ink-soft">{t('settings.info.database')}</dt>
+            <dd>{t('settings.info.databaseValue')}</dd>
+            <dt className="text-ink-soft">{t('settings.info.sync')}</dt>
+            <dd>{t('settings.info.syncValue')}</dd>
           </dl>
         </Section>
       </div>

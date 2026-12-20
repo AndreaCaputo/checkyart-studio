@@ -1,3 +1,4 @@
+import { t, type TKey } from '@/i18n'
 import { isDarkColor } from './layout'
 
 export interface BackgroundSpec {
@@ -7,19 +8,28 @@ export interface BackgroundSpec {
   dark: boolean
 }
 
-const solid = (id: string, label: string, c: string): BackgroundSpec => ({ id, label, colors: [c, c], dark: isDarkColor(c) })
+/** `label` is a getter so it follows the current language. */
+const bg = (id: string, labelKey: TKey, colors: [string, string], dark: boolean): BackgroundSpec => ({
+  id,
+  get label() {
+    return t(labelKey)
+  },
+  colors,
+  dark,
+})
+const solid = (id: string, labelKey: TKey, c: string): BackgroundSpec => bg(id, labelKey, [c, c], isDarkColor(c))
 
 export const BACKGROUNDS: BackgroundSpec[] = [
-  solid('lavender', 'Lavender soft', '#E6E0FA'),
-  solid('white', 'White', '#FFFFFF'),
-  { id: 'haze', label: 'Lavender gradient', colors: ['#F8F5FF', '#D6CEF6'], dark: false },
-  { id: 'night', label: 'Deep purple', colors: ['#2B2050', '#4B3B88'], dark: true },
-  { id: 'mint', label: 'Pastel mint', colors: ['#E2F7EC', '#C5EBDA'], dark: false },
-  { id: 'peach', label: 'Pastel peach', colors: ['#FFEADF', '#FFD2C0'], dark: false },
+  solid('lavender', 'preview.bg.lavender', '#E6E0FA'),
+  solid('white', 'preview.bg.white', '#FFFFFF'),
+  bg('haze', 'preview.bg.haze', ['#F8F5FF', '#D6CEF6'], false),
+  bg('night', 'preview.bg.night', ['#2B2050', '#4B3B88'], true),
+  bg('mint', 'preview.bg.mint', ['#E2F7EC', '#C5EBDA'], false),
+  bg('peach', 'preview.bg.peach', ['#FFEADF', '#FFD2C0'], false),
 ]
 
 export function customBackground(hex: string): BackgroundSpec {
-  return solid('custom', 'Custom', hex)
+  return solid('custom', 'preview.bg.custom', hex)
 }
 
 export interface SizePreset {

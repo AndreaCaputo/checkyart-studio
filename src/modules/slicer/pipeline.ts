@@ -3,6 +3,7 @@
  * fallback (HTMLCanvasElement). Reads pixels PER CELL (cell rect + padding), never
  * one full-image buffer, so big Procreate boards stay within iPad memory limits.
  */
+import { t } from '@/i18n'
 import {
   applyMask,
   averageColor,
@@ -40,7 +41,7 @@ export const domFactory: CanvasFactory = {
   },
   toBlob: (c) =>
     new Promise((resolve, reject) =>
-      (c as HTMLCanvasElement).toBlob((b) => (b ? resolve(b) : reject(new Error('PNG non generato'))), 'image/png'),
+      (c as HTMLCanvasElement).toBlob((b) => (b ? resolve(b) : reject(new Error(t('slicer.pipeline.pngFailed')))), 'image/png'),
     ),
 }
 
@@ -48,7 +49,7 @@ export type ImageSource = ImageBitmap | HTMLImageElement
 
 function ctx2d(c: AnyCanvas): Ctx2D {
   const ctx = c.getContext('2d', { willReadFrequently: true }) as Ctx2D | null
-  if (!ctx) throw new Error('Canvas 2D non disponibile')
+  if (!ctx) throw new Error(t('slicer.pipeline.noCanvas'))
   return ctx
 }
 

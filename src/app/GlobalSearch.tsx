@@ -11,6 +11,7 @@ import { useNavigate } from "react-router-dom";
 import { useLiveQuery } from "dexie-react-hooks";
 import { Search, X } from "lucide-react";
 import { db } from "@/db/db";
+import { useT } from "@/i18n";
 import { flattenGroups, searchAll, type SearchInput } from "@/lib/search";
 import { useDismiss } from "./useDismiss";
 
@@ -35,6 +36,7 @@ export function GlobalSearch({
   variant?: "bar" | "overlay";
   onClose?: () => void;
 }) {
+  const { t } = useT();
   const overlay = variant === "overlay";
   const [query, setQuery] = useState("");
   const [open, setOpen] = useState(false);
@@ -105,7 +107,7 @@ export function GlobalSearch({
   return (
     <div ref={ref} className={`relative w-full ${overlay ? "" : "max-w-md"}`}>
       <label className="relative block">
-        <span className="sr-only">Cerca</span>
+        <span className="sr-only">{t("app.search.label")}</span>
         <Search
           className="pointer-events-none absolute left-4 top-1/2 size-4 -translate-y-1/2 text-ink-soft"
           aria-hidden
@@ -123,7 +125,7 @@ export function GlobalSearch({
           autoComplete="off"
           spellCheck={false}
           value={query}
-          placeholder="Cerca commissioni, clienti, asset, servizi…"
+          placeholder={t("app.search.placeholder")}
           onChange={(e) => {
             setQuery(e.target.value);
             setOpen(true);
@@ -139,7 +141,7 @@ export function GlobalSearch({
               setQuery("");
               inputRef.current?.focus();
             }}
-            aria-label="Cancella ricerca"
+            aria-label={t("app.search.clear")}
             className="absolute right-1 top-1/2 -translate-y-1/2 grid place-items-center size-9 rounded-full text-ink-soft hover:bg-lavender-light"
           >
             <X className="size-4" />
@@ -151,7 +153,7 @@ export function GlobalSearch({
         <div
           id={listId}
           role="listbox"
-          aria-label="Risultati ricerca"
+          aria-label={t("app.search.results")}
           className={
             overlay
               ? "mt-3 max-h-[calc(100dvh-7rem)] overflow-y-auto"
@@ -159,10 +161,10 @@ export function GlobalSearch({
           }
         >
           {!data ? (
-            <p className="px-3 py-3 text-sm text-ink-soft">Ricerca…</p>
+            <p className="px-3 py-3 text-sm text-ink-soft">{t("app.search.searching")}</p>
           ) : groups.length === 0 ? (
             <p className="px-3 py-3 text-sm text-ink-soft">
-              Nessun risultato per “{query.trim()}”.
+              {t("app.search.noResults", { query: query.trim() })}
             </p>
           ) : (
             groups.map((g) => (
@@ -214,13 +216,14 @@ export function GlobalSearch({
 
 /** <768px: icon button that opens the search as a full-width overlay. */
 export function MobileSearchButton() {
+  const { t } = useT();
   const [open, setOpen] = useState(false);
   return (
     <>
       <button
         type="button"
         onClick={() => setOpen(true)}
-        aria-label="Cerca"
+        aria-label={t("app.search.label")}
         className="grid place-items-center size-11 rounded-full text-ink-soft hover:bg-lavender-light hover:text-ink"
       >
         <Search className="size-5" />
@@ -231,7 +234,7 @@ export function MobileSearchButton() {
           <div
             role="dialog"
             aria-modal="true"
-            aria-label="Cerca"
+            aria-label={t("app.search.label")}
             className="fixed inset-0 z-50 bg-canvas backdrop-blur-md px-4 pt-3"
           >
             <div className="flex items-center gap-2">
@@ -244,7 +247,7 @@ export function MobileSearchButton() {
               <button
                 type="button"
                 onClick={() => setOpen(false)}
-                aria-label="Chiudi ricerca"
+                aria-label={t("app.search.close")}
                 className="grid place-items-center size-11 shrink-0 rounded-full text-ink-soft hover:bg-lavender-light"
               >
                 <X className="size-5" />

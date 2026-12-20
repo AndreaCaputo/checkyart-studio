@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Copy, Crosshair, ImageIcon, Library, Pipette, Plus, Save, Trash2 } from 'lucide-react'
+import { useT } from '@/i18n'
 import { db } from '@/db/db'
 import { newPaletteColor, palettesRepo } from '@/db/repos'
 import type { PaletteColor, UUID } from '@/db/types'
@@ -37,6 +38,7 @@ export function PaletteEditor({
   orderId?: UUID
   referenceFileIds: UUID[]
 }) {
+  const { t, tp, locale } = useT()
   const toast = useToast()
   const [hex, setHex] = useState('#B9A8EA')
   const [hexText, setHexText] = useState('#B9A8EA')
@@ -51,7 +53,7 @@ export function PaletteEditor({
   }
   const add = () => {
     const h = normalizeHex(hexText)
-    if (!h) return toast('HEX non valido (es. #B9A8EA).', 'error')
+    if (!h) return toast(t('commissions.palette.invalidHex'), 'error')
     onChange((p) => [...p, newPaletteColor(h, name.trim())])
     setName('')
   }
@@ -70,20 +72,20 @@ export function PaletteEditor({
   return (
     <div>
       <div className="flex flex-wrap items-center justify-between gap-2 mb-3">
-        <h3 className="font-semibold">Palette del personaggio</h3>
+        <h3 className="font-semibold">{t('commissions.palette.title')}</h3>
         <Button size="sm" variant="ghost" icon={<Library className="size-4" />} onClick={() => setImportOpen(true)}>
-          Importa
+          {t('commissions.palette.import')}
         </Button>
       </div>
 
       {/* Quick add */}
       <div className="rounded-2xl bg-canvas p-3 grid gap-2">
         <div className="flex flex-wrap items-center gap-2">
-          <label className="relative size-12 rounded-xl overflow-hidden border border-ink/10 cursor-pointer shrink-0" style={{ background: normalizeHex(hexText) ?? hex }} title="Color picker">
-            <input type="color" aria-label="Color picker" value={hex} onChange={(e) => setCandidate(e.target.value.toUpperCase())} className="absolute inset-0 opacity-0 cursor-pointer" />
+          <label className="relative size-12 rounded-xl overflow-hidden border border-ink/10 cursor-pointer shrink-0" style={{ background: normalizeHex(hexText) ?? hex }} title={t('commissions.palette.colorPicker')}>
+            <input type="color" aria-label={t('commissions.palette.colorPicker')} value={hex} onChange={(e) => setCandidate(e.target.value.toUpperCase())} className="absolute inset-0 opacity-0 cursor-pointer" />
           </label>
           <input
-            aria-label="HEX"
+            aria-label={t('commissions.palette.hex')}
             value={hexText}
             onChange={(e) => {
               setHexText(e.target.value)
@@ -93,25 +95,25 @@ export function PaletteEditor({
             onKeyDown={(e) => e.key === 'Enter' && add()}
             className={`${inputClass} h-11 w-28 font-mono uppercase ${normalizeHex(hexText) ? '' : 'border-rose'}`}
           />
-          <input aria-label="Nome colore" placeholder="Nome (opzionale)" value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} className={`${inputClass} h-11 flex-1 min-w-32`} />
+          <input aria-label={t('commissions.palette.colorName')} placeholder={t('commissions.palette.namePlaceholder')} value={name} onChange={(e) => setName(e.target.value)} onKeyDown={(e) => e.key === 'Enter' && add()} className={`${inputClass} h-11 flex-1 min-w-32`} />
           <Button icon={<Plus className="size-4" />} onClick={add}>
-            Aggiungi
+            {t('common.add')}
           </Button>
         </div>
         <div className="flex flex-wrap gap-1.5">
           {eyeDropper && (
             <Button size="sm" variant="ghost" icon={<Pipette className="size-4" />} onClick={sampleScreen}>
-              Eyedropper dallo schermo
+              {t('commissions.palette.eyedropper')}
             </Button>
           )}
           <Button size="sm" variant="ghost" icon={<Crosshair className="size-4" />} onClick={() => setPicker(true)}>
-            Preleva da un'immagine
+            {t('commissions.palette.fromImage')}
           </Button>
         </div>
       </div>
 
       {palette.length === 0 ? (
-        <p className="text-sm text-ink-soft mt-3">Nessun colore ancora.</p>
+        <p className="text-sm text-ink-soft mt-3">{t('commissions.palette.none')}</p>
       ) : (
         <ul className="grid gap-2 mt-3">
           {palette.map((c) => (
@@ -128,14 +130,14 @@ export function PaletteEditor({
           icon={<Save className="size-4" />}
           onClick={async () => {
             await palettesRepo.create({
-              name: `${client?.name ?? 'Palette'} · ${new Date().toLocaleDateString('it-IT')}`,
+              name: `${client?.name ?? t('commissions.paletteLabel')} · ${new Date().toLocaleDateString(locale)}`,
               clientId,
               colors: palette.map((c) => ({ ...c, id: uid() })),
             })
-            toast('Palette salvata nel profilo del cliente.')
+            toast(t('commissions.palette.saved'))
           }}
         >
-          Salva nel profilo cliente
+          {t('commissions.palette.saveToClient')}
         </Button>
       )}
 
@@ -148,7 +150,7 @@ export function PaletteEditor({
         onImport={(colors, replace) => {
           onChange((p) => (replace ? colors : [...p, ...colors]))
           setImportOpen(false)
-          toast(`${colors.length} colori importati.`)
+          toast(tp('commissions.palette.imported', colors.length))
         }}
       />
     </div>
@@ -156,15 +158,16 @@ export function PaletteEditor({
 }
 
 function PaletteRow({ color, onChange, onRemove }: { color: PaletteColor; onChange: (p: Partial<PaletteColor>) => void; onRemove: () => void }) {
+  const { t } = useT()
   const [hexText, setHexText] = useState(color.hex)
   useEffect(() => setHexText(color.hex), [color.hex])
   return (
     <li className="grid grid-cols-[auto_6.5rem_1fr_auto] gap-2 items-center bg-white border border-line rounded-2xl p-1.5">
       <label className="relative size-10 rounded-xl overflow-hidden border border-ink/10 cursor-pointer" style={{ background: color.hex }}>
-        <input type="color" aria-label="Modifica colore" value={color.hex} onChange={(e) => onChange({ hex: e.target.value.toUpperCase() })} className="absolute inset-0 opacity-0 cursor-pointer" />
+        <input type="color" aria-label={t('commissions.palette.editColor')} value={color.hex} onChange={(e) => onChange({ hex: e.target.value.toUpperCase() })} className="absolute inset-0 opacity-0 cursor-pointer" />
       </label>
       <input
-        aria-label="HEX"
+        aria-label={t('commissions.palette.hex')}
         value={hexText}
         onChange={(e) => {
           setHexText(e.target.value)
@@ -174,8 +177,8 @@ function PaletteRow({ color, onChange, onRemove }: { color: PaletteColor; onChan
         onBlur={() => setHexText(color.hex)}
         className={`${inputClass} h-10 font-mono uppercase`}
       />
-      <input aria-label="Nome colore" placeholder="Nome (es. Capelli)" value={color.name} onChange={(e) => onChange({ name: e.target.value })} className={`${inputClass} h-10`} />
-      <button type="button" aria-label="Rimuovi colore" onClick={onRemove} className="grid place-items-center size-10 rounded-full text-ink-soft hover:bg-rose hover:text-rose-ink">
+      <input aria-label={t('commissions.palette.colorName')} placeholder={t('commissions.palette.rowNamePlaceholder')} value={color.name} onChange={(e) => onChange({ name: e.target.value })} className={`${inputClass} h-10`} />
+      <button type="button" aria-label={t('commissions.palette.removeColor')} onClick={onRemove} className="grid place-items-center size-10 rounded-full text-ink-soft hover:bg-rose hover:text-rose-ink">
         <Trash2 className="size-4" />
       </button>
     </li>
@@ -184,6 +187,7 @@ function PaletteRow({ color, onChange, onRemove }: { color: PaletteColor; onChan
 
 /** Canvas colour picker on a reference image or a temporary upload (works with touch). */
 function ImagePickerModal({ open, referenceFileIds, onClose, onPick }: { open: boolean; referenceFileIds: UUID[]; onClose: () => void; onPick: (hex: string) => void }) {
+  const { t } = useT()
   const [fileId, setFileId] = useState<UUID | undefined>()
   const [temp, setTemp] = useState<File | undefined>()
   const [hover, setHover] = useState<string | undefined>()
@@ -221,22 +225,22 @@ function ImagePickerModal({ open, referenceFileIds, onClose, onPick }: { open: b
   }
 
   return (
-    <Modal open={open} onClose={onClose} title="Preleva un colore da un'immagine" size="xl">
+    <Modal open={open} onClose={onClose} title={t('commissions.palette.pickerTitle')} size="xl">
       <div className="grid gap-3">
         <div className="flex flex-wrap items-center gap-2">
           {referenceFileIds.map((id) => (
-            <button key={id} type="button" onClick={() => { setTemp(undefined); setFileId(id) }} className={`rounded-xl border-2 ${id === fileId && !temp ? 'border-deep-purple' : 'border-transparent'}`} aria-label="Usa questa reference">
+            <button key={id} type="button" onClick={() => { setTemp(undefined); setFileId(id) }} className={`rounded-xl border-2 ${id === fileId && !temp ? 'border-deep-purple' : 'border-transparent'}`} aria-label={t('commissions.palette.useReference')}>
               <Thumb fileId={id} className="size-14" fit="cover" />
             </button>
           ))}
           <div className="w-56">
-            <ImageDropzone compact onFiles={(f) => f[0] && setTemp(f[0])} label="Altra immagine" />
+            <ImageDropzone compact onFiles={(f) => f[0] && setTemp(f[0])} label={t('commissions.palette.otherImage')} />
           </div>
         </div>
         {url ? (
           <>
             <p className="text-sm text-ink-soft flex items-center gap-2">
-              Tocca o clicca un punto dell'immagine.
+              {t('commissions.palette.clickPoint')}
               {hover && (<span className="inline-flex items-center gap-1.5 font-mono"><Swatch hex={hover} size="size-5" /> {hover}</span>)}
             </p>
             <canvas
@@ -253,7 +257,7 @@ function ImagePickerModal({ open, referenceFileIds, onClose, onPick }: { open: b
             />
           </>
         ) : (
-          <p className="text-sm text-ink-soft flex items-center gap-2"><ImageIcon className="size-4" /> Carica una reference nello step o scegli un'immagine qui.</p>
+          <p className="text-sm text-ink-soft flex items-center gap-2"><ImageIcon className="size-4" /> {t('commissions.palette.uploadHint')}</p>
         )}
       </div>
     </Modal>
@@ -262,20 +266,21 @@ function ImagePickerModal({ open, referenceFileIds, onClose, onPick }: { open: b
 
 /** Import from the client's saved palettes, previous orders or the general library. */
 function ImportModal({ open, clientId, excludeOrderId, onClose, onImport }: { open: boolean; clientId: UUID; excludeOrderId?: UUID; onClose: () => void; onImport: (colors: PaletteColor[], replace: boolean) => void }) {
+  const { t, locale } = useT()
   const sources = useLiveQuery(async () => {
     const saved = await db.palettes.orderBy('createdAt').reverse().toArray()
     const orders = clientId ? (await db.orders.where('clientId').equals(clientId).reverse().sortBy('createdAt')).filter((o) => o.id !== excludeOrderId && o.palette.length) : []
     return [
-      ...saved.filter((p) => p.clientId === clientId && clientId).map((p) => ({ id: p.id, title: p.name, sub: 'Profilo cliente', colors: p.colors })),
-      ...orders.map((o) => ({ id: o.id, title: o.code, sub: `Ordine del ${formatDate(o.createdAt)}`, colors: o.palette })),
-      ...saved.filter((p) => !clientId || p.clientId !== clientId).map((p) => ({ id: p.id, title: p.name, sub: 'Libreria', colors: p.colors })),
+      ...saved.filter((p) => p.clientId === clientId && clientId).map((p) => ({ id: p.id, title: p.name, sub: t('commissions.palette.srcClient'), colors: p.colors })),
+      ...orders.map((o) => ({ id: o.id, title: o.code, sub: t('commissions.palette.srcOrder', { date: formatDate(o.createdAt) }), colors: o.palette })),
+      ...saved.filter((p) => !clientId || p.clientId !== clientId).map((p) => ({ id: p.id, title: p.name, sub: t('commissions.palette.srcLibrary'), colors: p.colors })),
     ]
-  }, [clientId, excludeOrderId])
+  }, [clientId, excludeOrderId, locale])
   const fresh = (cs: PaletteColor[]) => cs.map((c) => ({ ...c, id: uid() }))
   return (
-    <Modal open={open} onClose={onClose} title="Importa palette" size="lg">
+    <Modal open={open} onClose={onClose} title={t('commissions.palette.importTitle')} size="lg">
       {!sources?.length ? (
-        <p className="text-sm text-ink-soft">Nessuna palette salvata o ordine precedente con colori.</p>
+        <p className="text-sm text-ink-soft">{t('commissions.palette.importEmpty')}</p>
       ) : (
         <ul className="grid gap-2">
           {sources.map((s) => (
@@ -286,8 +291,8 @@ function ImportModal({ open, clientId, excludeOrderId, onClose, onImport }: { op
               </span>
               <span className="flex flex-wrap gap-1">{s.colors.map((c) => <Swatch key={c.id} hex={c.hex} size="size-6" />)}</span>
               <span className="flex gap-1.5">
-                <Button size="sm" variant="ghost" icon={<Copy className="size-4" />} onClick={() => onImport(fresh(s.colors), false)}>Aggiungi</Button>
-                <Button size="sm" onClick={() => onImport(fresh(s.colors), true)}>Sostituisci</Button>
+                <Button size="sm" variant="ghost" icon={<Copy className="size-4" />} onClick={() => onImport(fresh(s.colors), false)}>{t('common.add')}</Button>
+                <Button size="sm" onClick={() => onImport(fresh(s.colors), true)}>{t('commissions.palette.replace')}</Button>
               </span>
             </li>
           ))}

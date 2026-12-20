@@ -1,4 +1,5 @@
 import { Check } from 'lucide-react'
+import { useT } from '@/i18n'
 import { STEPS, type StepKey } from './logic'
 
 /**
@@ -16,9 +17,10 @@ export function Stepper({
   done: Set<StepKey>
   issues: Set<StepKey>
 }) {
+  const { t } = useT()
   const ci = STEPS.findIndex((s) => s.key === current)
   return (
-    <nav aria-label="Step della commissione" className="@container card px-2 py-2 sm:px-3">
+    <nav aria-label={t('commissions.stepper.aria')} className="@container card px-2 py-2 sm:px-3">
       <ol className="flex items-stretch gap-1">
         {STEPS.map((s, i) => {
           const active = s.key === current
@@ -40,7 +42,7 @@ export function Stepper({
                 >
                   {complete ? <Check className="size-4" /> : i + 1}
                   {issues.has(s.key) && !active && (
-                    <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-rose-ink ring-2 ring-white" aria-label="da completare" />
+                    <span className="absolute -top-0.5 -right-0.5 size-2.5 rounded-full bg-rose-ink ring-2 ring-white" aria-label={t('commissions.toComplete')} />
                   )}
                 </span>
                 <span className={`text-sm font-semibold whitespace-nowrap ${active ? '' : 'text-ink hidden @[52rem]:inline'}`}>{s.label}</span>

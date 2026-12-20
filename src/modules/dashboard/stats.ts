@@ -45,6 +45,8 @@
  *   - by commissions: number of orders with ≥1 line of that service (one per order);
  *   - by assets: number of cart lines (assets sold) of that service.
  */
+import { t } from '@/i18n'
+import { serviceLabel } from '@/lib/serviceName'
 import { dateIn } from '@/lib/time'
 import { priceOrder } from '@/lib/pricing'
 import type { Client, Order, OrderStatus } from '@/db/types'
@@ -57,11 +59,11 @@ export interface DateRange {
 export type PeriodKind = 'this_month' | 'last_month' | 'this_year' | 'all' | 'custom'
 
 export const PERIOD_LABEL: Record<PeriodKind, string> = {
-  this_month: 'This Month',
-  last_month: 'Last Month',
-  this_year: 'This Year',
-  all: 'All Time',
-  custom: 'Custom Range',
+  get this_month() { return t('dashboard.period.thisMonth') },
+  get last_month() { return t('dashboard.period.lastMonth') },
+  get this_year() { return t('dashboard.period.thisYear') },
+  get all() { return t('dashboard.period.all') },
+  get custom() { return t('dashboard.period.custom') },
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -241,8 +243,8 @@ export function serviceRanking(orders: Order[], r: DateRange, tz: string, metric
     if (!isCounted(o) || !inRange(dayOf(o.createdAt, tz), r)) continue
     const seen = new Set<string>()
     for (const i of o.items) {
-      const key = i.serviceId ?? `name:${i.serviceName || '—'}`
-      const row = map.get(key) ?? { key, serviceId: i.serviceId, name: i.serviceName || 'Senza servizio', value: 0 }
+      const key = i.serviceId ?? `name:${serviceLabel(i.serviceName)}`
+      const row = map.get(key) ?? { key, serviceId: i.serviceId, name: serviceLabel(i.serviceName), value: 0 }
       if (metric === 'assets') row.value++
       else if (!seen.has(key)) row.value++
       seen.add(key)
@@ -334,4 +336,4 @@ export function deadlinePriority(days: number, rush: Order['rush']): Priority {
 }
 
 /** Distinct service names of an order's cart, in cart order. */
-export const orderServices = (o: Order) => [...new Set(o.items.map((i) => i.serviceName).filter(Boolean))]
+export const orderServices = (o: Order) => [...new Set(o.items.map((i) => i.serviceName).filter(Boolean).map(serviceLabel))]

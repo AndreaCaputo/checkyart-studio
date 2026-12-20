@@ -5,6 +5,7 @@
 import type { Platform, Rect, TemplateCell, TemplateSettings } from '@/db/types'
 import { bitmapSize, canvasToBlob, createCanvas, loadBitmap } from '@/lib/image'
 import { db } from '@/db/db'
+import { t } from '@/i18n'
 
 export const DISPLAY_FONT = '"Fraunces Variable", Georgia, serif'
 export const SANS_FONT = '"Plus Jakarta Sans Variable", system-ui, sans-serif'
@@ -193,12 +194,12 @@ export function renderTemplate(ctx: CanvasRenderingContext2D, d: RenderData, bit
     ctx.textBaseline = 'alphabetic'
     ctx.textAlign = 'left'
     ctx.fillStyle = soft
-    const eyebrowPx = fitText(ctx, 'TEMPLATE FOR', (px) => `700 ${px}px ${SANS_FONT}`, Math.round(h.h * 0.15), leftMax)
+    const eyebrowPx = fitText(ctx, t('templates.render.templateFor'), (px) => `700 ${px}px ${SANS_FONT}`, Math.round(h.h * 0.15), leftMax)
     if ('letterSpacing' in ctx) ctx.letterSpacing = `${Math.round(eyebrowPx * 0.18)}px`
-    ctx.fillText('TEMPLATE FOR', x, h.y + h.h * 0.36)
+    ctx.fillText(t('templates.render.templateFor'), x, h.y + h.h * 0.36)
     if ('letterSpacing' in ctx) ctx.letterSpacing = '0px'
     ctx.fillStyle = ink
-    const name = d.clientName.trim() || 'Client'
+    const name = d.clientName.trim() || t('templates.render.client')
     fitText(ctx, name, (px) => `600 ${px}px ${DISPLAY_FONT}`, Math.round(h.h * 0.4), leftMax)
     ctx.fillText(name, x, h.y + h.h * 0.78)
 
@@ -282,7 +283,7 @@ export async function renderTemplatePng(d: RenderData): Promise<Blob> {
   const bitmaps = await loadCellBitmaps(d.cells)
   const canvas = createCanvas(d.canvasWidth, d.canvasHeight)
   const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('Canvas 2D non disponibile.')
+  if (!ctx) throw new Error(t('templates.render.noCanvas'))
   renderTemplate(ctx, d, bitmaps, 1)
   const blob = await canvasToBlob(canvas)
   canvas.width = canvas.height = 0 // free memory on iPad

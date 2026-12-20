@@ -14,6 +14,7 @@ import { SlicerModule } from '@/modules/slicer'
 import { ExportModule } from '@/modules/export'
 import { PreviewModule } from '@/modules/preview'
 import { ToastProvider } from '@/ui/Toast'
+import { useLang } from '@/i18n'
 
 /**
  * Route map (query params are the contract between modules):
@@ -28,10 +29,13 @@ import { ToastProvider } from '@/ui/Toast'
  *   /toolbox/preview?set=ID        Preview Generator (?order=ID also accepted)
  */
 export function App() {
+  // Remount the routed tree on a language switch, so memoised labels and module-level
+  // formatters can never show the old language (the URL is kept by HashRouter).
+  const lang = useLang()
   return (
     <ToastProvider>
       <UpdatePrompt />
-      <HashRouter>
+      <HashRouter key={lang}>
         <Routes>
           <Route element={<Layout />}>
             <Route index element={<DashboardPage />} />
