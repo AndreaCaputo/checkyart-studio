@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Plus, RotateCcw, Save, X } from 'lucide-react'
+import { useT } from '@/i18n'
 import { db } from '@/db/db'
 import { presetsRepo } from '@/db/repos'
 import { PLATFORMS, PLATFORM_LABEL, type ExportFormatPreset, type Platform } from '@/db/types'
@@ -22,13 +23,13 @@ const PLATFORM_TONE: Record<Platform, string> = {
  * Saved as presets of kind 'export' (one per platform+assetType), "Reset to default" removes it.
  */
 export function ExportFormatsManager() {
+  const { t } = useT()
   const presets = useLiveQuery(() => db.presets.where('kind').equals('export').toArray(), [])
   if (!presets) return null
   return (
     <div className="grid gap-4">
       <p className="text-sm text-ink-soft">
-        Formati generati dall'Export per ogni piattaforma. Valori di default verificati sulle fonti ufficiali (dicembre 2026); puoi
-        modificarli se una piattaforma cambia le regole.
+        {t('export.formats.intro')}
       </p>
       {PLATFORMS.map((platform) => (
         <div key={platform} className="rounded-3xl border border-line bg-white p-4 grid gap-3">
@@ -68,6 +69,7 @@ function SpecEditor({
   current?: ExportFormatPreset
   presetIds: string[]
 }) {
+  const { t } = useT()
   const toast = useToast()
   const [sizes, setSizes] = useState<number[]>(current?.sizes.map((s) => s.width) ?? [])
   const [maxKB, setMaxKB] = useState(current?.maxFileKB ? String(current.maxFileKB) : '')
@@ -80,14 +82,14 @@ function SpecEditor({
   }, [currentSig])
 
   const maxNum = maxKB.trim() ? Number(maxKB) : undefined
-  const maxError = maxNum !== undefined && (!Number.isInteger(maxNum) || maxNum <= 0) ? 'Numero intero > 0' : undefined
+  const maxError = maxNum !== undefined && (!Number.isInteger(maxNum) || maxNum <= 0) ? t('export.formats.intError') : undefined
   const draft: ExportFormatPreset = { platform, assetType, sizes: sizes.map(squareSize), ...(maxNum ? { maxFileKB: maxNum } : {}) }
   const dirty = !sameSpec(draft, current)
   const isCustom = presetIds.length > 0
 
   const addSize = () => {
     const parsed = parseSizeList(newSize)
-    if (!parsed.length) return toast('Inserisci una dimensione valida (1–4096 px)', 'error')
+    if (!parsed.length) return toast(t('export.formats.invalidSize'), 'error')
     setSizes((s) => [...new Set([...s, ...parsed])].sort((a, b) => b - a))
     setNewSize('')
   }
@@ -98,31 +100,31 @@ function SpecEditor({
     if (first) await presetsRepo.update(first, { data: draft, name: label })
     else await presetsRepo.create({ kind: 'export', name: label, builtIn: false, data: draft })
     for (const id of extra) await presetsRepo.remove(id)
-    toast(`${label}: formati salvati`)
+    toast(t('export.formats.saved', { label }))
   }
 
   async function reset() {
     for (const id of presetIds) await presetsRepo.remove(id)
     setSizes(defaults?.sizes.map((s) => s.width) ?? [])
     setMaxKB(defaults?.maxFileKB ? String(defaults.maxFileKB) : '')
-    toast('Ripristinati i valori di default')
+    toast(t('export.formats.restored'))
   }
 
   return (
     <div className="rounded-2xl bg-canvas p-3.5 grid gap-3">
       <div className="flex items-center justify-between gap-2">
         <span className="font-semibold">{assetTypeLabel(platform, assetType)}</span>
-        {isCustom ? <Tag tone="butter">Custom</Tag> : <Tag tone="plain">Default</Tag>}
+        {isCustom ? <Tag tone="butter">{t('export.formats.custom')}</Tag> : <Tag tone="plain">{t('export.formats.default')}</Tag>}
       </div>
       <div className="flex flex-wrap gap-1.5 min-h-11 items-center">
-        {sizes.length === 0 && <span className="text-xs text-ink-soft">Nessun formato: questo tipo non verrà esportato.</span>}
+        {sizes.length === 0 && <span className="text-xs text-ink-soft">{t('export.formats.none')}</span>}
         {sizes.map((s) => (
           <span key={s} className="inline-flex items-center gap-1 rounded-full bg-white border border-line pl-3 pr-0 h-11 text-sm font-semibold tabular-nums">
             {s}px
             <button
               type="button"
               className="grid place-items-center size-11 -my-1 rounded-full text-ink-soft hover:bg-rose hover:text-rose-ink"
-              aria-label={`Rimuovi ${s}px`}
+              aria-label={t('export.formats.removeSize', { size: s })}
               onClick={() => setSizes((cur) => cur.filter((x) => x !== s))}
             >
               <X className="size-3.5" />
@@ -133,25 +135,25 @@ function SpecEditor({
       <div className="grid grid-cols-[1fr_auto] gap-2">
         <Input
           inputMode="numeric"
-          placeholder="Aggiungi px (es. 64)"
+          placeholder={t('export.formats.addPlaceholder')}
           value={newSize}
           onChange={(e) => setNewSize(e.target.value)}
           onKeyDown={(e) => e.key === 'Enter' && addSize()}
-          aria-label="Nuova dimensione in pixel"
+          aria-label={t('export.formats.newSizeLabel')}
         />
-        <Button variant="secondary" icon={<Plus className="size-4" />} onClick={addSize} aria-label="Aggiungi dimensione" />
+        <Button variant="secondary" icon={<Plus className="size-4" />} onClick={addSize} aria-label={t('export.formats.addSize')} />
       </div>
       <label className="grid gap-1 text-sm">
-        <span className="font-semibold">Max file size (KB)</span>
-        <Input inputMode="numeric" placeholder="Nessun limite" value={maxKB} onChange={(e) => setMaxKB(e.target.value)} />
-        {maxError ? <span className="text-xs text-rose-ink">{maxError}</span> : <span className="text-xs text-ink-soft">Avviso sui PNG più pesanti.</span>}
+        <span className="font-semibold">{t('export.formats.maxSize')}</span>
+        <Input inputMode="numeric" placeholder={t('export.formats.noLimit')} value={maxKB} onChange={(e) => setMaxKB(e.target.value)} />
+        {maxError ? <span className="text-xs text-rose-ink">{maxError}</span> : <span className="text-xs text-ink-soft">{t('export.formats.maxHint')}</span>}
       </label>
       <div className="flex flex-wrap gap-2">
         <Button icon={<Save className="size-4" />} disabled={!dirty || !!maxError} onClick={save}>
-          Save
+          {t('export.formats.save')}
         </Button>
         <Button variant="ghost" icon={<RotateCcw className="size-4" />} disabled={!isCustom} onClick={reset}>
-          Reset to default
+          {t('export.formats.reset')}
         </Button>
       </div>
     </div>

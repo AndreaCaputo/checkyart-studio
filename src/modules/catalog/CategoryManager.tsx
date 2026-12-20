@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { Archive, ArchiveRestore, Plus, Trash2 } from 'lucide-react'
+import { useT } from '@/i18n'
 import { categoriesRepo } from '@/db/repos'
 import { CATEGORY_KIND_LABEL, type CategoryKind, type Service, type ServiceCategory } from '@/db/types'
 import { Button } from '@/ui/Button'
@@ -23,6 +24,7 @@ export function CategoryManager({
   categories: ServiceCategory[]
   services: Service[]
 }) {
+  const { t, tp } = useT()
   const toast = useToast()
   const [order, setOrder] = useState<string[] | null>(null)
   const [newName, setNewName] = useState('')
@@ -48,7 +50,7 @@ export function CategoryManager({
       await fn()
       if (ok) toast(ok)
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Operazione non riuscita', 'error')
+      toast(e instanceof Error ? e.message : t('catalog.services.opFailed'), 'error')
     }
   }
 
@@ -56,19 +58,18 @@ export function CategoryManager({
     const name = newName.trim()
     if (!name) return
     if (categories.some((c) => c.name.trim().toLowerCase() === name.toLowerCase())) {
-      toast(`Esiste già una categoria “${name}”.`, 'error')
+      toast(t('catalog.cats.exists', { name }), 'error')
       return
     }
-    await run(() => categoriesRepo.create({ name, kind: newKind }), `Categoria ${name} creata`)
+    await run(() => categoriesRepo.create({ name, kind: newKind }), t('catalog.cats.created', { name }))
     setNewName('')
   }
 
   return (
-    <SidePanel open={open} onClose={onClose} title="Manage categories" eyebrow="Services">
+    <SidePanel open={open} onClose={onClose} title={t('catalog.services.manageCategories')} eyebrow={t('catalog.cats.eyebrow')}>
       <div className="grid gap-5">
         <p className="text-sm text-ink-soft">
-          Le macro-categorie diventano le etichette dei servizi. Il <b>tipo</b> decide il percorso nel wizard New Commission (YCH = design dal catalogo,
-          Custom = espressioni libere). Trascina per riordinare.
+          {t('catalog.cats.introA')}<b>{t('catalog.cats.introKind')}</b>{t('catalog.cats.introB')}
         </p>
 
         <ul ref={sortable.containerRef} className="grid gap-2">
@@ -85,13 +86,13 @@ export function CategoryManager({
                   c.archived ? 'opacity-60' : ''
                 }`}
               >
-                <DragHandle label={`Riordina ${c.name}`} active={sortable.draggingId === id} {...sortable.handleProps(id)} />
-                <CategoryName category={c} onSave={(name) => run(() => categoriesRepo.update(c.id, { name }), 'Categoria rinominata')} />
+                <DragHandle label={t('catalog.services.reorder', { name: c.name })} active={sortable.draggingId === id} {...sortable.handleProps(id)} />
+                <CategoryName category={c} onSave={(name) => run(() => categoriesRepo.update(c.id, { name }), t('catalog.cats.renamed'))} />
                 <Select
                   className="!w-28"
                   value={c.kind}
-                  aria-label={`Tipo di ${c.name}`}
-                  onChange={(e) => run(() => categoriesRepo.update(c.id, { kind: e.target.value as CategoryKind }), 'Tipo aggiornato')}
+                  aria-label={t('catalog.cats.kindOf', { name: c.name })}
+                  onChange={(e) => run(() => categoriesRepo.update(c.id, { kind: e.target.value as CategoryKind }), t('catalog.cats.kindUpdated'))}
                 >
                   {KINDS.map((k) => (
                     <option key={k} value={k}>
@@ -99,21 +100,21 @@ export function CategoryManager({
                     </option>
                   ))}
                 </Select>
-                <span className="text-xs text-ink-soft w-20 text-center tabular-nums">{n} servizi</span>
+                <span className="text-xs text-ink-soft w-20 text-center tabular-nums">{tp('catalog.cats.services', n)}</span>
                 <button
                   type="button"
-                  aria-label={c.archived ? `Ripristina ${c.name}` : `Archivia ${c.name}`}
-                  title={c.archived ? 'Ripristina' : 'Archivia (sparisce dalle tab e dal wizard)'}
-                  onClick={() => run(() => categoriesRepo.update(c.id, { archived: !c.archived }), c.archived ? 'Categoria ripristinata' : 'Categoria archiviata')}
+                  aria-label={c.archived ? t('catalog.cats.restoreAria', { name: c.name }) : t('catalog.cats.archiveAria', { name: c.name })}
+                  title={c.archived ? t('catalog.cats.restoreTitle') : t('catalog.cats.archiveTitle')}
+                  onClick={() => run(() => categoriesRepo.update(c.id, { archived: !c.archived }), c.archived ? t('catalog.cats.restored') : t('catalog.cats.archived'))}
                   className="grid place-items-center size-11 rounded-full text-ink-soft hover:bg-lavender-light hover:text-deep-purple"
                 >
                   {c.archived ? <ArchiveRestore className="size-4" /> : <Archive className="size-4" />}
                 </button>
                 <button
                   type="button"
-                  aria-label={`Elimina ${c.name}`}
+                  aria-label={t('catalog.cats.deleteAria', { name: c.name })}
                   disabled={n > 0}
-                  title={n > 0 ? 'Contiene servizi: spostali o archivia la categoria' : 'Elimina categoria vuota'}
+                  title={n > 0 ? t('catalog.cats.deleteBlocked') : t('catalog.cats.deleteEmpty')}
                   onClick={() => setDeleting(c)}
                   className="grid place-items-center size-11 rounded-full text-ink-soft hover:bg-rose/50 hover:text-rose-ink disabled:opacity-35 disabled:pointer-events-none"
                 >
@@ -131,12 +132,12 @@ export function CategoryManager({
             void create()
           }}
         >
-          <p className="text-sm font-semibold">Nuova categoria</p>
+          <p className="text-sm font-semibold">{t('catalog.cats.newCategory')}</p>
           <div className="flex flex-wrap items-end gap-2">
-            <Field label="Nome" className="flex-1 min-w-40">
-              <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder="Es. STICKERS" />
+            <Field label={t('common.name')} className="flex-1 min-w-40">
+              <Input value={newName} onChange={(e) => setNewName(e.target.value)} placeholder={t('catalog.cats.namePlaceholder')} />
             </Field>
-            <Field label="Tipo" className="w-32">
+            <Field label={t('catalog.cats.kind')} className="w-32">
               <Select value={newKind} onChange={(e) => setNewKind(e.target.value as CategoryKind)}>
                 {KINDS.map((k) => (
                   <option key={k} value={k}>
@@ -146,7 +147,7 @@ export function CategoryManager({
               </Select>
             </Field>
             <Button type="submit" icon={<Plus className="size-4" />} disabled={!newName.trim()}>
-              Create
+              {t('catalog.cats.create')}
             </Button>
           </div>
         </form>
@@ -155,17 +156,17 @@ export function CategoryManager({
       <ConfirmDialog
         open={!!deleting}
         danger
-        title="Eliminare la categoria?"
-        confirmLabel="Elimina"
+        title={t('catalog.cats.deleteTitle')}
+        confirmLabel={t('common.delete')}
         onCancel={() => setDeleting(undefined)}
         onConfirm={() => {
           const c = deleting
           setDeleting(undefined)
-          if (c) void run(() => categoriesRepo.remove(c.id), `Categoria ${c.name} eliminata`)
+          if (c) void run(() => categoriesRepo.remove(c.id), t('catalog.cats.deleted', { name: c.name }))
         }}
       >
         <p>
-          La categoria <b>{deleting?.name}</b> è vuota e verrà eliminata definitivamente.
+          {t('catalog.cats.deleteBodyA')}<b>{deleting?.name}</b>{t('catalog.cats.deleteBodyB')}
         </p>
       </ConfirmDialog>
     </SidePanel>
@@ -173,6 +174,7 @@ export function CategoryManager({
 }
 
 function CategoryName({ category, onSave }: { category: ServiceCategory; onSave: (name: string) => void }) {
+  const { t } = useT()
   const [v, setV] = useState(category.name)
   useEffect(() => setV(category.name), [category.name])
   const commit = () => {
@@ -184,7 +186,7 @@ function CategoryName({ category, onSave }: { category: ServiceCategory; onSave:
     <Input
       className="flex-1 min-w-32 font-semibold"
       value={v}
-      aria-label="Nome categoria"
+      aria-label={t('catalog.cats.nameAria')}
       onChange={(e) => setV(e.target.value)}
       onBlur={commit}
       onKeyDown={(e) => {

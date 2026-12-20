@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { AlertTriangle, ArrowLeft, CheckCircle2, Download, FileArchive, Package, Scissors, Settings2, Sparkles, Wand2 } from 'lucide-react'
+import { useT } from '@/i18n'
 import { db } from '@/db/db'
 import { ordersRepo } from '@/db/repos'
 import { saveFile } from '@/db/files'
@@ -28,6 +29,7 @@ export function ExportPage() {
 /* ---------------- No ?set: pick a recent slice set ---------------- */
 
 function SetPicker() {
+  const { t, tp } = useT()
   const sets = useLiveQuery(async () => {
     const list = await db.sliceSets.orderBy('createdAt').reverse().limit(24).toArray()
     const orderIds = [...new Set(list.map((s) => s.orderId).filter((x): x is string => !!x))]
@@ -38,18 +40,18 @@ function SetPicker() {
   return (
     <>
       <PageHeader
-        eyebrow="Toolbox · Step 3"
-        title="Export & Packager"
-        description="Scegli un set di ritagli: l'app crea tutti i formati per Twitch, Discord e YouTube e li impacchetta in uno ZIP pronto per il cliente."
+        eyebrow={t('export.picker.eyebrow')}
+        title={t('export.title')}
+        description={t('export.picker.description')}
       />
       {sets === undefined ? null : sets.length === 0 ? (
         <EmptyState
           icon={Scissors}
-          title="Nessun set di ritagli"
-          description="Prima ritaglia la tavola con l'Auto-Slicer: i ritagli salvati compaiono qui."
+          title={t('export.picker.emptyTitle')}
+          description={t('export.picker.emptyDescription')}
           action={
             <Link to="/toolbox/slicer">
-              <Button icon={<Scissors className="size-4" />}>Apri Auto-Slicer</Button>
+              <Button icon={<Scissors className="size-4" />}>{t('export.picker.openSlicer')}</Button>
             </Link>
           }
         />
@@ -63,9 +65,9 @@ function SetPicker() {
                 ))}
               </div>
               <div className="min-w-0 flex-1">
-                <p className="font-semibold truncate">{set.clientName || 'Senza cliente'}</p>
+                <p className="font-semibold truncate">{set.clientName || t('export.picker.noClient')}</p>
                 <p className="text-xs text-ink-soft">
-                  {set.items.length} asset · {formatDate(set.createdAt)}
+                  {tp('export.picker.assets', set.items.length)} · {formatDate(set.createdAt)}
                 </p>
                 {order && (
                   <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
@@ -91,6 +93,7 @@ interface ZipResult {
 }
 
 function ExportWorkspace({ setId }: { setId: string }) {
+  const { t, tp } = useT()
   const toast = useToast()
   const navigate = useNavigate()
   // Set + order in one query: platforms are never planned before the order is known.
@@ -133,16 +136,16 @@ function ExportWorkspace({ setId }: { setId: string }) {
   }, [planSignature])
   useEffect(() => () => void (cancelRef.current.cancelled = true), [])
 
-  if (data === undefined || set === undefined || specs === undefined || naming === undefined) return <p className="text-ink-soft">Caricamento…</p>
+  if (data === undefined || set === undefined || specs === undefined || naming === undefined) return <p className="text-ink-soft">{t('common.loading')}</p>
   if (set === null)
     return (
       <EmptyState
         icon={Package}
-        title="Set non trovato"
-        description="Questo set di ritagli non esiste più."
+        title={t('export.notFound.title')}
+        description={t('export.notFound.description')}
         action={
           <Link to="/toolbox/export">
-            <Button variant="secondary">Scegli un altro set</Button>
+            <Button variant="secondary">{t('export.notFound.action')}</Button>
           </Link>
         }
       />
@@ -157,7 +160,7 @@ function ExportWorkspace({ setId }: { setId: string }) {
     const startSig = planSignature
     setResults([])
     setZip(undefined)
-    setProgress({ done: 0, total: plan.length, label: 'Preparazione…' })
+    setProgress({ done: 0, total: plan.length, label: t('export.progress.preparing') })
     try {
       const files = await generateFiles(
         plan,
@@ -165,9 +168,9 @@ function ExportWorkspace({ setId }: { setId: string }) {
         cancelRef.current,
       )
       if (cancelRef.current.cancelled) return
-      if (sigRef.current !== startSig) return toast('Impostazioni cambiate durante la generazione: rigenera', 'error')
+      if (sigRef.current !== startSig) return toast(t('export.toast.settingsChanged'), 'error')
       setResults(files)
-      setProgress({ done: plan.length, total: plan.length, label: 'Creazione ZIP…' })
+      setProgress({ done: plan.length, total: plan.length, label: t('export.progress.zip') })
       const blob = await buildZip(files)
       const name = zipFileName(s.clientName)
       const fileId = await saveFile(blob, 'export', name)
@@ -175,11 +178,13 @@ function ExportWorkspace({ setId }: { setId: string }) {
       setZip({ blob, name, fileId })
       const big = files.filter((f) => f.tooBig).length
       toast(
-        big ? `Export pronto, ma ${big} file superano il limite di peso` : `Export pronto: ${files.length} file, ZIP salvato${s.orderId ? " nell'ordine" : ''}`,
+        big
+          ? tp('export.toast.readyBig', big)
+          : tp(s.orderId ? 'export.toast.readyOrder' : 'export.toast.ready', files.length),
         big ? 'error' : 'success',
       )
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Errore durante la generazione', 'error')
+      toast(e instanceof Error ? e.message : t('export.toast.genError'), 'error')
     } finally {
       setProgress(null)
     }
@@ -187,7 +192,7 @@ function ExportWorkspace({ setId }: { setId: string }) {
 
   const grouped = [
     ...platforms.map((p) => ({ key: p, title: PLATFORM_LABEL[p], files: results.filter((r) => r.platform === p) })),
-    { key: 'preview', title: 'Preview (master)', files: results.filter((r) => r.kind === 'preview') },
+    { key: 'preview', title: t('export.preview.groupTitle'), files: results.filter((r) => r.kind === 'preview') },
   ].filter((g) => g.files.length)
   const tooBig = results.filter((r) => r.tooBig)
   const canComplete = order && !['completed', 'delivered', 'archived'].includes(order.status)
@@ -195,12 +200,12 @@ function ExportWorkspace({ setId }: { setId: string }) {
   return (
     <>
       <Link to="/toolbox/export" className="inline-flex items-center gap-1 text-sm font-semibold text-ink-soft hover:text-deep-purple mb-4 min-h-11">
-        <ArrowLeft className="size-4" /> Tutti i set
+        <ArrowLeft className="size-4" /> {t('export.back')}
       </Link>
       <PageHeader
-        eyebrow={order ? `Export · ${order.code}` : 'Export & Packager'}
-        title={set.clientName || 'Export'}
-        description={`${set.items.length} asset ritagliati (master ${set.masterSize}px). Vengono generati solo i formati delle piattaforme richieste.`}
+        eyebrow={order ? t('export.header.eyebrow', { code: order.code }) : t('export.title')}
+        title={set.clientName || t('export.header.fallbackTitle')}
+        description={t('export.header.description', { n: set.items.length, size: set.masterSize })}
         actions={
           <Button
             size="lg"
@@ -208,7 +213,7 @@ function ExportWorkspace({ setId }: { setId: string }) {
             disabled={busy || assetFiles === 0}
             onClick={() => run(set)}
           >
-            {results.length ? 'Regenerate' : 'Generate files'}
+            {results.length ? t('export.action.regenerate') : t('export.action.generate')}
           </Button>
         }
       />
@@ -217,7 +222,7 @@ function ExportWorkspace({ setId }: { setId: string }) {
         {/* ---- Left column: platforms, summary, naming ---- */}
         <aside className="grid gap-4 lg:sticky lg:top-6">
           <section className="card p-5 grid gap-3">
-            <h2 className="font-display text-lg font-semibold">Platforms</h2>
+            <h2 className="font-display text-lg font-semibold">{t('export.platforms.title')}</h2>
             {orderPlatforms ? (
               <>
                 <div className="flex flex-wrap gap-1.5">
@@ -226,11 +231,11 @@ function ExportWorkspace({ setId }: { setId: string }) {
                   ))}
                 </div>
                 <p className="text-xs text-ink-soft">
-                  Dall'ordine{' '}
+                  {t('export.platforms.fromOrder')}{' '}
                   <Link className="font-semibold text-deep-purple underline" to={`/commissions/${order!.id}`}>
                     {order!.code}
                   </Link>
-                  . Per cambiarle modifica l'ordine.
+                  {t('export.platforms.changeHint')}
                 </p>
               </>
             ) : (
@@ -249,43 +254,49 @@ function ExportWorkspace({ setId }: { setId: string }) {
 
           <section className="card p-5 grid gap-3">
             <div className="flex items-center justify-between">
-              <h2 className="font-display text-lg font-semibold">Summary</h2>
-              <Link to="/settings" className="text-xs font-semibold text-deep-purple inline-flex items-center gap-1 min-h-11" title="Modifica formati in Settings">
-                <Settings2 className="size-3.5" /> Formati
+              <h2 className="font-display text-lg font-semibold">{t('export.summary.title')}</h2>
+              <Link to="/settings" className="text-xs font-semibold text-deep-purple inline-flex items-center gap-1 min-h-11" title={t('export.summary.formatsLinkTitle')}>
+                <Settings2 className="size-3.5" /> {t('export.summary.formatsLink')}
               </Link>
             </div>
-            {summary.length === 0 && <p className="text-sm text-ink-soft">Seleziona almeno una piattaforma.</p>}
+            {summary.length === 0 && <p className="text-sm text-ink-soft">{t('export.summary.noPlatform')}</p>}
             {summary.map((s) => (
               <div key={s.platform} className="rounded-2xl bg-canvas p-3">
                 <div className="flex items-baseline justify-between">
                   <span className="font-semibold">{PLATFORM_LABEL[s.platform]}</span>
-                  <span className="text-sm font-semibold text-deep-purple tabular-nums">{s.total} file</span>
+                  <span className="text-sm font-semibold text-deep-purple tabular-nums">{tp('export.summary.fileCount', s.total)}</span>
                 </div>
                 <ul className="mt-1 text-xs text-ink-soft grid gap-0.5">
                   {s.rows.map((r) => (
                     <li key={r.assetType}>
-                      {assetTypeLabel(s.platform, r.assetType)}: {r.assets} × {r.sizes.length} ({r.sizes.join(' / ')} px) = {r.files}
-                      {r.maxFileKB ? ` · max ${r.maxFileKB} KB` : ''}
+                      {t('export.summary.row', {
+                        label: assetTypeLabel(s.platform, r.assetType),
+                        assets: r.assets,
+                        count: r.sizes.length,
+                        sizes: r.sizes.join(' / '),
+                        files: r.files,
+                      })}
+                      {r.maxFileKB ? t('export.summary.maxKB', { kb: r.maxFileKB }) : ''}
                     </li>
                   ))}
                   {s.missing.map((m) => (
                     <li key={m} className="text-peach-ink">
-                      Nessun formato {m} definito: salto
+                      {t('export.summary.missing', { type: m })}
                     </li>
                   ))}
                 </ul>
               </div>
             ))}
             <p className="text-sm">
-              Totale: <strong className="tabular-nums">{assetFiles}</strong> file + {set.items.length} preview
+              {t('export.summary.total')} <strong className="tabular-nums">{assetFiles}</strong> {t('export.summary.totalRest', { n: set.items.length })}
             </p>
           </section>
 
           <section className="card p-5 grid gap-3">
             <div className="flex items-center justify-between gap-2">
-              <h2 className="font-display text-lg font-semibold">Naming</h2>
+              <h2 className="font-display text-lg font-semibold">{t('export.naming.title')}</h2>
               <Button variant="ghost" disabled={busy} onClick={() => setShowNaming((v) => !v)}>
-                {showNaming ? 'Chiudi' : 'Edit'}
+                {showNaming ? t('common.close') : t('export.naming.edit')}
               </Button>
             </div>
             <code className="text-xs bg-canvas rounded-xl px-3 py-2 break-all">{naming.emote}.png</code>
@@ -308,16 +319,16 @@ function ExportWorkspace({ setId }: { setId: string }) {
                 <div className="h-full bg-deep-purple transition-all" style={{ width: `${(progress.done / Math.max(1, progress.total)) * 100}%` }} />
               </div>
               <Button variant="ghost" className="mt-3" onClick={() => (cancelRef.current.cancelled = true)}>
-                Cancel
+                {t('export.progress.cancel')}
               </Button>
             </div>
           )}
 
           {!progress && results.length === 0 && (
             <div className="card p-6">
-              <h2 className="font-display text-xl font-semibold mb-1">Pronto per generare</h2>
+              <h2 className="font-display text-xl font-semibold mb-1">{t('export.ready.title')}</h2>
               <p className="text-sm text-ink-soft mb-4">
-                Ridimensionamento in alta qualità (dimezzamenti progressivi), trasparenza preservata. Ecco i file che verranno creati:
+                {t('export.ready.description')}
               </p>
               <ul className="grid gap-1 text-xs text-ink-soft max-h-72 overflow-auto font-mono">
                 {plan.map((p) => (
@@ -338,27 +349,29 @@ function ExportWorkspace({ setId }: { setId: string }) {
             <div className="card p-5 flex flex-col sm:flex-row sm:items-center gap-4 bg-mint/40">
               <CheckCircle2 className="size-8 text-mint-ink shrink-0" />
               <div className="flex-1 min-w-0">
-                <p className="font-semibold">{results.length} file generati</p>
+                <p className="font-semibold">{tp('export.done.title', results.length)}</p>
                 <p className="text-xs text-ink-soft break-all">
-                  {zip ? `${zip.name} · ${formatBytes(zip.blob.size)} · salvato${set.orderId ? " e collegato all'ordine" : ' in archivio'}` : 'ZIP in preparazione…'}
+                  {zip
+                    ? `${zip.name} · ${formatBytes(zip.blob.size)} · ${set.orderId ? t('export.done.savedOrder') : t('export.done.savedArchive')}`
+                    : t('export.done.zipPending')}
                 </p>
               </div>
               <div className="flex flex-wrap gap-2">
                 <Button icon={<FileArchive className="size-4" />} disabled={!zip} onClick={() => zip && downloadBlob(zip.blob, zip.name)}>
-                  Download ZIP
+                  {t('export.done.downloadZip')}
                 </Button>
                 <Button variant="secondary" icon={<Sparkles className="size-4" />} onClick={() => navigate(`/toolbox/preview?set=${set.id}`)}>
-                  Create Preview
+                  {t('export.done.createPreview')}
                 </Button>
                 {canComplete && (
                   <Button
                     variant="ghost"
                     onClick={async () => {
                       await ordersRepo.setStatus(order!.id, 'completed')
-                      toast(`${order!.code} segnato come Completed`)
+                      toast(t('export.done.markedCompleted', { code: order!.code }))
                     }}
                   >
-                    Mark as Completed
+                    {t('export.done.markCompleted')}
                   </Button>
                 )}
               </div>
@@ -369,8 +382,8 @@ function ExportWorkspace({ setId }: { setId: string }) {
             <div className="rounded-2xl border border-rose bg-rose/40 p-4 text-sm flex gap-3">
               <AlertTriangle className="size-5 text-rose-ink shrink-0" />
               <p>
-                <strong>{tooBig.length} file</strong> superano il peso massimo della piattaforma ({tooBig.map((f) => f.fileName).join(', ')}).
-                La piattaforma potrebbe rifiutarli.
+                <strong>{tp('export.tooBig.count', tooBig.length)}</strong>{' '}
+                {tp('export.tooBig.rest', tooBig.length, { files: tooBig.map((f) => f.fileName).join(', ') })} {t('export.tooBig.warn')}
               </p>
             </div>
           )}
@@ -379,7 +392,7 @@ function ExportWorkspace({ setId }: { setId: string }) {
             <section key={g.key} className="grid gap-3">
               <div className="flex items-baseline justify-between">
                 <h2 className="font-display text-2xl font-semibold">{g.title}</h2>
-                <span className="text-sm text-ink-soft">{g.files.length} file</span>
+                <span className="text-sm text-ink-soft">{tp('export.summary.fileCount', g.files.length)}</span>
               </div>
               <div className="grid gap-3 grid-cols-2 sm:grid-cols-3 xl:grid-cols-4">
                 {g.files.map((f) => (
@@ -390,7 +403,7 @@ function ExportWorkspace({ setId }: { setId: string }) {
           ))}
           {results.length > 0 && (
             <p className="text-xs text-ink-soft flex items-center gap-1">
-              <Download className="size-3.5" /> Ogni file si scarica anche singolarmente con l'icona accanto al nome.
+              <Download className="size-3.5" /> {t('export.done.singleDownloadHint')}
             </p>
           )}
         </div>

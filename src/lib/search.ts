@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 /** Pure global-search matching and ranking (used by the top bar). */
 
 export type SearchGroupKey = 'orders' | 'clients' | 'assets' | 'services'
@@ -51,11 +52,12 @@ export interface SearchInput {
   services?: SearchService[]
 }
 
+/** Getters so the label follows the current language. */
 export const SEARCH_GROUP_LABEL: Record<SearchGroupKey, string> = {
-  orders: 'Commissioni',
-  clients: 'Clienti',
-  assets: 'Asset',
-  services: 'Servizi',
+  get orders() { return t('data.lib.group.orders') },
+  get clients() { return t('data.lib.group.clients') },
+  get assets() { return t('data.lib.group.assets') },
+  get services() { return t('data.lib.group.services') },
 }
 
 export const normalize = (s: string | undefined | null): string =>
@@ -112,7 +114,7 @@ export function searchAll(query: string, input: SearchInput, limit = 5): SearchG
         r: {
           id: o.id,
           title: o.code,
-          subtitle: [c?.name ?? 'Cliente sconosciuto', services].filter(Boolean).join(' · '),
+          subtitle: [c?.name ?? t('data.lib.unknownClient'), services].filter(Boolean).join(' · '),
           href: `/commissions/${o.id}`,
         },
       }

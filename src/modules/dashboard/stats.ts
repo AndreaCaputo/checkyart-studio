@@ -45,6 +45,7 @@
  *   - by commissions: number of orders with ≥1 line of that service (one per order);
  *   - by assets: number of cart lines (assets sold) of that service.
  */
+import { t } from '@/i18n'
 import { dateIn } from '@/lib/time'
 import { priceOrder } from '@/lib/pricing'
 import type { Client, Order, OrderStatus } from '@/db/types'
@@ -57,11 +58,11 @@ export interface DateRange {
 export type PeriodKind = 'this_month' | 'last_month' | 'this_year' | 'all' | 'custom'
 
 export const PERIOD_LABEL: Record<PeriodKind, string> = {
-  this_month: 'This Month',
-  last_month: 'Last Month',
-  this_year: 'This Year',
-  all: 'All Time',
-  custom: 'Custom Range',
+  get this_month() { return t('dashboard.period.thisMonth') },
+  get last_month() { return t('dashboard.period.lastMonth') },
+  get this_year() { return t('dashboard.period.thisYear') },
+  get all() { return t('dashboard.period.all') },
+  get custom() { return t('dashboard.period.custom') },
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
@@ -242,7 +243,7 @@ export function serviceRanking(orders: Order[], r: DateRange, tz: string, metric
     const seen = new Set<string>()
     for (const i of o.items) {
       const key = i.serviceId ?? `name:${i.serviceName || '—'}`
-      const row = map.get(key) ?? { key, serviceId: i.serviceId, name: i.serviceName || 'Senza servizio', value: 0 }
+      const row = map.get(key) ?? { key, serviceId: i.serviceId, name: i.serviceName || t('dashboard.stats.noService'), value: 0 }
       if (metric === 'assets') row.value++
       else if (!seen.has(key)) row.value++
       seen.add(key)

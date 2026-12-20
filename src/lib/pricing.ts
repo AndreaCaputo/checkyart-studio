@@ -12,6 +12,7 @@
  * the total but the breakdown is kept for transparency.
  * Example: base 100, commercial +100%, NDA 100, rush +50% → 100+100+100+100 = 400.
  */
+import { locale } from '@/i18n'
 import type { Order, PricingRules, RushLevel } from '@/db/types'
 
 export interface PriceBreakdown {
@@ -60,4 +61,4 @@ export function priceOrder(o: PricedOrder): PriceBreakdown {
 }
 
 export const formatEUR = (n: number | undefined) =>
-  n === undefined ? '—' : new Intl.NumberFormat('it-IT', { style: 'currency', currency: 'EUR' }).format(n)
+  n === undefined ? '—' : new Intl.NumberFormat(locale(), { style: 'currency', currency: 'EUR' }).format(n)

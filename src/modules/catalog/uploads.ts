@@ -1,4 +1,5 @@
 /** Duplicate-aware preparation of uploaded design images (nothing is saved here). */
+import { t } from '@/i18n'
 import { hashBlob } from '@/db/files'
 import { catalogRepo } from '@/db/repos'
 import { uuid } from '@/db/records'
@@ -42,8 +43,8 @@ export async function preparePending(files: File[], already: PendingAsset[] = []
 
 /** Blocking problem of a pending upload, or null when it can be created. */
 export function pendingBlocker(p: PendingAsset): string | null {
-  if (!p.name.trim()) return 'Manca il nome.'
-  if (p.sameAs) return 'Immagine uguale a un altro file in questa lista.'
-  if (p.duplicates.length && !p.keepAnyway) return 'Immagine già presente nel catalogo: scegli se usare quella esistente.'
+  if (!p.name.trim()) return t('catalog.pending.missingName')
+  if (p.sameAs) return t('catalog.pending.sameInList')
+  if (p.duplicates.length && !p.keepAnyway) return t('catalog.pending.alreadyInCatalog')
   return null
 }

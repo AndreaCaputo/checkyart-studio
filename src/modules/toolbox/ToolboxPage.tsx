@@ -2,6 +2,7 @@ import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowRight, Download, LayoutGrid, Scissors, Sparkles } from 'lucide-react'
 import type { ComponentType } from 'react'
+import { useT } from '@/i18n'
 import { db } from '@/db/db'
 import { PageHeader } from '@/ui/PageHeader'
 
@@ -22,6 +23,7 @@ function Tool({
   tone: string
   stat?: string
 }) {
+  const { t } = useT()
   return (
     <Link to={to} className="group card p-6 flex flex-col gap-5 hover:-translate-y-0.5 hover:shadow-lg transition-all">
       <div className="flex items-start justify-between">
@@ -37,7 +39,7 @@ function Tool({
       <div className="flex items-center justify-between text-sm">
         <span className="text-ink-soft">{stat}</span>
         <span className="flex items-center gap-1 font-semibold text-deep-purple">
-          Apri <ArrowRight className="size-4 group-hover:translate-x-0.5 transition-transform" />
+          {t('toolbox.open')} <ArrowRight className="size-4 group-hover:translate-x-0.5 transition-transform" />
         </span>
       </div>
     </Link>
@@ -45,6 +47,7 @@ function Tool({
 }
 
 export function ToolboxPage() {
+  const { t, tp } = useT()
   const stats = useLiveQuery(async () => ({
     templates: await db.templates.count(),
     sets: await db.sliceSets.count(),
@@ -54,15 +57,15 @@ export function ToolboxPage() {
   return (
     <>
       <PageHeader
-        eyebrow="Toolbox"
-        title="Dal disegno al file finito"
-        description="Tu disegni, l'app si occupa del resto: tavola per Procreate, ritaglio, formati per piattaforma, pacchetto ZIP e anteprima per il cliente."
+        eyebrow={t('toolbox.eyebrow')}
+        title={t('toolbox.title')}
+        description={t('toolbox.description')}
       />
       <div className="grid sm:grid-cols-2 gap-4">
-        <Tool to="/toolbox/template" step="01" title="Lavender Template Generator" description="Genera la tavola PNG per Procreate, da una commissione o in modalità manuale." icon={LayoutGrid} tone="bg-lavender text-deep-purple" stat={stats ? `${stats.templates} template salvati` : ''} />
-        <Tool to="/toolbox/slicer" step="02" title="Auto-Slicer" description="Carica la tavola completata: celle rilevate, emote ritagliate e centrate su sfondo trasparente." icon={Scissors} tone="bg-peach text-peach-ink" stat={stats ? `${stats.sets} sessioni di ritaglio` : ''} />
-        <Tool to="/toolbox/export" step="03" title="Export & Packager" description="Dimensioni Twitch, Discord e YouTube, nomi automatici e archivio ZIP ordinato." icon={Download} tone="bg-mint text-mint-ink" stat={stats ? `${stats.exports} pacchetti generati` : ''} />
-        <Tool to="/toolbox/preview" step="04" title="Preview Generator" description="Anteprime professionali con logo Checkyart da mostrare al cliente." icon={Sparkles} tone="bg-sky text-sky-ink" stat={stats ? `${stats.previews} anteprime` : ''} />
+        <Tool to="/toolbox/template" step="01" title={t('toolbox.template.title')} description={t('toolbox.template.description')} icon={LayoutGrid} tone="bg-lavender text-deep-purple" stat={stats ? tp('toolbox.template.stat', stats.templates) : ''} />
+        <Tool to="/toolbox/slicer" step="02" title={t('toolbox.slicer.title')} description={t('toolbox.slicer.description')} icon={Scissors} tone="bg-peach text-peach-ink" stat={stats ? tp('toolbox.slicer.stat', stats.sets) : ''} />
+        <Tool to="/toolbox/export" step="03" title={t('toolbox.export.title')} description={t('toolbox.export.description')} icon={Download} tone="bg-mint text-mint-ink" stat={stats ? tp('toolbox.export.stat', stats.exports) : ''} />
+        <Tool to="/toolbox/preview" step="04" title={t('toolbox.preview.title')} description={t('toolbox.preview.description')} icon={Sparkles} tone="bg-sky text-sky-ink" stat={stats ? tp('toolbox.preview.stat', stats.previews) : ''} />
       </div>
     </>
   )

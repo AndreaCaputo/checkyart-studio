@@ -3,6 +3,7 @@ import { Link, useNavigate } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Copy, Download, RefreshCw, Scissors } from 'lucide-react'
 import { db } from '@/db/db'
+import { useT } from '@/i18n'
 import { saveFile } from '@/db/files'
 import { templatesRepo } from '@/db/repos'
 import { PLATFORM_LABEL, type Template } from '@/db/types'
@@ -39,6 +40,7 @@ async function regenerate(t: Template) {
 }
 
 export function TemplateView({ id }: { id: string }) {
+  const { t: tr } = useT()
   const navigate = useNavigate()
   const toast = useToast()
   const t = useLiveQuery(() => db.templates.get(id).then((x) => x ?? null), [id])
@@ -50,9 +52,9 @@ export function TemplateView({ id }: { id: string }) {
   if (t === null)
     return (
       <div className="card p-8 text-center">
-        <p className="font-semibold">Template non trovato.</p>
+        <p className="font-semibold">{tr('templates.view.notFound')}</p>
         <Button className="mt-4" variant="secondary" onClick={() => navigate('/toolbox/template')}>
-          Nuovo template
+          {tr('templates.view.new')}
         </Button>
       </div>
     )
@@ -61,9 +63,9 @@ export function TemplateView({ id }: { id: string }) {
   return (
     <>
       <PageHeader
-        eyebrow={`Template · ${formatDate(t.createdAt)}`}
+        eyebrow={tr('templates.view.eyebrow', { date: formatDate(t.createdAt) })}
         title={`${t.code} · ${t.clientName}`}
-        description={`${assetCountLabel(t.cells.length, s.assetType)} · ${s.canvasWidth} × ${s.canvasHeight} px · celle ${s.cellSize} px`}
+        description={tr('templates.view.description', { assets: assetCountLabel(t.cells.length, s.assetType), w: s.canvasWidth, h: s.canvasHeight, size: s.cellSize })}
         actions={
           <>
             {order && (
@@ -72,7 +74,7 @@ export function TemplateView({ id }: { id: string }) {
               </Link>
             )}
             <Button variant="secondary" icon={<Copy className="size-4" />} onClick={() => navigate(`/toolbox/template?duplicate=${t.id}`)}>
-              Duplicate as new
+              {tr('templates.view.duplicate')}
             </Button>
           </>
         }
@@ -81,10 +83,10 @@ export function TemplateView({ id }: { id: string }) {
       <div className="grid gap-6 xl:grid-cols-[minmax(0,1fr)_360px]">
         <section className="card grid gap-4 p-4 sm:p-6">
           {url ? (
-            <img src={url} alt={`Template ${t.code}`} className="w-full rounded-xl shadow-[0_10px_40px_-18px_rgb(117_100_168/0.6)]" />
+            <img src={url} alt={tr('templates.view.imgAlt', { code: t.code })} className="w-full rounded-xl shadow-[0_10px_40px_-18px_rgb(117_100_168/0.6)]" />
           ) : (
             <div className="grid aspect-[4/3] place-items-center rounded-xl bg-lavender-light p-6 text-center text-sm text-ink-soft">
-              {t.pngFileId ? 'Carico il PNG…' : 'Il PNG di questo template non è stato salvato. Rigeneralo dalla geometria salvata.'}
+              {t.pngFileId ? tr('templates.view.loadingPng') : tr('templates.view.pngNotSaved')}
             </div>
           )}
           <div className="flex flex-wrap gap-2">
@@ -92,10 +94,10 @@ export function TemplateView({ id }: { id: string }) {
               <Button
                 icon={<Download className="size-4" />}
                 onClick={async () => {
-                  if (!(await downloadTemplatePng(t))) toast('PNG non trovato nel database.', 'error')
+                  if (!(await downloadTemplatePng(t))) toast(tr('templates.view.pngNotFound'), 'error')
                 }}
               >
-                Download PNG
+                {tr('templates.view.download')}
               </Button>
             ) : (
               <Button
@@ -105,19 +107,19 @@ export function TemplateView({ id }: { id: string }) {
                   setBusy(true)
                   try {
                     await regenerate(t)
-                    toast('PNG rigenerato.')
+                    toast(tr('templates.view.regenerated'))
                   } catch (e) {
-                    toast(`Rigenerazione non riuscita: ${(e as Error).message}`, 'error')
+                    toast(tr('templates.view.regenFailed', { message: (e as Error).message }), 'error')
                   } finally {
                     setBusy(false)
                   }
                 }}
               >
-                {busy ? 'Genero…' : 'Rigenera PNG'}
+                {busy ? tr('templates.view.generating') : tr('templates.view.regenerate')}
               </Button>
             )}
             <Button variant="secondary" icon={<Scissors className="size-4" />} onClick={() => navigate(`/toolbox/slicer?template=${t.id}`)}>
-              Open Auto-Slicer
+              {tr('templates.openSlicer')}
             </Button>
           </div>
           <TipBox />
@@ -125,26 +127,26 @@ export function TemplateView({ id }: { id: string }) {
 
         <aside className="grid content-start gap-6">
           <section className="card p-5">
-            <h2 className="mb-3 text-lg font-semibold">Dettagli</h2>
+            <h2 className="mb-3 text-lg font-semibold">{tr('templates.view.details')}</h2>
             <dl className="grid grid-cols-[auto_1fr] gap-x-4 gap-y-1.5 text-sm">
-              <dt className="text-ink-soft">Platforms</dt>
+              <dt className="text-ink-soft">{tr('templates.platforms')}</dt>
               <dd className="flex flex-wrap gap-1">{t.platforms.length ? t.platforms.map((p) => <Tag key={p}>{PLATFORM_LABEL[p]}</Tag>) : '—'}</dd>
-              <dt className="text-ink-soft">Grid</dt>
+              <dt className="text-ink-soft">{tr('templates.view.grid')}</dt>
               <dd className="tabular-nums">
                 {s.columns} × {s.rows}
               </dd>
-              <dt className="text-ink-soft">Margin / gap</dt>
+              <dt className="text-ink-soft">{tr('templates.view.marginGap')}</dt>
               <dd className="tabular-nums">
                 {s.margin} / {s.gap} px
               </dd>
-              <dt className="text-ink-soft">Label / header / footer</dt>
+              <dt className="text-ink-soft">{tr('templates.view.labelHeaderFooter')}</dt>
               <dd className="tabular-nums">
                 {s.labelHeight} / {s.headerHeight} / {s.footerHeight} px
               </dd>
             </dl>
           </section>
           <section className="card p-5">
-            <h2 className="mb-3 text-lg font-semibold">Cells</h2>
+            <h2 className="mb-3 text-lg font-semibold">{tr('templates.cells')}</h2>
             <ol className="grid gap-1.5 text-sm">
               {t.cells.map((c) => (
                 <li key={c.index} className="flex items-baseline gap-2">

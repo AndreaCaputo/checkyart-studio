@@ -2,6 +2,7 @@ import { useCallback, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Settings, Sparkles } from 'lucide-react'
+import { useT } from '@/i18n'
 import { getArtistProfile } from '@/db/settings'
 import { APP_VERSION } from '@/db/backup'
 import { useDismiss } from './useDismiss'
@@ -14,6 +15,7 @@ export function initials(name: string | undefined): string {
 }
 
 export function AvatarMenu() {
+  const { t } = useT()
   const name = useLiveQuery(() => getArtistProfile().then((p) => p.name), [])
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
@@ -27,13 +29,13 @@ export function AvatarMenu() {
         onClick={() => setOpen((o) => !o)}
         aria-haspopup="menu"
         aria-expanded={open}
-        aria-label="Menu profilo"
+        aria-label={t('app.avatar.menuAria')}
         className="grid place-items-center size-11 rounded-full bg-deep-purple text-white text-sm font-bold ring-2 ring-white hover:bg-deep-purple-dark transition-colors"
       >
         {initials(name)}
       </button>
       {open && (
-        <div role="menu" aria-label="Profilo" className="card absolute right-0 top-full mt-2 w-60 p-2 z-40">
+        <div role="menu" aria-label={t('app.avatar.profile')} className="card absolute right-0 top-full mt-2 w-60 p-2 z-40">
           <p className="px-3 pt-1 pb-2 text-sm font-semibold text-ink truncate">{name?.trim() || 'Checkyart'}</p>
           <Link
             to="/settings"
@@ -42,7 +44,7 @@ export function AvatarMenu() {
             className="flex items-center gap-3 rounded-xl min-h-11 px-3 text-sm font-semibold text-ink hover:bg-lavender-light"
           >
             <Settings className="size-4 text-ink-soft" aria-hidden />
-            Profilo e impostazioni
+            {t('app.avatar.settings')}
           </Link>
           <Link
             to="/novita"
@@ -51,7 +53,7 @@ export function AvatarMenu() {
             className="flex items-center gap-3 rounded-xl min-h-11 px-3 text-sm font-semibold text-ink hover:bg-lavender-light"
           >
             <Sparkles className="size-4 text-ink-soft" aria-hidden />
-            Novità
+            {t('app.avatar.whatsNew')}
             <span className="ml-auto text-xs font-medium text-ink-soft">v{APP_VERSION}</span>
           </Link>
         </div>

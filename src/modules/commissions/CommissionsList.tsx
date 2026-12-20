@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react'
+import { useT } from '@/i18n'
 import { formatEUR } from '@/lib/pricing'
 import { daysRemaining, dueLabel } from '@/lib/time'
 import { Link } from 'react-router-dom'
@@ -41,6 +42,7 @@ export function useOrderThumbs(orders: Order[] | undefined) {
 }
 
 export function CommissionsList() {
+  const { t, tp } = useT()
   const [filter, setFilter] = useState<Filter>('all')
   const [q, setQ] = useState('')
   const orders = useLiveQuery(() => db.orders.orderBy('updatedAt').reverse().toArray(), [])
@@ -68,12 +70,12 @@ export function CommissionsList() {
   return (
     <>
       <PageHeader
-        eyebrow="Commissions"
-        title="Il tuo tavolo di lavoro"
-        description="Tutte le commissioni, dalla bozza alla consegna."
+        eyebrow={t('commissions.eyebrow')}
+        title={t('commissions.list.title')}
+        description={t('commissions.list.description')}
         actions={
           <Link to="/commissions/new">
-            <Button icon={<Plus className="size-4" />}>New Commission</Button>
+            <Button icon={<Plus className="size-4" />}>{t('commissions.new')}</Button>
           </Link>
         }
       />
@@ -82,29 +84,29 @@ export function CommissionsList() {
           value={filter}
           onChange={setFilter}
           options={[
-            { value: 'all', label: 'Tutte', count: counts.all },
-            { value: 'pending', label: 'Pending', count: counts.pending },
-            { value: 'active', label: 'Active', count: counts.active },
-            { value: 'completed', label: 'Completed', count: counts.completed },
-            { value: 'archived', label: 'Archived', count: counts.archived },
+            { value: 'all', label: t('commissions.list.tabAll'), count: counts.all },
+            { value: 'pending', label: t('commissions.list.tabPending'), count: counts.pending },
+            { value: 'active', label: t('commissions.list.tabActive'), count: counts.active },
+            { value: 'completed', label: t('commissions.list.tabCompleted'), count: counts.completed },
+            { value: 'archived', label: t('commissions.list.tabArchived'), count: counts.archived },
           ]}
         />
-        <SearchInput value={q} onChange={setQ} placeholder="Cerca cliente, codice, asset…" className="md:w-80" />
+        <SearchInput value={q} onChange={setQ} placeholder={t('commissions.list.search')} className="md:w-80" />
       </div>
 
       {orders && orders.length === 0 ? (
         <EmptyState
           icon={ClipboardList}
-          title="Nessuna commissione"
-          description="Registra la prima commissione: cliente, asset, piattaforme e palette in un'unica schermata."
+          title={t('commissions.list.emptyTitle')}
+          description={t('commissions.list.emptyDescription')}
           action={
             <Link to="/commissions/new">
-              <Button icon={<Plus className="size-4" />}>New Commission</Button>
+              <Button icon={<Plus className="size-4" />}>{t('commissions.new')}</Button>
             </Link>
           }
         />
       ) : shown.length === 0 ? (
-        <p className="text-sm text-ink-soft card p-6">Nessuna commissione corrisponde ai filtri.</p>
+        <p className="text-sm text-ink-soft card p-6">{t('commissions.list.noMatch')}</p>
       ) : (
         <ul className="grid gap-2.5">
           {shown.map((o) => {
@@ -118,7 +120,7 @@ export function CommissionsList() {
                   <Thumb fileId={thumbs?.get(o.id)} className="size-14" fit="cover" />
                   <div className="min-w-0 flex-1 grid sm:grid-cols-[1.3fr_1fr_auto] gap-x-4 gap-y-1 items-center">
                     <div className="min-w-0">
-                      <p className="font-semibold">{c?.name ?? 'Cliente rimosso'}</p>
+                      <p className="font-semibold">{c?.name ?? t('commissions.list.clientRemoved')}</p>
                       <p className="text-xs text-ink-soft">
                         <span className="font-mono text-deep-purple">{o.code}</span> · {formatDate(o.createdAt)}
                       </p>
@@ -128,13 +130,13 @@ export function CommissionsList() {
                         {[...new Set(o.items.map((i) => i.serviceName))].join(' + ') || '—'}
                       </p>
                       <p className="text-xs">
-                        {o.items.length} asset · {formatEUR(o.totalPrice)}
+                        {tp('commissions.assetCount', o.items.length)} · {formatEUR(o.totalPrice)}
                         {o.platforms.length > 0 && ` · ${o.platforms.map((p) => PLATFORM_LABEL[p]).join(', ')}`}
                       </p>
                       {(o.deadline || o.rush !== 'standard') && (
                         <p className="mt-1 flex flex-wrap gap-1">
                           {o.deadline && !['completed', 'delivered', 'archived'].includes(o.status) && <Tag tone={daysRemaining(o.deadline) < 0 ? 'rose' : daysRemaining(o.deadline) <= 7 ? 'butter' : 'plain'}>{dueLabel(daysRemaining(o.deadline)).label}</Tag>}
-                          {o.rush && o.rush !== 'standard' && <Tag tone="peach">Rush</Tag>}
+                          {o.rush && o.rush !== 'standard' && <Tag tone="peach">{t('commissions.rush')}</Tag>}
                         </p>
                       )}
                     </div>

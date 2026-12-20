@@ -1,5 +1,6 @@
 /** Canvas side of the export: progressive high-quality downscale + ZIP building. */
 import JSZip from 'jszip'
+import { t } from '@/i18n'
 import type { UUID } from '@/db/types'
 import { getFile } from '@/db/files'
 import { bitmapSize, canvasToBlob, createCanvas, loadBitmap, nextFrame } from '@/lib/image'
@@ -18,7 +19,7 @@ export interface GeneratedFile extends PlannedFile {
 function drawStep(src: CanvasImageSource, sw: number, sh: number, w: number, h: number): HTMLCanvasElement {
   const c = createCanvas(w, h) // fresh canvas = fully transparent
   const ctx = c.getContext('2d')
-  if (!ctx) throw new Error('Canvas 2D non disponibile')
+  if (!ctx) throw new Error(t('export.err.canvas2d'))
   ctx.imageSmoothingEnabled = true
   ctx.imageSmoothingQuality = 'high'
   ctx.drawImage(src, 0, 0, sw, sh, 0, 0, w, h)
@@ -51,7 +52,7 @@ function resizeSteps(src: Source, steps: number[], boxW: number, boxH: number): 
 
 async function loadMaster(fileId: UUID): Promise<{ blob: Blob; source: Source }> {
   const f = await getFile(fileId)
-  if (!f) throw new Error('Master non trovato nel database.')
+  if (!f) throw new Error(t('export.err.masterMissing'))
   const bmp = await loadBitmap(f.blob)
   const { width, height } = bitmapSize(bmp)
   if ('naturalWidth' in bmp) {

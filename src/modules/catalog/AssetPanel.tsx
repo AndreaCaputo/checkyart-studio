@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useState } from 'react'
 import { AlertTriangle, Check, Trash2 } from 'lucide-react'
+import { useT } from '@/i18n'
 import { peekAssetCode } from '@/db/codes'
 import { saveFile } from '@/db/files'
 import { catalogRepo, fallbackAssetPrefix } from '@/db/repos'
@@ -44,6 +45,7 @@ export function AssetPanel({
   onClose: () => void
   onOpenAsset: (id: string) => void
 }) {
+  const { t } = useT()
   const toast = useToast()
   const [name, setName] = useState('')
   const [assetType, setAssetType] = useState<AssetType>('emote')
@@ -124,20 +126,20 @@ export function AssetPanel({
       if (!asset && serviceIds.length) {
         const current = services.filter((s) => s.catalogItemIds.includes(item.id)).map((s) => s.id)
         await catalogRepo.setServices(item.id, [...new Set([...current, ...serviceIds])])
-        toast(`${item.code} collegato ai servizi scelti, nessun doppione creato`)
+        toast(t('catalog.asset.linkedNoDup', { code: item.code }))
       }
       onOpenAsset(item.id)
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Operazione non riuscita', 'error')
+      toast(e instanceof Error ? e.message : t('catalog.services.opFailed'), 'error')
     }
   }
 
   const save = async () => {
-    if (!name.trim()) return setError('Il nome è obbligatorio.')
-    if (!isPriceInput(price)) return setError('Prezzo non valido (lascia vuoto per usare quello del servizio).')
-    if (dupes.checking) return setError('Sto controllando l’immagine, riprova tra un attimo.')
+    if (!name.trim()) return setError(t('catalog.asset.nameRequired'))
+    if (!isPriceInput(price)) return setError(t('catalog.asset.badPrice'))
+    if (dupes.checking) return setError(t('catalog.asset.checkingImage'))
     if (dupes.list.length && !dupes.kept)
-      return setError('L’immagine è già nel catalogo: usa l’asset esistente oppure conferma “Crea comunque”.')
+      return setError(t('catalog.asset.imageInCatalog'))
     setError('')
     setBusy(true)
     try {
@@ -148,15 +150,15 @@ export function AssetPanel({
         else if (image.removed && asset.imageFileId) await catalogRepo.replaceImage(asset.id, undefined)
         const same = serviceIds.length === memberIds.length && serviceIds.every((x) => memberIds.includes(x))
         if (!same) await catalogRepo.setServices(asset.id, serviceIds)
-        toast(`${asset.code} aggiornato`)
+        toast(t('catalog.asset.updated', { code: asset.code }))
       } else {
         const imageFileId = image.file ? await saveFile(image.file, 'catalog', image.file.name) : undefined
         const rec = await catalogRepo.create({ ...data, imageFileId }, { prefix, serviceIds })
-        toast(`Creato ${rec.code} · ${rec.name}`)
+        toast(t('catalog.asset.createdToast', { code: rec.code, name: rec.name }))
       }
       onClose()
     } catch (e) {
-      setError(e instanceof Error ? e.message : 'Salvataggio non riuscito')
+      setError(e instanceof Error ? e.message : t('catalog.asset.saveFailed'))
       setBusy(false)
     }
   }
@@ -166,11 +168,11 @@ export function AssetPanel({
     setBusy(true)
     try {
       await catalogRepo.remove(asset.id)
-      toast(`${asset.code} eliminato`)
+      toast(t('catalog.asset.deleted', { code: asset.code }))
       setConfirmDelete(false)
       onClose()
     } catch (e) {
-      toast(e instanceof Error ? e.message : 'Eliminazione non riuscita', 'error')
+      toast(e instanceof Error ? e.message : t('catalog.asset.deleteFailed'), 'error')
       setBusy(false)
     }
   }
@@ -182,20 +184,20 @@ export function AssetPanel({
       open={open}
       onClose={onClose}
       wide
-      eyebrow={asset ? asset.code : peek ? `New asset · codice previsto ${peek}` : 'New asset'}
-      title={asset ? asset.name : 'New Asset'}
+      eyebrow={asset ? asset.code : peek ? t('catalog.asset.eyebrowNewCode', { code: peek }) : t('catalog.asset.eyebrowNew')}
+      title={asset ? asset.name : t('catalog.page.newAsset')}
       footer={
         <>
           {asset && (
             <Button variant="ghost" className="mr-auto !text-rose-ink" icon={<Trash2 className="size-4" />} onClick={() => setConfirmDelete(true)} disabled={busy}>
-              Delete
+              {t('common.delete')}
             </Button>
           )}
           <Button variant="ghost" className={asset ? '' : 'ml-auto'} onClick={onClose} disabled={busy}>
-            Annulla
+            {t('common.cancel')}
           </Button>
           <Button onClick={save} disabled={busy} icon={<Check className="size-4" />}>
-            {busy ? 'Salvo…' : asset ? 'Save' : 'Create Asset'}
+            {busy ? t('catalog.asset.saving') : asset ? t('catalog.asset.save') : t('catalog.asset.create')}
           </Button>
         </>
       }
@@ -204,8 +206,8 @@ export function AssetPanel({
         <div className="grid gap-3 content-start">
           <ImageField
             aspect="square"
-            title="Immagine del design"
-            hint="Trascina o scegli. Sostituirla mantiene id e codice."
+            title={t('catalog.asset.imageTitle')}
+            hint={t('catalog.asset.imageHint')}
             file={image.file}
             fileId={image.removed ? undefined : asset?.imageFileId}
             onFile={(f) => void pickImage(f)}
@@ -214,34 +216,34 @@ export function AssetPanel({
               setDupes({ list: [], kept: false, checking: false })
             }}
           />
-          {dupes.checking && <p className="text-xs text-ink-soft">Controllo duplicati…</p>}
+          {dupes.checking && <p className="text-xs text-ink-soft">{t('catalog.bulk.checking')}</p>}
           <DuplicateNotice
             duplicates={dupes.list}
             kept={dupes.kept}
             onUse={(it) => void useExisting(it)}
             onKeep={() => setDupes((d) => ({ ...d, kept: true }))}
-            useLabel={asset ? 'Apri' : serviceIds.length ? 'Usa e collega' : 'Usa esistente'}
+            useLabel={asset ? t('catalog.asset.open') : serviceIds.length ? t('catalog.bulk.useAndLink') : t('catalog.bulk.useExisting')}
           />
         </div>
 
         <div className="grid gap-4 content-start">
-          <Field label="Nome" error={error}>
-            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder="Es. Eating" autoFocus={!asset} />
+          <Field label={t('common.name')} error={error}>
+            <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('catalog.asset.namePlaceholder')} autoFocus={!asset} />
           </Field>
           {clashes.length > 0 && (
             <p className="flex items-start gap-2 rounded-xl bg-peach/50 px-3 py-2 text-xs font-semibold text-peach-ink">
               <AlertTriangle className="size-4 shrink-0" />
-              Nello stesso servizio c’è già “{clashes[0].name}” ({clashes.map((c) => c.code).join(', ')}). Puoi salvare comunque.
+              {t('catalog.asset.clash', { name: clashes[0].name, codes: clashes.map((c) => c.code).join(', ') })}
             </p>
           )}
 
           <Field
             group
-            label="Present in services"
+            label={t('catalog.bulk.presentIn')}
             hint={
               asset
-                ? 'Aggiungi o togli servizi: il codice dell’asset non cambia mai.'
-                : `Il codice usa il prefisso del primo servizio scelto (${prefix}). Senza servizio: ${fallbackAssetPrefix(assetType, codePrefixes)}.`
+                ? t('catalog.asset.servicesHintEdit')
+                : t('catalog.asset.servicesHintNew', { prefix, fallback: fallbackAssetPrefix(assetType, codePrefixes) })
             }
           >
             <ServicePicker
@@ -257,37 +259,37 @@ export function AssetPanel({
           </Field>
 
           <div className="grid gap-4 sm:grid-cols-2">
-            <Field label="Tipo">
+            <Field label={t('catalog.cats.kind')}>
               <Select value={assetType} onChange={(e) => setAssetType(e.target.value as AssetType)}>
-                {(Object.keys(ASSET_TYPE_LABEL) as AssetType[]).map((t) => (
-                  <option key={t} value={t}>
-                    {ASSET_TYPE_LABEL[t]}
+                {(Object.keys(ASSET_TYPE_LABEL) as AssetType[]).map((ty) => (
+                  <option key={ty} value={ty}>
+                    {ASSET_TYPE_LABEL[ty]}
                   </option>
                 ))}
               </Select>
             </Field>
-            <Field label="Stato">
+            <Field label={t('catalog.page.status')}>
               <Select value={status} onChange={(e) => setStatus(e.target.value as CatalogStatus)}>
-                <option value="active">Active</option>
-                <option value="archived">Archived</option>
+                <option value="active">{t('catalog.page.active')}</option>
+                <option value="archived">{t('catalog.page.archived')}</option>
               </Select>
             </Field>
           </div>
 
           <Field
-            label="Prezzo dedicato (€) · facoltativo"
+            label={t('catalog.asset.priceLabel')}
             hint={
               servicePrices.length
-                ? `Vuoto = prezzo del servizio (${servicePrices.map((s) => `${s.name}: ${formatPrice(s.price)}`).join(', ')}).`
-                : 'Vuoto = prezzo del servizio.'
+                ? t('catalog.asset.priceHintWith', { prices: servicePrices.map((s) => `${s.name}: ${formatPrice(s.price)}`).join(', ') })
+                : t('catalog.asset.priceHint')
             }
           >
-            <Input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="Prezzo del servizio" />
+            <Input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder={t('catalog.asset.pricePlaceholder')} />
           </Field>
-          <Field label="Descrizione">
-            <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder="Cosa rappresenta, varianti…" />
+          <Field label={t('catalog.asset.description')}>
+            <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t('catalog.asset.descriptionPlaceholder')} />
           </Field>
-          <Field label="Note interne" hint="Visibili solo a te.">
+          <Field label={t('catalog.asset.notes')} hint={t('catalog.asset.notesHint')}>
             <Textarea value={notes} onChange={(e) => setNotes(e.target.value)} className="min-h-20" />
           </Field>
         </div>
@@ -297,8 +299,8 @@ export function AssetPanel({
         open={confirmDelete}
         danger
         busy={busy}
-        title="Eliminare questo asset?"
-        confirmLabel="Elimina definitivamente"
+        title={t('catalog.asset.deleteTitle')}
+        confirmLabel={t('catalog.services.deleteConfirm')}
         onConfirm={doDelete}
         onCancel={() => setConfirmDelete(false)}
       >
@@ -306,10 +308,10 @@ export function AssetPanel({
           <b>
             {asset?.code} · {asset?.name}
           </b>{' '}
-          verrà tolto dal catalogo e da tutti i servizi.
+          {t('catalog.asset.deleteBody1')}
         </p>
-        <p>Le commissioni esistenti mantengono nome e codice. Il codice {asset?.code} non verrà mai riutilizzato.</p>
-        <p>Se vuoi solo nasconderlo, imposta lo stato su Archived.</p>
+        <p>{t('catalog.asset.deleteBody2', { code: asset?.code ?? '' })}</p>
+        <p>{t('catalog.asset.deleteBody3')}</p>
       </ConfirmDialog>
     </SidePanel>
   )

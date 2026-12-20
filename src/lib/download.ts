@@ -1,3 +1,4 @@
+import { locale } from '@/i18n'
 /** Trigger a browser download for a Blob. Works on desktop and iPadOS Safari. */
 export function downloadBlob(blob: Blob, filename: string) {
   const url = URL.createObjectURL(blob)
@@ -23,5 +24,5 @@ export function formatBytes(bytes: number): string {
 }
 
 export function formatDate(iso: string): string {
-  return new Date(iso).toLocaleDateString('it-IT', { day: '2-digit', month: 'short', year: 'numeric' })
+  return new Date(iso).toLocaleDateString(locale(), { day: '2-digit', month: 'short', year: 'numeric' })
 }

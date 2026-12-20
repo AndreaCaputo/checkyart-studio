@@ -40,4 +40,17 @@ describe('changelog', () => {
     const dates = CHANGELOG.map((e) => e.date)
     expect([...dates].sort().reverse()).toEqual(dates)
   })
+
+  it('is bilingual: every entry has it and en with the same structure', () => {
+    for (const e of CHANGELOG) {
+      for (const lang of ['it', 'en'] as const) {
+        expect(e[lang].headline.trim().length, `${e.version} ${lang} headline`).toBeGreaterThan(0)
+      }
+      expect(e.en.sections.length, `${e.version} section count`).toBe(e.it.sections.length)
+      e.it.sections.forEach((s, i) => {
+        const en = e.en.sections[i]
+        expect(en.items.length, `${e.version} "${s.title}" item count`).toBe(s.items.length)
+      })
+    }
+  })
 })

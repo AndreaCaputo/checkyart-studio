@@ -1,4 +1,5 @@
 import { AlertTriangle, Copy, Link2, Trash2 } from 'lucide-react'
+import { useT } from '@/i18n'
 import type { CatalogItem } from '@/db/types'
 import { Input } from '@/ui/Field'
 import { Thumb } from '@/ui/misc'
@@ -25,7 +26,7 @@ export function DuplicateNotice({
   onUse,
   onKeep,
   kept,
-  useLabel = 'Usa questo',
+  useLabel,
 }: {
   duplicates: CatalogItem[]
   onUse?: (item: CatalogItem) => void
@@ -33,19 +34,20 @@ export function DuplicateNotice({
   kept?: boolean
   useLabel?: string
 }) {
+  const { t } = useT()
   if (!duplicates.length) return null
   return (
     <div className="rounded-2xl border border-butter bg-butter/40 p-3 text-sm grid gap-2">
       <p className="flex items-start gap-2 font-semibold text-butter-ink">
         <AlertTriangle className="size-4 mt-0.5 shrink-0" />
-        {kept ? 'Verrà creato un doppione di un asset esistente.' : 'Questa immagine è già nel catalogo.'}
+        {kept ? t('catalog.pendingRow.willDuplicate') : t('catalog.pendingRow.alreadyInCatalog')}
       </p>
       {duplicates.map((d) => (
         <div key={d.id} className="flex flex-wrap items-center gap-2.5 rounded-xl bg-white/80 p-1.5">
           <Thumb fileId={d.imageFileId} className="size-10" />
           <span className="flex-1 min-w-32">
             <b className="text-deep-purple">{d.code}</b> {d.name}
-            {d.status === 'archived' && <span className="text-ink-soft"> · archiviato</span>}
+            {d.status === 'archived' && <span className="text-ink-soft"> · {t('catalog.pendingRow.archived')}</span>}
           </span>
           {onUse && (
             <button
@@ -54,14 +56,14 @@ export function DuplicateNotice({
               className="inline-flex items-center gap-1.5 rounded-full bg-deep-purple text-white px-3.5 min-h-10 text-xs font-semibold hover:bg-deep-purple-dark"
             >
               <Link2 className="size-3.5" />
-              {useLabel}
+              {useLabel ?? t('catalog.pendingRow.useThis')}
             </button>
           )}
         </div>
       ))}
       {onKeep && !kept && (
         <button type="button" onClick={onKeep} className="justify-self-start inline-flex items-center gap-1.5 min-h-10 text-xs font-semibold text-butter-ink underline">
-          <Copy className="size-3.5" /> Crea comunque un nuovo asset
+          <Copy className="size-3.5" /> {t('catalog.pendingRow.createAnyway')}
         </button>
       )}
     </div>
@@ -88,24 +90,26 @@ export function PendingRow({
   onKeep: () => void
   useLabel?: string
 }) {
+  const { t } = useT()
   return (
     <div className="grid gap-2 flex-1 min-w-0">
       <div className="flex items-center gap-3">
         <BlobThumb file={p.file} />
         <div className="flex-1 min-w-0 grid gap-1">
-          <Input value={p.name} onChange={(e) => onRename(e.target.value)} aria-label="Nome del nuovo asset" placeholder="Nome del design" />
+          <Input value={p.name} onChange={(e) => onRename(e.target.value)} aria-label={t('catalog.pendingRow.nameAria')} placeholder={t('catalog.pendingRow.namePlaceholder')} />
           <p className="text-xs text-ink-soft">
-            Nuovo{code ? (
+            {t('catalog.pendingRow.new')}
+            {code ? (
               <>
-                {' '}· codice previsto <b className="text-deep-purple">{code}</b>
+                {' '}· {t('catalog.pendingRow.expectedCode')} <b className="text-deep-purple">{code}</b>
               </>
             ) : null}
-            {p.file && <span className="opacity-70"> · file: {p.file.name}</span>}
+            {p.file && <span className="opacity-70"> · {t('catalog.pendingRow.file', { name: p.file.name })}</span>}
           </p>
         </div>
         <button
           type="button"
-          aria-label={`Rimuovi ${p.name}`}
+          aria-label={t('catalog.pendingRow.removeAria', { name: p.name })}
           onClick={onRemove}
           className="grid place-items-center size-11 shrink-0 rounded-full text-ink-soft hover:bg-rose/50 hover:text-rose-ink"
         >
@@ -114,7 +118,7 @@ export function PendingRow({
       </div>
       {p.sameAs && (
         <p className="flex items-center gap-2 rounded-xl bg-rose/40 px-3 py-2 text-xs font-semibold text-rose-ink">
-          <AlertTriangle className="size-4" /> Stessa immagine di un altro file in questa lista: rimuovi uno dei due.
+          <AlertTriangle className="size-4" /> {t('catalog.pendingRow.sameImage')}
         </p>
       )}
       {!p.sameAs && (
@@ -122,7 +126,7 @@ export function PendingRow({
       )}
       {clash && (
         <p className="flex items-center gap-2 text-xs font-semibold text-peach-ink">
-          <AlertTriangle className="size-4" /> C’è già un asset con questo nome nello stesso servizio.
+          <AlertTriangle className="size-4" /> {t('catalog.pendingRow.nameClash')}
         </p>
       )}
     </div>

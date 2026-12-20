@@ -3,6 +3,7 @@ import { useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { AlertTriangle, CheckCircle2, Cpu, Grid3x3, ImageUp, Loader2, Play, RefreshCw, Replace, ScanSearch, Sparkles } from 'lucide-react'
 import { db } from '@/db/db'
+import { useT } from '@/i18n'
 import { saveFile } from '@/db/files'
 import { sliceSetsRepo } from '@/db/repos'
 import type { Template } from '@/db/types'
@@ -51,6 +52,7 @@ interface AutoMatch {
 const STEP = 'grid place-items-center size-8 rounded-full bg-deep-purple text-white text-sm font-bold shrink-0'
 
 export function SlicerPage() {
+  const { t: tr, tp } = useT()
   const [params] = useSearchParams()
   const navigate = useNavigate()
   const toast = useToast()
@@ -103,7 +105,7 @@ export function SlicerPage() {
       setLastRun(null)
       if (origin !== 'param' && origin !== 'order' && origin !== 'picker') await autoDetect(engine, width, height)
     } catch (e) {
-      toast(`Impossibile leggere l'immagine: ${e instanceof Error ? e.message : e}`, 'error')
+      toast(tr('slicer.page.imgReadFail', { message: e instanceof Error ? e.message : String(e) }), 'error')
     } finally {
       setLoading(false)
     }
@@ -210,12 +212,12 @@ export function SlicerPage() {
       } catch (e) {
         const msg = e instanceof Error ? e.message : String(e)
         setCells((cs) => cs.map((c) => (ids.has(c.index) && c.status === 'processing' ? { ...c, status: 'error', error: msg } : c)))
-        toast(`Errore durante lo slicing: ${msg}`, 'error')
+        toast(tr('slicer.page.sliceError', { message: msg }), 'error')
       } finally {
         if (batch) setProgress(null)
       }
     },
-    [settings, settingsKey, template, toast],
+    [settings, settingsKey, template, toast, tr],
   )
 
   const runAll = () => runCells(cellsRef.current, true)
@@ -271,10 +273,10 @@ export function SlicerPage() {
         masterSize: settings.masterSize,
         items,
       })
-      toast(`${items.length} slice salvate`, 'success')
+      toast(tp('slicer.page.saved', items.length), 'success')
       navigate(`/toolbox/export?set=${set.id}`)
     } catch (e) {
-      toast(`Salvataggio non riuscito: ${e instanceof Error ? e.message : e}`, 'error')
+      toast(tr('slicer.page.saveFailed', { message: e instanceof Error ? e.message : String(e) }), 'error')
     } finally {
       setSaving(false)
     }
@@ -296,8 +298,8 @@ export function SlicerPage() {
   const aspectWarning = useMemo(() => {
     if (!source || !template || useGrid) return null
     const e = Math.abs(source.width / source.height / (template.settings.canvasWidth / template.settings.canvasHeight) - 1)
-    return e > 0.005 ? `Le proporzioni dell'immagine differiscono del ${(e * 100).toFixed(1)}% dal template: controlla le celle.` : null
-  }, [source, template, useGrid])
+    return e > 0.005 ? tr('slicer.page.aspectWarning', { pct: (e * 100).toFixed(1) }) : null
+  }, [source, template, useGrid, tr])
 
   const adjustCell = adjusting !== null ? cells.find((c) => c.index === adjusting) : undefined
   const adjustPos = adjustCell ? cells.indexOf(adjustCell) : -1
@@ -306,9 +308,9 @@ export function SlicerPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Toolbox · Auto-Slicer"
-        title="Smart Slicing"
-        description="Carica il PNG esportato da Procreate: lo slicer riconosce il template, trova i disegni in ogni cella, li ritaglia e li centra in master quadrati trasparenti."
+        eyebrow={tr('slicer.page.eyebrow')}
+        title={tr('slicer.page.title')}
+        description={tr('slicer.page.description')}
       />
 
       <div className="grid gap-4 lg:grid-cols-[minmax(0,22rem)_1fr]">
@@ -316,21 +318,21 @@ export function SlicerPage() {
         <section className="card p-5 grid gap-4 content-start">
           <div className="flex items-center gap-3">
             <span className={STEP}>1</span>
-            <h2 className="font-display text-xl font-semibold">Template</h2>
+            <h2 className="font-display text-xl font-semibold">{tr('slicer.page.step1')}</h2>
           </div>
           {template && !useGrid ? (
             <div className="flex items-center gap-3">
               <Thumb fileId={template.pngFileId} className="size-20" />
               <div className="min-w-0">
                 <p className="text-xs font-bold text-deep-purple">{template.code}</p>
-                <p className="font-semibold truncate">{template.name || 'Senza nome'}</p>
+                <p className="font-semibold truncate">{template.name || tr('slicer.unnamed')}</p>
                 <p className="text-xs text-ink-soft truncate">
-                  {template.clientName || '—'} · {template.cells.length} celle · {template.settings.canvasWidth}×{template.settings.canvasHeight}
+                  {template.clientName || '—'} · {tp('slicer.cells', template.cells.length)} · {template.settings.canvasWidth}×{template.settings.canvasHeight}
                 </p>
                 <div className="flex flex-wrap gap-1 mt-1.5">
-                  {origin === 'auto' && <Tag tone="mint">auto-detected</Tag>}
-                  {origin === 'order' && order && <Tag tone="sky">from {order.code}</Tag>}
-                  {resolveAssetType(template, order) === 'badge' ? <Tag tone="butter">badge</Tag> : <Tag>emote</Tag>}
+                  {origin === 'auto' && <Tag tone="mint">{tr('slicer.page.tagAuto')}</Tag>}
+                  {origin === 'order' && order && <Tag tone="sky">{tr('slicer.page.tagFrom', { code: order.code })}</Tag>}
+                  {resolveAssetType(template, order) === 'badge' ? <Tag tone="butter">{tr('slicer.page.tagBadge')}</Tag> : <Tag>{tr('slicer.page.tagEmote')}</Tag>}
                 </div>
               </div>
             </div>
@@ -338,39 +340,38 @@ export function SlicerPage() {
             <div className="flex items-start gap-3 rounded-2xl bg-butter/50 p-3">
               <Grid3x3 className="size-5 text-butter-ink shrink-0 mt-0.5" />
               <p className="text-sm text-butter-ink">
-                <b>Manual grid.</b> {templates?.length ? 'Scegli un template salvato o regola la griglia a mano dopo il caricamento.' : 'Nessun template salvato: regolerai righe, colonne e margini a mano.'}
+                <b>{tr('slicer.page.manualGridLabel')}</b> {templates?.length ? tr('slicer.page.manualChoose') : tr('slicer.page.manualNone')}
               </p>
             </div>
           )}
           {autoMatch && origin === 'auto' && template && (
             <p className="text-xs text-ink-soft">
-              Riconosciuto per proporzioni (scala {Math.round(autoMatch.scale * 100)}%)
-              {autoMatch.verdict === 'match' ? ' e colore di sfondo nei margini.' : ' — margini trasparenti, sfondo non verificabile.'} Puoi cambiarlo.
+              {tr(autoMatch.verdict === 'match' ? 'slicer.page.autoMatched' : 'slicer.page.autoMatchedTransparent', { scale: Math.round(autoMatch.scale * 100) })}
             </p>
           )}
           {autoMatch && !autoMatch.templateId && (
             <p className="text-xs text-ink-soft">
-              {autoMatch.candidates ? 'Proporzioni compatibili ma sfondo diverso: ' : 'Nessun template con le stesse proporzioni: '}uso la griglia manuale.
+              {autoMatch.candidates ? tr('slicer.page.noMatchBackground') : tr('slicer.page.noMatchAspect')}
             </p>
           )}
           <div className="flex flex-wrap gap-2">
             <Button variant="secondary" icon={<Replace className="size-4" />} onClick={() => setPicking(true)}>
-              {template && !useGrid ? 'Change template' : 'Choose template'}
+              {template && !useGrid ? tr('slicer.page.changeTemplate') : tr('slicer.page.chooseTemplate')}
             </Button>
             {template && !useGrid && (
               <Button variant="ghost" icon={<Grid3x3 className="size-4" />} onClick={() => setManual(true)}>
-                Manual grid
+                {tr('slicer.manualGrid')}
               </Button>
             )}
             {useGrid && template && (
               <Button variant="ghost" onClick={() => setManual(false)}>
-                Use {template.code}
+                {tr('slicer.page.useTemplate', { code: template.code })}
               </Button>
             )}
           </div>
           {source && (
-            <Field label="Client" hint="Usato per nominare il set di slice.">
-              <Input value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder="Nome cliente" />
+            <Field label={tr('slicer.page.client')} hint={tr('slicer.page.clientHint')}>
+              <Input value={clientName} onChange={(e) => setClientName(e.target.value)} placeholder={tr('slicer.page.clientPlaceholder')} />
             </Field>
           )}
         </section>
@@ -379,10 +380,10 @@ export function SlicerPage() {
         <section className="card p-5 grid gap-4 content-start">
           <div className="flex items-center gap-3">
             <span className={STEP}>2</span>
-            <h2 className="font-display text-xl font-semibold">Upload Procreate PNG</h2>
+            <h2 className="font-display text-xl font-semibold">{tr('slicer.page.step2')}</h2>
             {engineKind && (
-              <span className="ml-auto inline-flex items-center gap-1 text-xs text-ink-soft" title="Motore di elaborazione">
-                <Cpu className="size-3.5" /> {engineKind === 'worker' ? 'Web Worker' : 'main thread'}
+              <span className="ml-auto inline-flex items-center gap-1 text-xs text-ink-soft" title={tr('slicer.page.engineTitle')}>
+                <Cpu className="size-3.5" /> {engineKind === 'worker' ? tr('slicer.page.engineWorker') : tr('slicer.page.engineMain')}
               </span>
             )}
           </div>
@@ -390,12 +391,12 @@ export function SlicerPage() {
             <ImageDropzone
               accept="image/png,image/*"
               onFiles={(f) => f[0] && onUpload(f[0])}
-              label="Trascina qui il PNG esportato da Procreate"
-              hint="Consigliato: nascondi il livello del template prima di esportare (PNG con trasparenza)."
+              label={tr('slicer.page.dropLabel')}
+              hint={tr('slicer.page.dropHint')}
             >
               {loading ? (
                 <span className="flex items-center gap-2 text-sm font-semibold text-deep-purple">
-                  <Loader2 className="size-5 animate-spin" /> Analisi in corso…
+                  <Loader2 className="size-5 animate-spin" /> {tr('slicer.page.analysing')}
                 </span>
               ) : undefined}
             </ImageDropzone>
@@ -408,18 +409,16 @@ export function SlicerPage() {
                   {source.width}×{source.height}px
                 </span>
                 {transparency !== null &&
-                  (transparency > 0.01 ? <Tag tone="mint">trasparenza reale</Tag> : <Tag tone="peach">PNG appiattito</Tag>)}
+                  (transparency > 0.01 ? <Tag tone="mint">{tr('slicer.page.realAlpha')}</Tag> : <Tag tone="peach">{tr('slicer.page.flatPng')}</Tag>)}
                 <ImageDropzone compact accept="image/png,image/*" onFiles={(f) => f[0] && onUpload(f[0])}>
-                  <span className="text-xs font-semibold text-deep-purple px-2">{loading ? 'Caricamento…' : 'Replace image'}</span>
+                  <span className="text-xs font-semibold text-deep-purple px-2">{loading ? tr('common.loading') : tr('slicer.page.replaceImage')}</span>
                 </ImageDropzone>
               </div>
               {transparency !== null && transparency <= 0.01 && (
                 <div className="flex gap-2 rounded-2xl bg-peach/60 p-3 text-sm text-peach-ink">
                   <AlertTriangle className="size-5 shrink-0" />
                   <p>
-                    <b>Modalità flattened.</b> Il bianco/sfondo collegato al bordo della cella viene rimosso con flood fill; i bianchi racchiusi
-                    nei contorni restano. Se nella cella era stampata la posa base YCH, finirà nel ritaglio. Per risultati perfetti nascondi
-                    il livello del template in Procreate ed esporta di nuovo.
+                    <b>{tr('slicer.page.flattenedTitle')}</b> {tr('slicer.page.flattenedBody')}
                   </p>
                 </div>
               )}
@@ -440,8 +439,8 @@ export function SlicerPage() {
           <section className="card p-5 mt-4 grid gap-5">
             <div className="flex flex-wrap items-center gap-3">
               <span className={STEP}>3</span>
-              <h2 className="font-display text-xl font-semibold">Cells & detection</h2>
-              <span className="text-sm text-ink-soft">{cells.length} celle · tocca una cella per regolarla</span>
+              <h2 className="font-display text-xl font-semibold">{tr('slicer.page.step3')}</h2>
+              <span className="text-sm text-ink-soft">{tr('slicer.page.tapCell', { n: cells.length })}</span>
             </div>
             {useGrid && grid && <GridControls value={grid} onChange={setGrid} />}
             <div className="rounded-2xl overflow-hidden border border-line bg-canvas">
@@ -466,14 +465,14 @@ export function SlicerPage() {
               />
             </div>
             <details className="group">
-              <summary className="cursor-pointer text-sm font-semibold text-deep-purple min-h-11 flex items-center">Detection settings</summary>
+              <summary className="cursor-pointer text-sm font-semibold text-deep-purple min-h-11 flex items-center">{tr('slicer.page.detectionSettings')}</summary>
               <div className="pt-3">
                 <SettingsCard value={settings} onChange={setSettings} />
               </div>
             </details>
             <div className="flex flex-wrap items-center gap-3">
               <Button size="lg" icon={progress ? <Loader2 className="size-5 animate-spin" /> : <Sparkles className="size-5" />} onClick={runAll} disabled={!!progress || !cells.length}>
-                {processed ? 'Re-run all' : 'Run Smart Slicing'}
+                {processed ? tr('slicer.page.rerunAll') : tr('slicer.page.run')}
               </Button>
               {progress && (
                 <div className="flex-1 min-w-48">
@@ -481,13 +480,13 @@ export function SlicerPage() {
                     <div className="h-full bg-deep-purple transition-all" style={{ width: `${(progress.done / progress.total) * 100}%` }} />
                   </div>
                   <p className="text-xs text-ink-soft mt-1 tabular-nums">
-                    {progress.done}/{progress.total} celle
+                    {tr('slicer.page.progress', { done: progress.done, total: progress.total })}
                   </p>
                 </div>
               )}
               {stale && !progress && (
                 <span className="inline-flex items-center gap-1.5 text-sm text-butter-ink">
-                  <RefreshCw className="size-4" /> Impostazioni cambiate: rielabora per applicarle.
+                  <RefreshCw className="size-4" /> {tr('slicer.page.stale')}
                 </span>
               )}
             </div>
@@ -498,9 +497,9 @@ export function SlicerPage() {
             <section className="mt-4 grid gap-4">
               <div className="flex flex-wrap items-center gap-3">
                 <span className={STEP}>4</span>
-                <h2 className="font-display text-xl font-semibold">Preview crops</h2>
+                <h2 className="font-display text-xl font-semibold">{tr('slicer.page.step4')}</h2>
                 <span className="text-sm text-ink-soft">
-                  {ready.length} pronte · {cells.filter((c) => c.result?.empty).length} vuote · {cells.filter((c) => !c.include).length} escluse
+                  {tr('slicer.page.summary', { ready: ready.length, empty: cells.filter((c) => c.result?.empty).length, excluded: cells.filter((c) => !c.include).length })}
                 </span>
               </div>
               <CropGrid
@@ -514,11 +513,11 @@ export function SlicerPage() {
               <div className="sticky bottom-24 lg:bottom-4 z-10 card p-3 flex flex-wrap items-center gap-3 shadow-lg">
                 {ready.length ? <CheckCircle2 className="size-5 text-mint-ink" /> : <ScanSearch className="size-5 text-ink-soft" />}
                 <p className="text-sm flex-1 min-w-40">
-                  <b>{ready.length}</b> master PNG {settings.masterSize}×{settings.masterSize} pronti per l'export
+                  <b>{ready.length}</b> {tr('slicer.page.readyForExport', { size: settings.masterSize })}
                   {order ? ` · ${order.code}` : ''}
                 </p>
                 <Button size="lg" icon={saving ? <Loader2 className="size-5 animate-spin" /> : <Play className="size-5" />} disabled={!ready.length || saving || anyProcessing || stale} onClick={confirm}>
-                  Confirm slices
+                  {tr('slicer.page.confirm')}
                 </Button>
               </div>
             </section>

@@ -7,6 +7,7 @@ import { PageHeader } from '@/ui/PageHeader'
 import { Button } from '@/ui/Button'
 import { SearchInput } from '@/ui/Field'
 import { EmptyState, Tabs, Tag } from '@/ui/misc'
+import { useT } from '@/i18n'
 import { ClientFormModal } from './ClientFormModal'
 import { ClientLinkChips } from './ClientLinks'
 import { clientName, filterClients, formatDate, initials, orderStats, type ClientFilter } from './clientLogic'
@@ -23,6 +24,7 @@ const AVATAR: Record<(typeof TONES)[number], string> = {
 }
 
 export function ClientsListPage() {
+  const { t, tp } = useT()
   const nav = useNavigate()
   const [query, setQuery] = useState('')
   const [filter, setFilter] = useState<ClientFilter>('active')
@@ -43,24 +45,24 @@ export function ClientsListPage() {
   return (
     <div>
       <PageHeader
-        eyebrow="Rubrica"
-        title="Clients"
-        description="La tua rubrica di committenti: contatti, storico commissioni e palette usate."
+        eyebrow={t('clients.list.eyebrow')}
+        title={t('clients.list.title')}
+        description={t('clients.list.description')}
         actions={
           <Button icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>
-            New Client
+            {t('clients.action.new')}
           </Button>
         }
       />
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center mb-6">
-        <SearchInput value={query} onChange={setQuery} placeholder="Cerca per nome, codice, Discord, link…" className="flex-1" />
+        <SearchInput value={query} onChange={setQuery} placeholder={t('clients.list.searchPlaceholder')} className="flex-1" />
         <Tabs
           value={filter}
           onChange={setFilter}
           options={[
-            { value: 'active', label: 'Active', count: activeCount },
-            { value: 'archived', label: 'Archived', count: archivedCount },
+            { value: 'active', label: t('clients.status.active'), count: activeCount },
+            { value: 'archived', label: t('clients.status.archived'), count: archivedCount },
           ]}
         />
       </div>
@@ -69,15 +71,15 @@ export function ClientsListPage() {
         clients.length === 0 ? (
           <EmptyState
             icon={BookUser}
-            title="La rubrica è vuota"
-            description="Aggiungi il tuo primo cliente per iniziare a collegare le commissioni."
-            action={<Button icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>New Client</Button>}
+            title={t('clients.list.emptyTitle')}
+            description={t('clients.list.emptyDescription')}
+            action={<Button icon={<Plus className="size-4" />} onClick={() => setCreating(true)}>{t('clients.action.new')}</Button>}
           />
         ) : (
           <EmptyState
             icon={SearchX}
-            title="Nessun cliente trovato"
-            description={query ? 'Prova con un altro termine di ricerca.' : filter === 'archived' ? 'Nessun cliente archiviato.' : 'Nessun cliente attivo.'}
+            title={t('clients.list.noneFoundTitle')}
+            description={query ? t('clients.list.noneFoundQuery') : filter === 'archived' ? t('clients.list.noneArchived') : t('clients.list.noneActive')}
           />
         )
       ) : (
@@ -97,15 +99,15 @@ export function ClientsListPage() {
                   <span className="min-w-0 flex-1">
                     <span className="flex items-center gap-2">
                       <span className="font-mono text-[11px] font-bold tracking-wider text-ink-soft">{c.code}</span>
-                      {c.archived && <Tag tone="plain">Archived</Tag>}
+                      {c.archived && <Tag tone="plain">{t('clients.status.archived')}</Tag>}
                     </span>
                     <span className="block font-display text-lg font-semibold leading-tight truncate group-hover:text-deep-purple">{clientName(c)}</span>
                     {c.discord && <span className="block text-sm text-ink-soft truncate">Discord: {c.discord}</span>}
                     <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft">
                       <span>
-                        <b className="text-ink tabular-nums">{s?.count ?? 0}</b> ordini
+                        <b className="text-ink tabular-nums">{s?.count ?? 0}</b> {tp('clients.list.orders', s?.count ?? 0)}
                       </span>
-                      <span>Ultimo: {formatDate(s?.last)}</span>
+                      <span>{t('clients.list.last', { date: formatDate(s?.last) })}</span>
                     </span>
                   </span>
                 </Link>

@@ -1,5 +1,6 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from 'react'
 import { ChevronDown } from 'lucide-react'
+import { useT } from '@/i18n'
 import { inputClass } from './Field'
 
 export interface ComboOption {
@@ -19,8 +20,8 @@ export function Combobox({
   onChange,
   options,
   pinned = [],
-  placeholder = 'Seleziona…',
-  emptyText = 'Nessun risultato',
+  placeholder,
+  emptyText,
 }: {
   value: string | undefined
   onChange: (value: string) => void
@@ -29,6 +30,7 @@ export function Combobox({
   placeholder?: string
   emptyText?: string
 }) {
+  const { t } = useT()
   const id = useId()
   const [open, setOpen] = useState(false)
   const [query, setQuery] = useState('')
@@ -65,7 +67,7 @@ export function Combobox({
           aria-controls={`${id}-list`}
           aria-autocomplete="list"
           value={open ? query : (selected?.label ?? '')}
-          placeholder={selected ? selected.label : placeholder}
+          placeholder={selected ? selected.label : (placeholder ?? t('common.select'))}
           onFocus={() => {
             setOpen(true)
             setActive(0)
@@ -100,7 +102,7 @@ export function Combobox({
           role="listbox"
           className="absolute z-40 mt-1.5 w-full max-h-72 overflow-y-auto card p-1.5"
         >
-          {filtered.length === 0 && <li className="px-3 py-2.5 text-sm text-ink-soft">{emptyText}</li>}
+          {filtered.length === 0 && <li className="px-3 py-2.5 text-sm text-ink-soft">{emptyText ?? t('common.noResults')}</li>}
           {filtered.map((o, i) => (
             <li
               key={o.value}

@@ -1,13 +1,15 @@
 import { NavLink } from 'react-router-dom'
+import { useT } from '@/i18n'
 import { NAV, SETTINGS_NAV, type NavItem } from './nav'
 
 /** Logo: full wordmark on the wide sidebar, mark only on the icon rail / mobile. */
 export function Logo({ compact = false }: { compact?: boolean }) {
+  const { t } = useT()
   return (
     <NavLink
       to="/"
       className="flex items-center gap-2.5 shrink-0 rounded-xl min-h-11"
-      aria-label="Checkyart Studio — Dashboard"
+      aria-label={t('app.logo.aria')}
     >
       <img src="./favicon.svg" alt="" className="size-9" />
       {!compact && (
@@ -21,7 +23,8 @@ export function Logo({ compact = false }: { compact?: boolean }) {
 }
 
 function SideLink({ item }: { item: NavItem }) {
-  const { to, label, icon: Icon } = item
+  const { t } = useT()
+  const { to, labelKey, icon: Icon } = item
   return (
     <NavLink
       to={to}
@@ -44,7 +47,7 @@ function SideLink({ item }: { item: NavItem }) {
           >
             <Icon className="size-5" />
           </span>
-          <span className="leading-tight text-center min-[1440px]:text-left">{label}</span>
+          <span className="leading-tight text-center min-[1440px]:text-left">{t(labelKey)}</span>
         </>
       )}
     </NavLink>
@@ -53,6 +56,7 @@ function SideLink({ item }: { item: NavItem }) {
 
 /** md–1439px: 72px icon rail with small labels. ≥1440px: 224px sidebar. Hidden on mobile. */
 export function Sidebar() {
+  const { t } = useT()
   return (
     <aside className="hidden md:flex sticky top-0 h-dvh w-[72px] min-[1440px]:w-56 shrink-0 flex-col border-r border-line bg-white/70 backdrop-blur-md">
       <div className="flex h-16 items-center justify-center min-[1440px]:justify-start min-[1440px]:px-5 shrink-0">
@@ -60,7 +64,7 @@ export function Sidebar() {
       </div>
       <nav
         className="flex flex-1 flex-col gap-1 overflow-y-auto px-2 py-3 min-[1440px]:px-3"
-        aria-label="Navigazione principale"
+        aria-label={t('app.nav.aria')}
       >
         {NAV.map((item) => (
           <SideLink key={item.to} item={item} />
@@ -75,13 +79,14 @@ export function Sidebar() {
 
 /** <768px: bottom tab bar with the 6 main sections (Settings lives in the avatar menu). */
 export function MobileTabBar() {
+  const { t } = useT()
   return (
     <nav
       className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-line pb-safe"
-      aria-label="Navigazione principale"
+      aria-label={t('app.nav.aria')}
     >
       <div className="grid grid-cols-6">
-        {NAV.map(({ to, label, icon: Icon }) => (
+        {NAV.map(({ to, labelKey, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}
@@ -97,7 +102,7 @@ export function MobileTabBar() {
                 <span className={`grid place-items-center h-7 w-12 max-w-full rounded-full ${isActive ? 'bg-lavender' : ''}`}>
                   <Icon className="size-5" />
                 </span>
-                <span className="max-w-full truncate px-0.5">{label}</span>
+                <span className="max-w-full truncate px-0.5">{t(labelKey)}</span>
               </>
             )}
           </NavLink>

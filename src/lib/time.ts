@@ -3,6 +3,7 @@
  * Deadlines are calendar dates (YYYY-MM-DD) + tz; "days remaining" compares calendar
  * dates in that tz, so DST changes never shift a deadline by an hour or a day.
  */
+import { locale, t, tp } from '@/i18n'
 import type { Deadline, RushLevel } from '@/db/types'
 
 /** Calendar date (YYYY-MM-DD) of `now` in `tz`. */
@@ -29,11 +30,11 @@ export type DueTone = 'overdue' | 'soon' | 'near' | 'ok'
 
 /** Short badge for a deadline: "Overdue", "Due today", "Due tomorrow", "Due in 5 days". */
 export function dueLabel(days: number): { label: string; tone: DueTone } {
-  if (days < 0) return { label: days === -1 ? 'Overdue by 1 day' : `Overdue by ${-days} days`, tone: 'overdue' }
-  if (days === 0) return { label: 'Due today', tone: 'soon' }
-  if (days === 1) return { label: 'Due tomorrow', tone: 'soon' }
-  if (days <= 7) return { label: `Due in ${days} days`, tone: 'near' }
-  return { label: `${days} days remaining`, tone: 'ok' }
+  if (days < 0) return { label: tp('data.lib.overdue', -days), tone: 'overdue' }
+  if (days === 0) return { label: t('data.lib.dueToday'), tone: 'soon' }
+  if (days === 1) return { label: t('data.lib.dueTomorrow'), tone: 'soon' }
+  if (days <= 7) return { label: t('data.lib.dueIn', { n: days }), tone: 'near' }
+  return { label: t('data.lib.remaining', { n: days }), tone: 'ok' }
 }
 
 /** Rush level that matches a lead time: ≤3 days express, <7 days week, else standard. */
@@ -45,28 +46,26 @@ export function rushForDays(days: number): RushLevel {
 
 /** Warning when the chosen Rush does not match the deadline (never changes anything itself). */
 export function rushMismatch(rush: RushLevel, days: number | undefined): string | null {
-  if (days === undefined) return rush === 'standard' ? null : 'Rush selezionato ma nessuna deadline impostata.'
-  if (days < 0) return 'La deadline è già passata.'
+  if (days === undefined) return rush === 'standard' ? null : t('data.lib.rushNoDeadline')
+  if (days < 0) return t('data.lib.deadlinePast')
   const fit = rushForDays(days)
   if (fit === rush) return null
-  if (rush === 'standard') return `Mancano ${days} giorni: valuta un Rush (${fit === 'express' ? '1–3 days' : 'less than 1 week'}).`
-  if (fit === 'standard') return `Mancano ${days} giorni: con questa deadline non serve un Rush.`
-  return rush === 'week'
-    ? `Mancano ${days} giorni: corrisponde a Rush 1–3 days.`
-    : `Mancano ${days} giorni: corrisponde a Rush less than 1 week.`
+  if (rush === 'standard') return t('data.lib.rushConsider', { days, fit: t(fit === 'express' ? 'data.lib.rushFitExpress' : 'data.lib.rushFitWeek') })
+  if (fit === 'standard') return t('data.lib.rushNotNeeded', { days })
+  return t('data.lib.rushMatches', { days, fit: t(rush === 'week' ? 'data.lib.rushFitExpress' : 'data.lib.rushFitWeek') })
 }
 
-export function formatDateLong(date: string, locale = 'it-IT'): string {
-  return new Intl.DateTimeFormat(locale, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
+export function formatDateLong(date: string, loc: string = locale()): string {
+  return new Intl.DateTimeFormat(loc, { weekday: 'short', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'UTC' }).format(
     new Date(toUTC(date)),
   )
 }
 
-export function formatClock(tz: string, now: Date = new Date(), locale = 'it-IT') {
+export function formatClock(tz: string, now: Date = new Date(), loc: string = locale()) {
   try {
-    return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit', timeZone: tz }).format(now)
+    return new Intl.DateTimeFormat(loc, { hour: '2-digit', minute: '2-digit', timeZone: tz }).format(now)
   } catch {
-    return new Intl.DateTimeFormat(locale, { hour: '2-digit', minute: '2-digit' }).format(now)
+    return new Intl.DateTimeFormat(loc, { hour: '2-digit', minute: '2-digit' }).format(now)
   }
 }
 

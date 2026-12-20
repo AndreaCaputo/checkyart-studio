@@ -1,4 +1,5 @@
 /** Canvas renderer for the Preview Generator. Draws in logical W×H units, scaled by `pixelRatio`. */
+import { t } from '@/i18n'
 import { chatStripLayout, layoutAssets, seededRandom, type Box, type LayoutMode } from './layout'
 import type { BackgroundSpec } from './presets'
 
@@ -147,7 +148,7 @@ export async function renderPreview(
   canvas.width = Math.max(1, Math.round(W * pixelRatio))
   canvas.height = Math.max(1, Math.round(H * pixelRatio))
   const ctx = canvas.getContext('2d')
-  if (!ctx) throw new Error('Canvas non disponibile.')
+  if (!ctx) throw new Error(t('preview.render.noCanvas'))
   ctx.setTransform(pixelRatio, 0, 0, pixelRatio, 0, 0)
   ctx.imageSmoothingQuality = 'high'
 
@@ -187,7 +188,7 @@ export async function renderPreview(
   const client = opts.clientName.trim()
   const title = opts.title.trim()
   const landscape = W / H > 1.3
-  const clientLine = client ? `for ${client}` : ''
+  const clientLine = client ? t('preview.render.for', { client }) : ''
   let headerBottom = pad + logoH
 
   if (title || clientLine) {

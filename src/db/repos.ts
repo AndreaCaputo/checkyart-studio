@@ -1,3 +1,4 @@
+import { t } from '@/i18n'
 /**
  * Typed data access for every entity. UIs should use these instead of raw `db.*`
  * writes, so codes, timestamps and relations stay consistent.
@@ -78,7 +79,7 @@ export const clientsRepo = {
   async remove(id: UUID, opts: { withOrders?: boolean } = {}) {
     const orders = await db.orders.where('clientId').equals(id).toArray()
     if (orders.length && !opts.withOrders)
-      throw new Error('Il cliente ha commissioni collegate: archivialo oppure elimina anche le commissioni.')
+      throw new Error(t('data.repos.clientHasOrders'))
     const orderIds = new Set(orders.map((o) => o.id))
     await db.transaction('rw', [db.clients, db.orders, db.templates, db.sliceSets, db.palettes], async () => {
       await db.templates.filter((t) => !!t.orderId && orderIds.has(t.orderId)).modify({ orderId: undefined })
@@ -118,7 +119,7 @@ export const categoriesRepo = {
   /** Only empty categories can be deleted; others should be archived. */
   async remove(id: UUID) {
     if (await db.services.where('categoryId').equals(id).count())
-      throw new Error('La categoria contiene servizi: spostali o archiviala.')
+      throw new Error(t('data.repos.categoryHasServices'))
     await db.categories.delete(id)
   },
 }
@@ -219,7 +220,7 @@ async function freePrefix(base: string): Promise<string> {
     const p = stem + ch
     if (PREFIX_RE.test(p) && !(await validatePrefix(p))) return p
   }
-  throw new Error('Nessun prefisso libero disponibile.')
+  throw new Error(t('data.repos.noFreePrefix'))
 }
 
 export const servicesRepo = {
@@ -267,7 +268,7 @@ export const servicesRepo = {
   /** Copy as a Draft with the same assets and a free prefix variant. */
   async duplicate(id: UUID) {
     const s = await db.services.get(id)
-    if (!s) throw new Error('Servizio non trovato.')
+    if (!s) throw new Error(t('data.repos.serviceNotFound'))
     return servicesRepo.create({
       name: `${s.name} (copia)`,
       categoryId: s.categoryId,
@@ -337,7 +338,7 @@ export const ordersRepo = {
   /** Hard-delete a draft (and its reference images). Non-draft orders should be archived instead. */
   async deleteDraft(id: UUID) {
     const o = await db.orders.get(id)
-    if (!o || o.status !== 'draft') throw new Error('Solo le bozze possono essere eliminate.')
+    if (!o || o.status !== 'draft') throw new Error(t('data.repos.onlyDraftsDeletable'))
     await deleteFiles(o.referenceFileIds)
     await db.orders.delete(id)
   },

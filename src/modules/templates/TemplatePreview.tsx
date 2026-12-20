@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from 'react'
+import { useT } from '@/i18n'
 import { ensureFonts, loadCellBitmaps, renderTemplate, type RenderData } from './render'
 
 /**
@@ -6,6 +7,7 @@ import { ensureFonts, loadCellBitmaps, renderTemplate, type RenderData } from '.
  * container width (debounced, never the full-resolution canvas).
  */
 export function TemplatePreview({ data }: { data: RenderData | null }) {
+  const { t: tr } = useT()
   const wrap = useRef<HTMLDivElement>(null)
   const canvas = useRef<HTMLCanvasElement>(null)
   const [width, setWidth] = useState(0)
@@ -46,9 +48,9 @@ export function TemplatePreview({ data }: { data: RenderData | null }) {
   return (
     <div ref={wrap} className="w-full">
       {data && data.canvasWidth > 0 ? (
-        <canvas ref={canvas} className="block w-full rounded-xl shadow-[0_10px_40px_-18px_rgb(117_100_168/0.6)]" aria-label="Anteprima template" />
+        <canvas ref={canvas} className="block w-full rounded-xl shadow-[0_10px_40px_-18px_rgb(117_100_168/0.6)]" aria-label={tr('templates.preview.aria')} />
       ) : (
-        <div className="grid aspect-[4/3] place-items-center rounded-xl bg-lavender-light text-sm text-ink-soft">Nessuna anteprima</div>
+        <div className="grid aspect-[4/3] place-items-center rounded-xl bg-lavender-light text-sm text-ink-soft">{tr('templates.preview.none')}</div>
       )}
     </div>
   )

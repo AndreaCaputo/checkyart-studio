@@ -8,12 +8,14 @@ import { Button } from '@/ui/Button'
 import { Combobox } from '@/ui/Combobox'
 import { Field, Input, Textarea } from '@/ui/Field'
 import { useToast } from '@/ui/Toast'
+import { useT } from '@/i18n'
 import { Section } from './Section'
 import { cleanLinks, validatePricing, validateProfile } from './profileLogic'
 
 /* ---------------- Artist Profile ---------------- */
 
 export function ArtistProfileSection() {
+  const { t } = useT()
   const toast = useToast()
   const [saved, setSaved] = useState<ArtistProfile | null>(null)
   const [p, setP] = useState<ArtistProfile | null>(null)
@@ -39,7 +41,7 @@ export function ArtistProfileSection() {
       ? [{ value: p.timezone, label: `${p.timezone.replace(/_/g, ' ')} (${tzOffsetLabel(p.timezone)})`, keywords: p.timezone }, ...zones]
       : zones
 
-  if (!p || !saved) return <Section icon={UserRound} title="Artist Profile"><p className="text-sm text-ink-soft">Caricamento…</p></Section>
+  if (!p || !saved) return <Section icon={UserRound} title={t('settings.profile.title')}><p className="text-sm text-ink-soft">{t('common.loading')}</p></Section>
 
   const errors = validateProfile(p)
   const dirty = JSON.stringify(p) !== JSON.stringify(saved)
@@ -47,7 +49,7 @@ export function ArtistProfileSection() {
     setP({ ...p, links: p.links.map((l, j) => (j === i ? { ...l, ...patch } : l)) })
 
   async function save() {
-    if (!p || Object.keys(errors).length) return toast('Controlla i campi evidenziati.', 'error')
+    if (!p || Object.keys(errors).length) return toast(t('settings.profile.checkFields'), 'error')
     setSaving(true)
     try {
       // Studio status is edited from the top bar: keep the latest stored value.
@@ -56,9 +58,9 @@ export function ArtistProfileSection() {
       await setArtistProfile(value)
       setSaved(value)
       setP(value)
-      toast('Profilo salvato.')
+      toast(t('settings.profile.saved'))
     } catch (e) {
-      toast(`Salvataggio non riuscito: ${(e as Error).message}`, 'error')
+      toast(t('settings.profile.saveFailed', { message: (e as Error).message }), 'error')
     } finally {
       setSaving(false)
     }
@@ -67,37 +69,37 @@ export function ArtistProfileSection() {
   return (
     <Section
       icon={UserRound}
-      title="Artist Profile"
-      description="Nome e fuso orario usati in Dashboard, deadline e statistiche. Bio e link sono pronti per un futuro Client Portal."
+      title={t('settings.profile.title')}
+      description={t('settings.profile.description')}
     >
       <div className="grid gap-4">
-        <Field label="Nome artista" error={errors.name}>
+        <Field label={t('settings.profile.name')} error={errors.name}>
           <Input value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} placeholder="Checkyart" />
         </Field>
         <div className="grid gap-1.5 text-sm">
-          <span className="font-semibold text-ink">Fuso orario</span>
-          <Combobox value={p.timezone} onChange={(tz) => setP({ ...p, timezone: tz })} options={zoneOptions} placeholder="Cerca un fuso orario…" />
+          <span className="font-semibold text-ink">{t('settings.profile.timezone')}</span>
+          <Combobox value={p.timezone} onChange={(tz) => setP({ ...p, timezone: tz })} options={zoneOptions} placeholder={t('settings.profile.timezoneSearch')} />
           <span className="text-xs text-ink-soft flex flex-wrap gap-x-3">
             <span>
-              Ora lì: <strong className="text-ink tabular-nums">{formatClock(p.timezone)}</strong>
+              {t('settings.profile.timeThere')} <strong className="text-ink tabular-nums">{formatClock(p.timezone)}</strong>
             </span>
             {p.timezone !== browserTimeZone() && (
               <button type="button" className="text-deep-purple font-semibold underline" onClick={() => setP({ ...p, timezone: browserTimeZone() })}>
-                Usa quello del dispositivo ({browserTimeZone()})
+                {t('settings.profile.useDevice', { zone: browserTimeZone() })}
               </button>
             )}
           </span>
         </div>
-        <Field label="Bio" hint="Breve presentazione (stile, servizi, tempi di consegna).">
+        <Field label={t('settings.profile.bio')} hint={t('settings.profile.bioHint')}>
           <Textarea value={p.bio} onChange={(e) => setP({ ...p, bio: e.target.value })} maxLength={1000} />
         </Field>
 
         <div className="grid gap-2">
-          <span className="text-sm font-semibold">Link social ed esterni</span>
-          {p.links.length === 0 && <p className="text-xs text-ink-soft">Nessun link. Aggiungi Twitch, VGen, Instagram, portfolio…</p>}
+          <span className="text-sm font-semibold">{t('settings.profile.links')}</span>
+          {p.links.length === 0 && <p className="text-xs text-ink-soft">{t('settings.profile.noLinks')}</p>}
           {p.links.map((l, i) => (
             <div key={i} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] gap-2 items-start">
-              <Input aria-label="Etichetta" value={l.label} placeholder="Twitch" onChange={(e) => setLink(i, { label: e.target.value })} />
+              <Input aria-label={t('settings.profile.labelAria')} value={l.label} placeholder="Twitch" onChange={(e) => setLink(i, { label: e.target.value })} />
               <div>
                 <Input
                   aria-label="URL"
@@ -113,7 +115,7 @@ export function ArtistProfileSection() {
               <Button
                 variant="ghost"
                 className="size-11 px-0"
-                aria-label="Rimuovi link"
+                aria-label={t('settings.profile.removeLink')}
                 icon={<Trash2 className="size-4" />}
                 onClick={() => setP({ ...p, links: p.links.filter((_, j) => j !== i) })}
               />
@@ -126,19 +128,19 @@ export function ArtistProfileSection() {
             icon={<Plus className="size-4" />}
             onClick={() => setP({ ...p, links: [...p.links, { label: '', url: '' }] })}
           >
-            Aggiungi link
+            {t('settings.profile.addLink')}
           </Button>
         </div>
 
         <div className="flex flex-wrap items-center gap-3 pt-1">
           <Button onClick={save} disabled={!dirty || saving}>
-            {saving ? 'Salvataggio…' : 'Salva profilo'}
+            {saving ? t('settings.profile.saving') : t('settings.profile.save')}
           </Button>
           {dirty && (
             <>
-              <span className="text-xs text-butter-ink font-semibold">Modifiche non salvate</span>
+              <span className="text-xs text-butter-ink font-semibold">{t('settings.profile.unsaved')}</span>
               <Button variant="ghost" size="sm" onClick={() => setP(saved)}>
-                Annulla
+                {t('common.cancel')}
               </Button>
             </>
           )}
@@ -182,6 +184,7 @@ function NumberField({
 }
 
 export function PricingRulesSection() {
+  const { t } = useT()
   const toast = useToast()
   const [saved, setSaved] = useState<PricingRules | null>(null)
   const [r, setR] = useState<PricingRules | null>(null)
@@ -193,7 +196,7 @@ export function PricingRulesSection() {
     })
   }, [])
 
-  if (!r || !saved) return <Section icon={BadgeEuro} title="Pricing Rules"><p className="text-sm text-ink-soft">Caricamento…</p></Section>
+  if (!r || !saved) return <Section icon={BadgeEuro} title={t('settings.pricing.title')}><p className="text-sm text-ink-soft">{t('common.loading')}</p></Section>
 
   const error = validatePricing(r)
   const dirty = JSON.stringify(r) !== JSON.stringify(saved)
@@ -210,26 +213,26 @@ export function PricingRulesSection() {
   return (
     <Section
       icon={BadgeEuro}
-      title="Pricing Rules"
-      description="Maggiorazioni applicate ai NUOVI ordini. Gli ordini esistenti mantengono le regole con cui sono stati creati (ognuno ne salva una copia)."
+      title={t('settings.pricing.title')}
+      description={t('settings.pricing.description')}
     >
       <div className="grid sm:grid-cols-2 gap-4">
         <NumberField
-          label="Commercial Merchandising"
+          label={t('settings.pricing.commercial')}
           suffix="%"
-          hint="Percentuale sul prezzo base."
+          hint={t('settings.pricing.commercialHint')}
           value={r.commercialPct}
           onChange={(n) => setR({ ...r, commercialPct: n })}
         />
-        <NumberField label="NDA privacy fee" suffix="€" hint="Importo fisso." value={r.ndaFee} onChange={(n) => setR({ ...r, ndaFee: n })} />
+        <NumberField label={t('settings.pricing.nda')} suffix="€" hint={t('settings.pricing.ndaHint')} value={r.ndaFee} onChange={(n) => setR({ ...r, ndaFee: n })} />
         <NumberField
-          label="Rush · Less than 1 week"
+          label={t('settings.pricing.rushWeek')}
           suffix="%"
           value={r.rushPct.week}
           onChange={(n) => setR({ ...r, rushPct: { ...r.rushPct, week: n } })}
         />
         <NumberField
-          label="Rush · 1–3 days"
+          label={t('settings.pricing.rushExpress')}
           suffix="%"
           value={r.rushPct.express}
           onChange={(n) => setR({ ...r, rushPct: { ...r.rushPct, express: n } })}
@@ -239,12 +242,18 @@ export function PricingRulesSection() {
 
       <div className="mt-4 rounded-2xl bg-canvas p-4 text-xs text-ink-soft">
         <p>
-          Il Rush si calcola su <strong className="text-ink">base + Commercial</strong>, mai sulla fee NDA.
+          {t('settings.pricing.rushNoteBefore')} <strong className="text-ink">{t('settings.pricing.rushBase')}</strong>
+          {t('settings.pricing.rushNoteAfter')}
         </p>
         {example && (
           <p className="mt-1.5 tabular-nums">
-            Esempio: base {formatEUR(example.base)} + Commercial {formatEUR(example.commercial)} + NDA {formatEUR(example.privacy)} + Rush
-            (&lt;1 settimana) {formatEUR(example.rush)} = <strong className="text-ink">{formatEUR(example.computed)}</strong>
+            {t('settings.pricing.example', {
+              base: formatEUR(example.base),
+              commercial: formatEUR(example.commercial),
+              nda: formatEUR(example.privacy),
+              rush: formatEUR(example.rush),
+            })}{' '}
+            = <strong className="text-ink">{formatEUR(example.computed)}</strong>
           </p>
         )}
       </div>
@@ -255,19 +264,19 @@ export function PricingRulesSection() {
           onClick={async () => {
             await setPricingRules(r)
             setSaved(r)
-            toast('Regole di prezzo salvate. Valgono per i nuovi ordini.')
+            toast(t('settings.pricing.saved'))
           }}
         >
-          Salva regole
+          {t('settings.pricing.save')}
         </Button>
         {dirty && (
           <Button variant="ghost" size="sm" onClick={() => setR(saved)}>
-            Annulla
+            {t('common.cancel')}
           </Button>
         )}
         {JSON.stringify(r) !== JSON.stringify(DEFAULT_PRICING_RULES) && (
           <Button variant="ghost" size="sm" onClick={() => setR(DEFAULT_PRICING_RULES)}>
-            Ripristina default
+            {t('settings.pricing.reset')}
           </Button>
         )}
       </div>

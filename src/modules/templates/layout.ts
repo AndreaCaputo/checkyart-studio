@@ -17,6 +17,7 @@
  * shorter rows centered). All coordinates are integers.
  */
 import type { Rect, TemplateCell, TemplateSettings, UUID } from '@/db/types'
+import { t } from '@/i18n'
 import { canvasFits } from '@/lib/image'
 
 export type FitMode = 'content' | 'canvas'
@@ -108,11 +109,10 @@ export function balancedRows(n: number, rows: number): number[] {
 /** Validate a manual grid for n items. Returns an error message or null. */
 export function validateGrid(n: number, rows: number, columns: number): string | null {
   if (!Number.isInteger(rows) || !Number.isInteger(columns) || rows < 1 || columns < 1)
-    return 'Righe e colonne devono essere numeri interi ≥ 1.'
-  if (rows > n) return `Troppe righe: con ${n} asset resterebbero righe vuote (max ${n}).`
-  if (rows * columns < n) return `La griglia ${columns}×${rows} contiene solo ${rows * columns} celle: servono ${n}.`
-  if (Math.ceil(n / rows) < columns)
-    return `Con ${rows} righe bastano ${Math.ceil(n / rows)} colonne: ${columns} lascerebbe colonne vuote.`
+    return t('templates.layout.gridInts')
+  if (rows > n) return t('templates.layout.tooManyRows', { n })
+  if (rows * columns < n) return t('templates.layout.gridTooSmall', { columns, rows, cells: rows * columns, n })
+  if (Math.ceil(n / rows) < columns) return t('templates.layout.emptyColumns', { rows, needed: Math.ceil(n / rows), columns })
   return null
 }
 
@@ -197,7 +197,7 @@ export function layoutTemplate(input: GeneratorSettings, cellsInput: CellInput[]
     fits: false,
   })
   if (n === 0) {
-    errors.push('Aggiungi almeno un asset.')
+    errors.push(t('templates.layout.addAsset'))
     return empty()
   }
 
@@ -224,7 +224,7 @@ export function layoutTemplate(input: GeneratorSettings, cellsInput: CellInput[]
   if (s.fitMode === 'canvas') {
     cell = fitCellSize(s, rows, cols)
     if (cell < 1) {
-      errors.push('Il canvas è troppo piccolo per questa griglia con margini, etichette e header/footer attuali.')
+      errors.push(t('templates.layout.canvasTooSmall'))
       return empty()
     }
     W = s.canvasWidth
@@ -268,7 +268,7 @@ export function layoutTemplate(input: GeneratorSettings, cellsInput: CellInput[]
   const fits = canvasFits(W, H)
   if (!fits)
     errors.push(
-      `Canvas ${W}×${H} px (${((W * H) / 1e6).toFixed(1)} MP) supera il limite di iPad/Procreate: riduci la dimensione delle celle o usa "Adatta al limite iPad".`,
+      t('templates.layout.overCap', { w: W, h: H, mp: ((W * H) / 1e6).toFixed(1) }),
     )
 
   return {
