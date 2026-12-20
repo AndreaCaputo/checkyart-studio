@@ -85,7 +85,7 @@ describe('platforms depend on the cart', () => {
 describe('validation and helpers', () => {
   it('points each issue to its step', () => {
     const issues = validateOrder({ clientId: '', items: [], platforms: [], privacy: { option: 'other', notes: '' } })
-    expect(issues.map((i) => i.step)).toEqual(['client', 'assets', 'details'])
+    expect(issues.map((i) => i.step)).toEqual(['client', 'assets', 'terms'])
   })
   it('steps, hex and moves', () => {
     expect(stepIndex('platforms')).toBe(2)
@@ -94,5 +94,13 @@ describe('validation and helpers', () => {
     expect(normalizeHex('zz')).toBeNull()
     expect(rgbToHex(185, 168, 234)).toBe('#B9A8EA')
     expect(moveItem([1, 2, 3], 0, 2)).toEqual([2, 3, 1])
+  })
+})
+
+describe('wizard steps', () => {
+  it('old ?step=review links land on Terms & Pricing', async () => {
+    const { STEPS, stepIndex } = await import('./logic')
+    expect(STEPS[stepIndex('review')].key).toBe('terms')
+    expect(STEPS.map((s) => s.key)).toEqual(['client', 'assets', 'platforms', 'details', 'terms'])
   })
 })

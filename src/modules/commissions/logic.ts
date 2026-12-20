@@ -22,10 +22,11 @@ export const STEPS = [
   { key: 'assets', get label() { return t('commissions.step.assets') } },
   { key: 'platforms', get label() { return t('commissions.step.platforms') } },
   { key: 'details', get label() { return t('commissions.step.details') } },
-  { key: 'review', get label() { return t('commissions.step.review') } },
+  { key: 'terms', get label() { return t('commissions.step.terms') } },
 ] as const
 export type StepKey = (typeof STEPS)[number]['key']
-export const stepIndex = (k: string | null): number => Math.max(0, STEPS.findIndex((s) => s.key === k))
+/** 'review' was step 5 before 2.5.0: old links land on Terms & Pricing. */
+export const stepIndex = (k: string | null): number => Math.max(0, STEPS.findIndex((s) => s.key === (k === 'review' ? 'terms' : k)))
 
 /* ---------------- Cart ---------------- */
 
@@ -220,7 +221,7 @@ export function validateOrder(
   const platforms = options ? effectivePlatforms(o.platforms, options) : o.platforms
   if (o.items.length && !platforms.length) issues.push({ step: 'platforms', message: t('commissions.validation.platform') })
   if (o.privacy.option === 'other' && !o.privacy.notes.trim())
-    issues.push({ step: 'details', message: t('commissions.validation.privacy') })
+    issues.push({ step: 'terms', message: t('commissions.validation.privacy') })
   return issues
 }
 

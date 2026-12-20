@@ -26,6 +26,50 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2.5.0',
+    date: '2026-12-20',
+    it: {
+      headline: 'Recap più leggibile con le foto degli asset e passi della commissione riordinati',
+      sections: [
+        {
+          title: 'Order recap',
+          items: [
+            'Ogni asset nel recap mostra la sua immagine accanto a nome e codice.',
+            'Etichetta a sinistra e informazioni a destra, una riga per voce, con la matita per modificare.',
+          ],
+        },
+        {
+          title: 'New Commission',
+          items: [
+            'Il passo 4 contiene solo i Details: palette, reference e note.',
+            'Il passo 5 è Terms & Pricing (deadline, Rush, Commercial, privacy, prezzo) con la Review in fondo per salvare.',
+            'Nel passo 1 il tasto “Torna alle commissioni” riporta alla lista.',
+          ],
+        },
+      ],
+    },
+    en: {
+      headline: 'A more readable recap with asset pictures, and reordered commission steps',
+      sections: [
+        {
+          title: 'Order recap',
+          items: [
+            'Each asset in the recap shows its image next to its name and code.',
+            'Label on the left and details on the right, one row per item, with a pencil to edit.',
+          ],
+        },
+        {
+          title: 'New Commission',
+          items: [
+            'Step 4 holds only the Details: palette, references and notes.',
+            'Step 5 is Terms & Pricing (deadline, Rush, Commercial, privacy, price) with the Review at the bottom to save.',
+            'On step 1 the “Back to commissions” button returns to the list.',
+          ],
+        },
+      ],
+    },
+  },
+  {
     version: '2.4.0',
     date: '2026-12-20',
     it: {
