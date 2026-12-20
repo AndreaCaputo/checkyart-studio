@@ -300,7 +300,7 @@ export function ServiceEditor() {
                 className="font-bold tracking-[0.2em] uppercase"
               />
             </Field>
-            <div className="rounded-2xl bg-white border border-line p-3 text-xs font-bold uppercase tracking-wider grid gap-1">
+            <div className="rounded-2xl bg-surface border border-line p-3 text-xs font-bold uppercase tracking-wider grid gap-1">
               <span className="text-ink-soft">
                 {t('catalog.editor.servicePrefix')} <span className="text-deep-purple">{prefix || '—'}</span>
               </span>
@@ -421,7 +421,7 @@ function LinkedDesigns({
     >
       <div className="flex flex-wrap items-end gap-3">
         <div className="flex-1 min-w-56">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-deep-purple/80">{t('catalog.editor.linkedDesigns')}</p>
+          <p className="text-xs font-bold uppercase tracking-[0.18em] text-deep-purple">{t('catalog.editor.linkedDesigns')}</p>
           <p className="text-sm text-ink-soft mt-1">
             {t('catalog.editor.linkedIntro')}
           </p>
@@ -487,7 +487,7 @@ function LinkedDesigns({
                 key={e.key}
                 ref={sortable.rowRef(e.key)}
                 style={sortable.rowStyle(e.key)}
-                className={`flex items-start gap-2 rounded-2xl border bg-white p-2 ${sortable.draggingId === e.key ? 'border-deep-purple shadow-lg' : 'border-line'} ${
+                className={`flex items-start gap-2 rounded-2xl border bg-surface p-2 ${sortable.draggingId === e.key ? 'border-deep-purple shadow-lg' : 'border-line'} ${
                   isPending(e) ? 'bg-lavender-light/30' : ''
                 }`}
               >
@@ -590,13 +590,13 @@ function CatalogBrowser({
                 key={i.id}
                 aria-pressed={on}
                 onClick={() => onToggle(i.id)}
-                className={`relative rounded-xl p-1.5 text-left border-2 transition-colors ${on ? 'border-deep-purple bg-lavender-light' : 'border-transparent bg-white hover:border-soft-purple'}`}
+                className={`relative rounded-xl p-1.5 text-left border-2 transition-colors ${on ? 'border-deep-purple bg-lavender-light' : 'border-transparent bg-surface hover:border-soft-purple'}`}
               >
                 <Thumb fileId={i.imageFileId} alt={i.name} className="aspect-square w-full" />
                 <span className="block text-[11px] font-bold text-deep-purple mt-1">{i.code}</span>
                 <span className="block text-xs leading-tight">{i.name}</span>
                 {on && (
-                  <span className="absolute top-2 right-2 grid place-items-center size-6 rounded-full bg-deep-purple text-white">
+                  <span className="absolute top-2 right-2 grid place-items-center size-6 rounded-full bg-deep-purple text-on-accent">
                     <Check className="size-3.5" />
                   </span>
                 )}

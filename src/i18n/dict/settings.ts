@@ -1,5 +1,19 @@
 /** Strings for settings. Keys: 'settings.<area>.<name>'. Italian = current wording, verbatim. */
 export const it = {
+  'settings.appearance.title': 'Aspetto',
+  'settings.appearance.description': 'Colori dell’app. Template, anteprime ed export non cambiano colore.',
+  'settings.appearance.aria': 'Tema colori',
+  'settings.appearance.saveError': 'Tema non salvato: {error}',
+  'settings.theme.lavanda.label': 'Lavanda',
+  'settings.theme.lavanda.description': 'Viola e lavanda, il tema originale',
+  'settings.theme.menta.label': 'Menta',
+  'settings.theme.menta.description': 'Verde menta, fresco e calmo',
+  'settings.theme.pesca.label': 'Pesca',
+  'settings.theme.pesca.description': 'Pesca e terracotta, caldo',
+  'settings.theme.cielo.label': 'Cielo',
+  'settings.theme.cielo.description': 'Azzurro e blu, pulito',
+  'settings.theme.notte.label': 'Notte',
+  'settings.theme.notte.description': 'Tema scuro, riposa gli occhi di sera',
   'settings.language.title': 'Lingua',
   'settings.language.description': "Lingua dell'interfaccia. I dati che scrivi (nomi, note) e i codici non vengono tradotti.",
 
@@ -135,6 +149,20 @@ export const it = {
 }
 
 export const en: Record<keyof typeof it, string> = {
+  'settings.appearance.title': 'Appearance',
+  'settings.appearance.description': 'App colors. Templates, previews and exports never change color.',
+  'settings.appearance.aria': 'Color theme',
+  'settings.appearance.saveError': 'Theme not saved: {error}',
+  'settings.theme.lavanda.label': 'Lavender',
+  'settings.theme.lavanda.description': 'Purple and lavender, the original theme',
+  'settings.theme.menta.label': 'Mint',
+  'settings.theme.menta.description': 'Mint green, fresh and calm',
+  'settings.theme.pesca.label': 'Peach',
+  'settings.theme.pesca.description': 'Peach and terracotta, warm',
+  'settings.theme.cielo.label': 'Sky',
+  'settings.theme.cielo.description': 'Light and deep blue, clean',
+  'settings.theme.notte.label': 'Night',
+  'settings.theme.notte.description': 'Dark theme, easy on the eyes at night',
   'settings.language.title': 'Language',
   'settings.language.description': 'Interface language. What you type (names, notes) and codes are never translated.',
 

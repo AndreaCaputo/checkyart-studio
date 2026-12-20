@@ -128,11 +128,11 @@ export function ServicesPage() {
               aria-selected={c.id === catId}
               onClick={() => setCat(c.id)}
               className={`inline-flex items-center gap-2 rounded-full border px-4 min-h-11 text-sm font-bold tracking-wide transition-colors ${
-                c.id === catId ? 'bg-deep-purple border-deep-purple text-white shadow-sm' : 'bg-white border-line text-ink-soft hover:border-soft-purple hover:text-deep-purple'
+                c.id === catId ? 'bg-deep-purple border-deep-purple text-on-accent shadow-sm' : 'bg-surface border-line text-ink-soft hover:border-soft-purple hover:text-deep-purple'
               }`}
             >
               ({c.name.toUpperCase()})
-              <span className={`rounded-full px-2 text-xs tabular-nums ${c.id === catId ? 'bg-white/20' : 'bg-lavender-light text-deep-purple'}`}>{counts.get(c.id) ?? 0}</span>
+              <span className={`rounded-full px-2 text-xs tabular-nums ${c.id === catId ? 'bg-deep-purple-dark' : 'bg-lavender-light text-deep-purple'}`}>{counts.get(c.id) ?? 0}</span>
             </button>
           ))}
           {category?.archived && (

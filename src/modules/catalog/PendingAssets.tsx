@@ -43,7 +43,7 @@ export function DuplicateNotice({
         {kept ? t('catalog.pendingRow.willDuplicate') : t('catalog.pendingRow.alreadyInCatalog')}
       </p>
       {duplicates.map((d) => (
-        <div key={d.id} className="flex flex-wrap items-center gap-2.5 rounded-xl bg-white/80 p-1.5">
+        <div key={d.id} className="flex flex-wrap items-center gap-2.5 rounded-xl bg-surface/80 p-1.5">
           <Thumb fileId={d.imageFileId} className="size-10" />
           <span className="flex-1 min-w-32">
             <b className="text-deep-purple">{d.code}</b> {d.name}
@@ -53,7 +53,7 @@ export function DuplicateNotice({
             <button
               type="button"
               onClick={() => onUse(d)}
-              className="inline-flex items-center gap-1.5 rounded-full bg-deep-purple text-white px-3.5 min-h-10 text-xs font-semibold hover:bg-deep-purple-dark"
+              className="inline-flex items-center gap-1.5 rounded-full bg-deep-purple text-on-accent px-3.5 min-h-10 text-xs font-semibold hover:bg-deep-purple-dark"
             >
               <Link2 className="size-3.5" />
               {useLabel ?? t('catalog.pendingRow.useThis')}

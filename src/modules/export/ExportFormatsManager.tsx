@@ -32,7 +32,7 @@ export function ExportFormatsManager() {
         {t('export.formats.intro')}
       </p>
       {PLATFORMS.map((platform) => (
-        <div key={platform} className="rounded-3xl border border-line bg-white p-4 grid gap-3">
+        <div key={platform} className="rounded-3xl border border-line bg-surface p-4 grid gap-3">
           <span className={`justify-self-start rounded-full px-3 py-1 text-sm font-semibold ${PLATFORM_TONE[platform]}`}>{PLATFORM_LABEL[platform]}</span>
           <div className="grid gap-3 md:grid-cols-2">
             {(['emote', 'badge'] as const).map((assetType) => {
@@ -119,7 +119,7 @@ function SpecEditor({
       <div className="flex flex-wrap gap-1.5 min-h-11 items-center">
         {sizes.length === 0 && <span className="text-xs text-ink-soft">{t('export.formats.none')}</span>}
         {sizes.map((s) => (
-          <span key={s} className="inline-flex items-center gap-1 rounded-full bg-white border border-line pl-3 pr-0 h-11 text-sm font-semibold tabular-nums">
+          <span key={s} className="inline-flex items-center gap-1 rounded-full bg-surface border border-line pl-3 pr-0 h-11 text-sm font-semibold tabular-nums">
             {s}px
             <button
               type="button"

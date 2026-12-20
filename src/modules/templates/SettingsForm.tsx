@@ -67,7 +67,7 @@ export function ColorInput({ value, onChange, fallback }: { value: string; onCha
         type="color"
         value={isValidHex(value) ? value : fallback}
         onChange={(e) => onChange(e.target.value.toUpperCase())}
-        className="h-11 w-14 shrink-0 cursor-pointer rounded-xl border border-line bg-white p-1"
+        className="h-11 w-14 shrink-0 cursor-pointer rounded-xl border border-line bg-surface p-1"
         aria-label={t('templates.form.pickColor')}
       />
       <Input
@@ -87,7 +87,7 @@ export function ColorInput({ value, onChange, fallback }: { value: string; onCha
 function Group({ title, children, note }: { title: string; children: ReactNode; note?: string }) {
   return (
     <fieldset className="grid gap-3">
-      <legend className="text-xs font-bold uppercase tracking-[0.16em] text-deep-purple/80 mb-2">{title}</legend>
+      <legend className="text-xs font-bold uppercase tracking-[0.16em] text-deep-purple mb-2">{title}</legend>
       {children}
       {note && <p className="text-xs text-ink-soft -mt-1">{note}</p>}
     </fieldset>

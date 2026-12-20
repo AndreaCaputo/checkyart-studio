@@ -143,13 +143,13 @@ export function SidePanel({
         onClose()
       }}
       style={{ width: `min(${wide ? '46rem' : '38rem'}, 100vw)` }}
-      className="m-0 ml-auto h-dvh max-h-dvh max-w-none p-0 bg-white border-l border-line shadow-2xl backdrop:bg-ink/30 backdrop:backdrop-blur-sm sm:rounded-l-[var(--radius-card)]"
+      className="m-0 ml-auto h-dvh max-h-dvh max-w-none p-0 bg-surface border-l border-line shadow-2xl backdrop:bg-scrim/30 backdrop:backdrop-blur-sm sm:rounded-l-[var(--radius-card)]"
     >
       {open && (
         <div className="flex flex-col h-full">
           <div className="flex items-start justify-between gap-4 px-6 pt-5 pb-4 border-b border-line">
             <div className="min-w-0">
-              {eyebrow && <div className="text-xs font-bold uppercase tracking-[0.16em] text-deep-purple/80 mb-1">{eyebrow}</div>}
+              {eyebrow && <div className="text-xs font-bold uppercase tracking-[0.16em] text-deep-purple mb-1">{eyebrow}</div>}
               <h2 className="text-2xl font-semibold leading-tight">{title}</h2>
             </div>
             <button
@@ -213,7 +213,7 @@ export function ServiceCover({ service, fallbackFileId, className = '' }: { serv
   const tone = FALLBACK_TONES[[...service.id].reduce((a, c) => a + c.charCodeAt(0), 0) % FALLBACK_TONES.length]
   return (
     <span aria-hidden className={`relative grid place-items-center aspect-video rounded-xl bg-linear-to-br ${tone} overflow-hidden shrink-0 ${className}`}>
-      <span className="absolute -right-2 -bottom-3 text-5xl text-white/50">✦</span>
+      <span className="absolute -right-2 -bottom-3 text-5xl text-surface/50">✦</span>
       <span className="font-display text-lg font-semibold tracking-wide text-deep-purple">{service.prefix || '—'}</span>
     </span>
   )
@@ -307,7 +307,7 @@ export function ServicePicker({
                 }}
                 className={`flex items-center gap-3 rounded-xl px-3 min-h-11 text-sm cursor-pointer hover:bg-lavender-light ${on ? 'font-semibold text-deep-purple' : ''}`}
               >
-                <span className={`grid place-items-center size-5 rounded-md border ${on ? 'bg-deep-purple border-deep-purple text-white' : 'border-line bg-white'}`}>
+                <span className={`grid place-items-center size-5 rounded-md border ${on ? 'bg-deep-purple border-deep-purple text-on-accent' : 'border-line bg-surface'}`}>
                   {on && <Check className="size-3.5" />}
                 </span>
                 <span className="flex-1">{s.name}</span>

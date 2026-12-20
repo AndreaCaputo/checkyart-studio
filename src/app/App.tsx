@@ -15,6 +15,7 @@ import { ExportModule } from '@/modules/export'
 import { PreviewModule } from '@/modules/preview'
 import { ToastProvider } from '@/ui/Toast'
 import { useLang } from '@/i18n'
+import { useThemeSync } from './theme'
 
 /**
  * Route map (query params are the contract between modules):
@@ -29,6 +30,7 @@ import { useLang } from '@/i18n'
  *   /toolbox/preview?set=ID        Preview Generator (?order=ID also accepted)
  */
 export function App() {
+  useThemeSync()
   // Remount the routed tree on a language switch, so memoised labels and module-level
   // formatters can never show the old language (the URL is kept by HashRouter).
   const lang = useLang()

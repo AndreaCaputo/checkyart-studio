@@ -24,7 +24,7 @@ export function FileCard({ file, onDownload }: { file: GeneratedFile; onDownload
   const zoom = Math.max(1, Math.min(4, Math.floor(112 / Math.max(w, h))))
   const isPreview = file.kind === 'preview'
   return (
-    <figure className={`rounded-2xl border bg-white p-3 flex flex-col gap-2 ${file.tooBig ? 'border-rose' : 'border-line'}`}>
+    <figure className={`rounded-2xl border bg-surface p-3 flex flex-col gap-2 ${file.tooBig ? 'border-rose' : 'border-line'}`}>
       <div className="flex items-end gap-2 rounded-xl p-2 min-h-32" style={checkerStyle}>
         {url && (
           isPreview ? (

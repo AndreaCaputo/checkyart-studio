@@ -157,7 +157,7 @@ export function BulkImportPanel({
 
         <ol className="grid gap-2">
           {list.map((p, i) => (
-            <li key={p.key} className="flex rounded-2xl border border-line bg-white p-2">
+            <li key={p.key} className="flex rounded-2xl border border-line bg-surface p-2">
               <PendingRow
                 p={p}
                 code={codes[i]}

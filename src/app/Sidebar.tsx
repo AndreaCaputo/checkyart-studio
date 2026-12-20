@@ -58,7 +58,7 @@ function SideLink({ item }: { item: NavItem }) {
 export function Sidebar() {
   const { t } = useT()
   return (
-    <aside className="hidden md:flex sticky top-0 h-dvh w-[72px] min-[1440px]:w-56 shrink-0 flex-col border-r border-line bg-white/70 backdrop-blur-md">
+    <aside className="hidden md:flex sticky top-0 h-dvh w-[72px] min-[1440px]:w-56 shrink-0 flex-col border-r border-line bg-surface/70 backdrop-blur-md">
       <div className="flex h-16 items-center justify-center min-[1440px]:justify-start min-[1440px]:px-5 shrink-0">
         <Logo />
       </div>
@@ -82,7 +82,7 @@ export function MobileTabBar() {
   const { t } = useT()
   return (
     <nav
-      className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-white/95 backdrop-blur-md border-t border-line pb-safe"
+      className="md:hidden fixed bottom-0 inset-x-0 z-30 bg-surface/95 backdrop-blur-md border-t border-line pb-safe"
       aria-label={t('app.nav.aria')}
     >
       <div className="grid grid-cols-6">

@@ -26,6 +26,54 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '2.3.0',
+    date: '2026-12-20',
+    it: {
+      headline: 'Scegli i colori dell’app: Lavanda, Menta, Pesca, Cielo o Notte (scuro)',
+      sections: [
+        {
+          title: 'Temi colore',
+          items: [
+            'Nuova sezione Aspetto in Settings: scegli il tema guardando un’anteprima dal vivo di ogni palette.',
+            'Cinque temi: Lavanda (quello di sempre), Menta, Pesca, Cielo e Notte, un tema scuro per lavorare di sera.',
+            'Il tema resta salvato sul dispositivo, si applica subito all’avvio senza lampi di colore ed è incluso nel backup.',
+            'Le urgenze restano riconoscibili in ogni tema: rosa per “in ritardo”, giallo per “scade oggi”, pesca per Rush.',
+            'Template, anteprime ed export non cambiano colore: quello che consegni ai clienti resta identico.',
+          ],
+        },
+        {
+          title: 'Leggibilità',
+          items: [
+            'Tutti i temi rispettano il contrasto minimo WCAG AA per i testi. Per riuscirci il viola di Lavanda è appena più scuro.',
+            'Etichette piccole, contatori nelle schede e badge sul colore principale sono più leggibili.',
+          ],
+        },
+      ],
+    },
+    en: {
+      headline: 'Choose the app’s colors: Lavender, Mint, Peach, Sky or Night (dark)',
+      sections: [
+        {
+          title: 'Color themes',
+          items: [
+            'New Appearance section in Settings: pick a theme from a live preview of each palette.',
+            'Five themes: Lavender (the usual one), Mint, Peach, Sky and Night, a dark theme for working in the evening.',
+            'The theme is saved on the device, applied at startup with no color flash, and included in the backup.',
+            'Urgency stays recognizable in every theme: rose for “overdue”, yellow for “due today”, peach for Rush.',
+            'Templates, previews and exports never change color: what you deliver to clients stays identical.',
+          ],
+        },
+        {
+          title: 'Readability',
+          items: [
+            'Every theme meets the WCAG AA minimum contrast for text. To get there, Lavender’s purple is slightly darker.',
+            'Small labels, tab counters and badges on the main color are easier to read.',
+          ],
+        },
+      ],
+    },
+  },
+  {
     version: '2.2.0',
     date: '2026-12-20',
     it: {

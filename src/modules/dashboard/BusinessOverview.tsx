@@ -41,7 +41,7 @@ function Segmented<T extends string>({
           aria-checked={value === o.value}
           onClick={() => onChange(o.value)}
           className={`rounded-full px-4 h-11 text-sm font-semibold transition-colors ${
-            value === o.value ? 'bg-white text-deep-purple shadow-sm' : 'text-ink-soft hover:text-ink'
+            value === o.value ? 'bg-surface text-deep-purple shadow-sm' : 'text-ink-soft hover:text-ink'
           }`}
         >
           {o.label}
@@ -143,7 +143,7 @@ export function BusinessOverview({
               type="date"
               value={custom.from ?? ''}
               onChange={(e) => setCustom((c) => ({ ...c, from: e.target.value || undefined }))}
-              className="h-11 rounded-xl border border-line bg-white px-3 text-sm text-ink"
+              className="h-11 rounded-xl border border-line bg-surface px-3 text-sm text-ink"
             />
           </label>
           <label className="grid gap-1 text-xs font-semibold text-ink-soft">
@@ -152,7 +152,7 @@ export function BusinessOverview({
               type="date"
               value={custom.to ?? ''}
               onChange={(e) => setCustom((c) => ({ ...c, to: e.target.value || undefined }))}
-              className="h-11 rounded-xl border border-line bg-white px-3 text-sm text-ink"
+              className="h-11 rounded-xl border border-line bg-surface px-3 text-sm text-ink"
             />
           </label>
           <p className="text-xs text-ink-soft pb-3">{t('dashboard.bo.customHint')}</p>

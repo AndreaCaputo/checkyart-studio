@@ -62,7 +62,7 @@ export function TemplatePickerModal({
                 type="button"
                 onClick={() => onPick(t)}
                 className={`w-full flex items-center gap-3 rounded-2xl border p-2.5 text-left transition-colors ${
-                  t.id === currentId ? 'border-deep-purple bg-lavender-light' : 'border-line bg-white hover:border-soft-purple'
+                  t.id === currentId ? 'border-deep-purple bg-lavender-light' : 'border-line bg-surface hover:border-soft-purple'
                 }`}
               >
                 <Thumb fileId={t.pngFileId} className="size-16" />
@@ -190,7 +190,7 @@ function CropTile({
       <div className="relative aspect-square rounded-2xl overflow-hidden border border-line" style={{ background: CHECKER_BG }}>
         {url && <img src={url} alt={cell.name} className="size-full object-contain" draggable={false} />}
         {cell.status === 'processing' && (
-          <span className="absolute inset-0 grid place-items-center bg-white/60">
+          <span className="absolute inset-0 grid place-items-center bg-surface/60">
             <Loader2 className="size-6 animate-spin text-deep-purple" />
           </span>
         )}
@@ -282,7 +282,7 @@ export function RecentSets() {
             <Link to={`/toolbox/export?set=${s.id}`} className="card flex flex-col gap-3 p-3 hover:border-soft-purple transition-colors min-h-11">
               <div className="flex -space-x-3">
                 {s.items.slice(0, 4).map((i) => (
-                  <span key={i.fileId} className="rounded-xl ring-2 ring-white" style={{ background: CHECKER_BG }}>
+                  <span key={i.fileId} className="rounded-xl ring-2 ring-surface" style={{ background: CHECKER_BG }}>
                     <Thumb fileId={i.fileId} className="size-12 !bg-transparent" />
                   </span>
                 ))}

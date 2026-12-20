@@ -25,7 +25,7 @@ export class PageErrorBoundary extends Component<{ children: ReactNode }, { erro
         <button
           type="button"
           onClick={() => window.location.reload()}
-          className="mt-4 h-11 rounded-full bg-deep-purple px-5 text-sm font-semibold text-white"
+          className="mt-4 h-11 rounded-full bg-deep-purple px-5 text-sm font-semibold text-on-accent"
         >
           {t('app.error.reload')}
         </button>

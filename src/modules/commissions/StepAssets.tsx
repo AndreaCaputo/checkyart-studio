@@ -70,12 +70,12 @@ export function StepAssets({ form, update }: StepProps) {
               aria-selected={mode === k}
               onClick={() => setMode(k)}
               className={`min-h-11 px-6 rounded-full text-sm font-bold uppercase tracking-wider transition-colors ${
-                mode === k ? 'bg-deep-purple text-white shadow' : 'text-ink-soft hover:text-deep-purple'
+                mode === k ? 'bg-deep-purple text-on-accent shadow' : 'text-ink-soft hover:text-deep-purple'
               }`}
             >
               {CATEGORY_KIND_LABEL[k]}
               {modeCount(k) > 0 && (
-                <span className={`ml-2 rounded-full px-2 py-0.5 text-xs ${mode === k ? 'bg-white/25' : 'bg-lavender text-deep-purple'}`}>
+                <span className={`ml-2 rounded-full px-2 py-0.5 text-xs ${mode === k ? 'bg-deep-purple-dark' : 'bg-lavender text-deep-purple'}`}>
                   {modeCount(k)}
                 </span>
               )}
@@ -162,7 +162,7 @@ function ServiceRow({
         onClick={onSelect}
         aria-pressed={selected}
         className={`w-full flex items-center gap-3 rounded-2xl border-2 p-2 pr-3 text-left transition-colors ${
-          selected ? 'border-deep-purple bg-lavender-light shadow-sm' : 'border-line bg-white hover:border-soft-purple'
+          selected ? 'border-deep-purple bg-lavender-light shadow-sm' : 'border-line bg-surface hover:border-soft-purple'
         }`}
       >
         <Thumb fileId={s.coverFileId} className="w-24 aspect-video shrink-0 rounded-xl" fit="cover" />
@@ -180,7 +180,7 @@ function ServiceRow({
           </span>
         </span>
         {count > 0 && (
-          <span className="grid place-items-center min-w-7 h-7 px-1.5 rounded-full bg-deep-purple text-white text-xs font-bold">{count}</span>
+          <span className="grid place-items-center min-w-7 h-7 px-1.5 rounded-full bg-deep-purple text-on-accent text-xs font-bold">{count}</span>
         )}
       </button>
     </li>
@@ -239,7 +239,7 @@ function ServiceAssets({ form, update, service, kind }: StepProps & { service: S
                 <div
                   key={a.id}
                   className={`relative rounded-2xl border-2 p-2 transition-all ${
-                    n ? 'border-deep-purple bg-lavender-light shadow-md' : 'border-line bg-white hover:border-soft-purple'
+                    n ? 'border-deep-purple bg-lavender-light shadow-md' : 'border-line bg-surface hover:border-soft-purple'
                   }`}
                 >
                   <button type="button" onClick={() => add(a)} className="block w-full text-left" aria-label={t('commissions.assets.add', { name: a.name })}>
@@ -250,7 +250,7 @@ function ServiceAssets({ form, update, service, kind }: StepProps & { service: S
                     </span>
                   </button>
                   {n > 0 && (
-                    <div className="mt-2 flex items-center justify-between rounded-full bg-white border border-line">
+                    <div className="mt-2 flex items-center justify-between rounded-full bg-surface border border-line">
                       <button type="button" aria-label={t('commissions.assets.removeOne', { name: a.name })} onClick={() => sub(a)} className="grid place-items-center size-10 rounded-full hover:bg-rose hover:text-rose-ink">
                         <Minus className="size-4" />
                       </button>
@@ -261,7 +261,7 @@ function ServiceAssets({ form, update, service, kind }: StepProps & { service: S
                     </div>
                   )}
                   {n > 0 && (
-                    <span className="absolute top-3 right-3 grid place-items-center size-7 rounded-full bg-deep-purple text-white">
+                    <span className="absolute top-3 right-3 grid place-items-center size-7 rounded-full bg-deep-purple text-on-accent">
                       <Check className="size-4" />
                     </span>
                   )}
@@ -306,12 +306,12 @@ function FreeLines({ form, update, service, compact }: StepProps & { service: Se
       >
         <Input value={name} onChange={(e) => setName(e.target.value)} placeholder={t('commissions.free.placeholder')} className="flex-1 min-w-48" aria-label={t('commissions.free.newAria')} />
         {!service && (
-          <select value={type} onChange={(e) => setType(e.target.value as 'emote' | 'badge')} className="h-11 rounded-xl border border-line bg-white px-3 text-sm" aria-label={t('commissions.free.type')}>
+          <select value={type} onChange={(e) => setType(e.target.value as 'emote' | 'badge')} className="h-11 rounded-xl border border-line bg-surface px-3 text-sm" aria-label={t('commissions.free.type')}>
             <option value="emote">{t('commissions.free.emote')}</option>
             <option value="badge">{t('commissions.free.badge')}</option>
           </select>
         )}
-        <button type="submit" className="inline-flex items-center gap-1.5 h-11 px-4 rounded-full bg-lavender text-deep-purple font-semibold text-sm hover:bg-soft-purple hover:text-white">
+        <button type="submit" className="inline-flex items-center gap-1.5 h-11 px-4 rounded-full bg-lavender text-deep-purple font-semibold text-sm hover:bg-deep-purple hover:text-on-accent">
           <Plus className="size-4" /> {t('common.add')}
         </button>
       </form>

@@ -43,7 +43,7 @@ export function Recap({
 
   return (
     <aside className="card overflow-hidden">
-      <div className="bg-gradient-to-br from-deep-purple to-soft-purple text-white px-5 py-4">
+      <div className="bg-gradient-to-br from-deep-purple to-deep-purple-dark text-on-accent px-5 py-4">
         <div className="flex items-center justify-between gap-2">
           <p className="text-[11px] font-bold uppercase tracking-[0.2em] opacity-80">{t('commissions.recap.title')}</p>
           <SaveState saving={saving} />

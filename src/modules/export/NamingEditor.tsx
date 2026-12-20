@@ -46,7 +46,7 @@ export function NamingEditor({ value, clientName, disabled = false }: { value: N
             key={tok}
             type="button"
             onClick={() => insert(tok)}
-            className="rounded-full border border-line bg-white px-3 h-11 text-xs font-semibold text-deep-purple hover:border-soft-purple"
+            className="rounded-full border border-line bg-surface px-3 h-11 text-xs font-semibold text-deep-purple hover:border-soft-purple"
             title={t('export.naming.insertTitle', { token: `{${tok}}`, target: focus === 'emote' ? t('export.naming.emotes') : t('export.naming.badges') })}
           >
             {`{${tok}}`} <span className="font-normal text-ink-soft">{t(`export.naming.token.${tok}` as TKey)}</span>

@@ -129,7 +129,7 @@ export function AdjustModal({
           <div className="relative aspect-square rounded-2xl overflow-hidden border border-line" style={{ background: CHECKER_BG }}>
             {url && <img src={url} alt="" className="size-full object-contain" />}
             {cell.status === 'processing' && (
-              <span className="absolute inset-0 grid place-items-center bg-white/50">
+              <span className="absolute inset-0 grid place-items-center bg-surface/50">
                 <Loader2 className="size-6 animate-spin text-deep-purple" />
               </span>
             )}

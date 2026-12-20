@@ -9,6 +9,7 @@ import { LanguageSection } from './LanguageSection'
 import { getLanguage } from '@/db/settings'
 import { setLang } from '@/i18n'
 import { ArtistProfileSection, PricingRulesSection } from './ProfileSettings'
+import { AppearanceSection } from './AppearanceSection'
 import { TemplatePresetsManager } from '@/modules/templates/TemplatePresetsManager'
 import { ExportFormatsManager } from '@/modules/export/ExportFormatsManager'
 import {
@@ -284,6 +285,7 @@ export function SettingsPage() {
     <>
       <PageHeader eyebrow={t('settings.page.eyebrow')} title={t('settings.page.title')} description={t('settings.page.description')} />
       <div className="grid lg:grid-cols-2 gap-4 items-start">
+        <AppearanceSection />
         <LanguageSection />
         <ArtistProfileSection />
         <PricingRulesSection />

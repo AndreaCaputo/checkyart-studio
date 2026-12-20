@@ -36,7 +36,7 @@ export function Modal({
         onClose()
       }}
       style={{ width: `min(${width}, calc(100vw - 1.5rem))` }}
-      className="card m-auto p-0 max-h-[calc(100dvh-2rem)] backdrop:bg-ink/30 backdrop:backdrop-blur-sm"
+      className="card m-auto p-0 max-h-[calc(100dvh-2rem)] backdrop:bg-scrim/30 backdrop:backdrop-blur-sm"
     >
       {open && (
         <div className="flex flex-col max-h-[calc(100dvh-2rem)]">

@@ -40,7 +40,7 @@ export function ConfirmDialog({
         e.preventDefault()
         if (!busy) onCancel()
       }}
-      className="card m-auto w-[min(32rem,calc(100vw-2rem))] p-0 backdrop:bg-ink/30 backdrop:backdrop-blur-sm"
+      className="card m-auto w-[min(32rem,calc(100vw-2rem))] p-0 backdrop:bg-scrim/30 backdrop:backdrop-blur-sm"
     >
       <div className="p-6">
         <h2 className="text-xl font-semibold mb-3">{title}</h2>

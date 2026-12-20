@@ -49,7 +49,7 @@ interface AutoMatch {
   candidates: number
 }
 
-const STEP = 'grid place-items-center size-8 rounded-full bg-deep-purple text-white text-sm font-bold shrink-0'
+const STEP = 'grid place-items-center size-8 rounded-full bg-deep-purple text-on-accent text-sm font-bold shrink-0'
 
 export function SlicerPage() {
   const { t: tr, tp } = useT()
