@@ -285,7 +285,7 @@ function ServiceAssets({ form, update, service, kind }: StepProps & { service: S
 function FreeLines({ form, update, service, compact }: StepProps & { service: Service | undefined; compact?: boolean }) {
   const { t } = useT()
   const [name, setName] = useState('')
-  const [type, setType] = useState<'emote' | 'badge'>(service?.assetType ?? 'emote')
+  const [type, setType] = useState<'emote' | 'badge'>('emote')
   const assetType = service?.assetType ?? type
   const lines = form.items.filter((i) => !i.catalogItemId && i.serviceId === service?.id)
   const add = () => {

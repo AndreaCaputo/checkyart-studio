@@ -159,7 +159,7 @@ export function Terms({ form, update }: StepProps) {
         <dl className="grid grid-cols-[1fr_auto] gap-y-1 text-sm">
           <dt>{t('commissions.terms.basePrice')} <span className="text-ink-soft">({tp('commissions.assetCount', form.items.length)})</span></dt>
           <dd className="tabular-nums text-right">{formatEUR(price.base)}</dd>
-          {price.commercial > 0 && (<><dt>{t('commissions.terms.commercialLine', { pct: price.commercialPct })}</dt><dd className="tabular-nums text-right">{formatEUR(price.commercial)}</dd></>)}
+          {price.commercial > 0 && (<><dt>{t('commissions.terms.commercialLine', { pct: price.commercialPct ?? '…' })}</dt><dd className="tabular-nums text-right">{formatEUR(price.commercial)}</dd></>)}
           {price.privacy > 0 && (<><dt>{t('commissions.privacyFeeNda')}</dt><dd className="tabular-nums text-right">{formatEUR(price.privacy)}</dd></>)}
           {price.rush > 0 && (<><dt>{t('commissions.terms.rushLine', { level: RUSH_LABEL[form.rush], pct: price.rushPct })}</dt><dd className="tabular-nums text-right">{formatEUR(price.rush)}</dd></>)}
           <dt className="font-semibold border-t border-line pt-1.5 mt-1">{t('commissions.terms.calculatedTotal')}</dt>

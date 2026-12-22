@@ -229,6 +229,7 @@ export function ServicesPage() {
 
 /** Literal classes (Tailwind must see them) that beat the input's default colors. */
 const STATUS_SELECT_TONE: Record<ServiceStatus, string> = {
+  waitlist: '!bg-sky !text-sky-ink',
   open: '!bg-mint !text-mint-ink',
   closed: '!bg-peach !text-peach-ink',
   draft: '!bg-butter !text-butter-ink',

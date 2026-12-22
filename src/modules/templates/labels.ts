@@ -7,6 +7,10 @@ export const ASSET_TYPE_OPTIONS = ['Custom Emotes', 'YCH Emotes', 'Sub Badges', 
 /** Template "asset type" text for an order cart (may mix emotes and badges / YCH and custom). */
 export function assetTypeForItems(items: Pick<OrderItem, 'assetType' | 'kind'>[]): string {
   if (!items.length) return 'Custom Emotes'
+  const type = items.every((i) => i.assetType === items[0].assetType) ? items[0].assetType : undefined
+  if (type === 'illustration') return 'Illustrations'
+  if (type === 'twitch') return 'Twitch Assets'
+  if (type === 'other') return 'Assets'
   const badges = items.filter((i) => i.assetType === 'badge').length
   if (badges === items.length) return 'Sub Badges'
   if (badges) return 'Emotes & Badges'

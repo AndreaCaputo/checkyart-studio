@@ -173,6 +173,7 @@ export function SidePanel({
 
 export const STATUS_TONE: Record<ServiceStatus, string> = {
   open: 'bg-mint text-mint-ink',
+  waitlist: 'bg-sky text-sky-ink',
   closed: 'bg-peach text-peach-ink',
   draft: 'bg-butter text-butter-ink',
   archived: 'bg-canvas text-ink-soft',

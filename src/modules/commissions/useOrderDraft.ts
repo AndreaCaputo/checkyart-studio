@@ -3,6 +3,7 @@ import { useNavigate } from 'react-router-dom'
 import { emptyOrderData, ordersRepo } from '@/db/repos'
 import { getPricingRules } from '@/db/settings'
 import { priceOrder } from '@/lib/pricing'
+import { hasMerch, selectionsFromLegacy, syncSelections } from '@/lib/serviceOptions'
 import type { Order, UUID } from '@/db/types'
 
 export type OrderForm = Pick<
@@ -16,6 +17,7 @@ export type OrderForm = Pick<
   | 'deadline'
   | 'rush'
   | 'commercial'
+  | 'serviceSelections'
   | 'privacy'
   | 'pricingRules'
   | 'priceOverride'
@@ -31,6 +33,7 @@ const FIELDS: (keyof OrderForm)[] = [
   'deadline',
   'rush',
   'commercial',
+  'serviceSelections',
   'privacy',
   'pricingRules',
   'priceOverride',
@@ -39,8 +42,20 @@ const FIELDS: (keyof OrderForm)[] = [
 /** What gets written: the form plus the final total, kept in sync for listings/stats. */
 const toRecord = (f: OrderForm) => ({ ...f, totalPrice: f.items.length ? priceOrder(f).total : f.priceOverride })
 
-function pick(o: Order): OrderForm {
-  return Object.fromEntries(FIELDS.map((k) => [k, o[k]])) as OrderForm
+export function pick(o: Order): OrderForm {
+  const f = Object.fromEntries(FIELDS.map((k) => [k, o[k]])) as OrderForm
+  // Orders made before 3.0: same total, editable with the new per-service choices.
+  return f.serviceSelections ? f : { ...f, serviceSelections: selectionsFromLegacy(o) }
+}
+
+/** Apply a patch and keep the per-service choices aligned with the cart. */
+export function applyPatch(f: OrderForm, patch: Partial<OrderForm>): OrderForm {
+  const next = { ...f, ...patch }
+  if (patch.items || patch.serviceSelections) {
+    next.serviceSelections = syncSelections(next.items, next.serviceSelections ?? [])
+    next.commercial = hasMerch(next.serviceSelections)
+  }
+  return next
 }
 
 /**
@@ -117,7 +132,7 @@ export function useOrderDraft(orderId: UUID | undefined, initialClientId?: UUID)
     (patch: Partial<OrderForm> | ((f: OrderForm) => Partial<OrderForm>)) => {
       setForm((prev) => {
         if (!prev) return prev
-        const next = { ...prev, ...(typeof patch === 'function' ? patch(prev) : patch) }
+        const next = applyPatch(prev, typeof patch === 'function' ? patch(prev) : patch)
         latest.current = next
         return next
       })

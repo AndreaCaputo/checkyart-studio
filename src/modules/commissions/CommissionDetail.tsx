@@ -303,7 +303,7 @@ function PriceBreakdownList({ order }: { order: import('@/db/types').Order }) {
   return (
     <dl className="grid gap-1.5 text-sm">
       {row(t('commissions.detail.base', { assets: tp('commissions.assetCount', order.items.length) }), p.base)}
-      {p.commercial > 0 && row(t('commissions.detail.commercialPct', { pct: p.commercialPct }), p.commercial)}
+      {p.commercial > 0 && row(t('commissions.detail.commercialPct', { pct: p.commercialPct ?? '…' }), p.commercial)}
       {p.privacy > 0 && row(t('commissions.privacyFeeNda'), p.privacy)}
       {p.rush > 0 && row(t('commissions.detail.rushPct', { pct: p.rushPct }), p.rush)}
       {p.overridden && row(t('commissions.priceComputed'), p.computed)}

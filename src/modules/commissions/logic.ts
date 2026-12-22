@@ -3,6 +3,8 @@ import type {
   AssetType,
   CatalogItem,
   CategoryKind,
+  ChosenAddon,
+  ChosenCustomization,
   ExportFormatPreset,
   Order,
   OrderItem,
@@ -11,6 +13,7 @@ import type {
 } from '@/db/types'
 import { PLATFORMS } from '@/db/types'
 import { uuid } from '@/db/records'
+import { itemChoicesKey, syncSelections } from '@/lib/serviceOptions'
 import { t } from '@/i18n'
 
 export const uid = uuid
@@ -94,6 +97,19 @@ const normalize = (items: OrderItem[]) => withDefaultTiers(renumberFreeItems(ite
 /** Add a line. Repeating the same design is allowed (Eating × 2). */
 export const addLine = (items: OrderItem[], line: OrderItem) => normalize([...items, line])
 
+/**
+ * Add a line of a service and make sure the order holds that service's choices
+ * (included packages, discounts, license) from its first asset on.
+ */
+export function addServiceLine(
+  o: Pick<Order, 'items' | 'serviceSelections'>,
+  line: OrderItem,
+  service: Service | undefined,
+): Pick<Order, 'items' | 'serviceSelections'> {
+  const items = addLine(o.items, line)
+  return { items, serviceSelections: syncSelections(items, o.serviceSelections ?? [], service ? [service] : []) }
+}
+
 /** Remove one unit of an asset from a service (the most recently added). */
 export function removeOne(items: OrderItem[], catalogItemId: string, serviceId: string | undefined): OrderItem[] {
   for (let i = items.length - 1; i >= 0; i--) {
@@ -122,6 +138,8 @@ export interface CartRow {
   ids: string[]
   unitPrice: number
   assetType: AssetType
+  addons: ChosenAddon[]
+  customizations: ChosenCustomization[]
 }
 
 export interface CartGroup {
@@ -146,7 +164,7 @@ export function groupCart(items: OrderItem[]): CartGroup[] {
     }
     g.subtotal += it.unitPrice
     g.count++
-    const rk = it.catalogItemId ? `a:${it.catalogItemId}` : `f:${it.id}`
+    const rk = it.catalogItemId ? `a:${it.catalogItemId}:${itemChoicesKey(it)}` : `f:${it.id}`
     const row = g.rows.find((r) => r.key === rk)
     if (row) {
       row.qty++
@@ -161,6 +179,8 @@ export function groupCart(items: OrderItem[]): CartGroup[] {
         ids: [it.id],
         unitPrice: it.unitPrice,
         assetType: it.assetType,
+        addons: it.addons ?? [],
+        customizations: it.customizations ?? [],
       })
     }
   }
@@ -180,7 +200,7 @@ export function moveItem<T>(list: T[], from: number, to: number): T[] {
 
 export interface PlatformOption {
   platform: Platform
-  formats: { assetType: AssetType; sizes: string; maxFileKB?: number }[]
+  formats: { assetType: ExportFormatPreset['assetType']; sizes: string; maxFileKB?: number }[]
 }
 
 /** Platforms that have an export format for at least one asset type in the cart. */
@@ -190,7 +210,7 @@ export function platformOptions(items: Pick<OrderItem, 'assetType'>[], specs: Ex
     platform,
     formats: types.flatMap((assetType) => {
       const s = specs.find((x) => x.platform === platform && x.assetType === assetType)
-      return s ? [{ assetType, sizes: s.sizes.map((z) => z.label).join(' / ') + ' px', maxFileKB: s.maxFileKB }] : []
+      return s ? [{ assetType: s.assetType, sizes: s.sizes.map((z) => z.label).join(' / ') + ' px', maxFileKB: s.maxFileKB }] : []
     }),
   })).filter((o) => o.formats.length > 0)
 }
@@ -219,7 +239,8 @@ export function validateOrder(
   if (!o.items.length) issues.push({ step: 'assets', message: t('commissions.validation.items') })
   if (o.items.some((i) => !i.name.trim())) issues.push({ step: 'assets', message: t('commissions.validation.itemName') })
   const platforms = options ? effectivePlatforms(o.platforms, options) : o.platforms
-  if (o.items.length && !platforms.length) issues.push({ step: 'platforms', message: t('commissions.validation.platform') })
+  // Illustrations and other types have no platform formats: nothing to choose there.
+  if (o.items.length && !platforms.length && (!options || options.length)) issues.push({ step: 'platforms', message: t('commissions.validation.platform') })
   if (o.privacy.option === 'other' && !o.privacy.notes.trim())
     issues.push({ step: 'terms', message: t('commissions.validation.privacy') })
   return issues

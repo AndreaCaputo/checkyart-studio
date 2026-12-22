@@ -4,7 +4,7 @@
  * Binaries live only in `files` and are referenced by id.
  */
 
-export const SCHEMA_VERSION = 3
+export const SCHEMA_VERSION = 4
 
 export type ISODate = string
 export type UUID = string
@@ -64,8 +64,17 @@ export interface ServiceCategory extends BaseRecord {
 export const SEED_CATEGORY_IDS = { ych: 'cat-ych', custom: 'cat-custom', badge: 'cat-badges' } as const
 
 /** What an asset becomes on export: drives platform formats and template labels. */
-export type AssetType = 'emote' | 'badge'
-export const ASSET_TYPE_LABEL: Record<AssetType, string> = { emote: 'Emotes', badge: 'Badges' }
+export type AssetType = 'emote' | 'badge' | 'illustration' | 'twitch' | 'other'
+export const ASSET_TYPES: AssetType[] = ['emote', 'badge', 'illustration', 'twitch', 'other']
+export const ASSET_TYPE_LABEL: Record<AssetType, string> = {
+  emote: 'Emotes',
+  badge: 'Badges',
+  illustration: 'Illustrations',
+  twitch: 'Twitch assets',
+  other: 'Other',
+}
+/** The slicer/exporter only knows two shapes: everything that is not a badge is cut like an emote. */
+export const sliceTypeOf = (t: AssetType): 'emote' | 'badge' => (t === 'badge' ? 'badge' : 'emote')
 
 /** v1/v2 single category; kept for migration, old backups and default prefixes. */
 export type Category = 'ych' | 'custom' | 'badge'
@@ -90,12 +99,85 @@ export interface CatalogItem extends BaseRecord {
   category?: Category
 }
 
-export type ServiceStatus = 'open' | 'closed' | 'draft' | 'archived'
+export type ServiceStatus = 'open' | 'waitlist' | 'closed' | 'draft' | 'archived'
 export const SERVICE_STATUS_LABEL: Record<ServiceStatus, string> = {
   open: 'Open',
+  waitlist: 'Waitlist',
   closed: 'Closed',
   draft: 'Draft',
   archived: 'Archived',
+}
+
+/* ---------- Service options (3.0). All optional: a 2.x service is valid as it is. ---------- */
+
+export type DeliveryTime = '1w' | '2w' | '1m' | '2m' | '3m' | '4m' | '5m' | '6m'
+export const DELIVERY_TIMES: DeliveryTime[] = ['1w', '2w', '1m', '2m', '3m', '4m', '5m', '6m']
+
+/** "From N assets of this service, take X% (or X euro) off its assets." The best reached tier applies. */
+export interface QuantityDiscount {
+  id: UUID
+  minQty: number
+  type: 'pct' | 'amount'
+  value: number
+}
+
+/** One purchasable extra. Empty `assetIds` = it belongs to the whole service, not to a design. */
+export interface AddonOption {
+  id: UUID
+  name: string
+  subtitle: string
+  price: number
+  assetIds: UUID[]
+}
+
+export interface AddonGroup {
+  id: UUID
+  title: string
+  subtitle: string
+  /** single = the client picks at most one option of the group; multiple = any number. */
+  choice: 'single' | 'multiple'
+  options: AddonOption[]
+}
+
+/** A free change to the original design, e.g. "Hat color change (max. 3 colors)". */
+export interface Customizable {
+  id: UUID
+  name: string
+  note: string
+  maxColors?: number
+  assetIds: UUID[]
+}
+
+export interface PackageFile {
+  id: UUID
+  name: string
+  fileId: UUID
+}
+
+/** Deliverable: a ready-made group of files handed over with the commission (often free). */
+export interface ServicePackage {
+  id: UUID
+  name: string
+  description: string
+  price: number // 0 = free
+  /** Selected automatically when the service enters a commission. */
+  included: boolean
+  files: PackageFile[]
+}
+
+export type LicenseKey = 'personal' | 'content' | 'merch'
+export const LICENSE_KEYS: LicenseKey[] = ['personal', 'content', 'merch']
+export const LICENSE_LABEL: Record<LicenseKey, string> = {
+  personal: 'Personal',
+  content: 'Commercial Content',
+  merch: 'Commercial Merchandising',
+}
+
+export interface ServiceLicense {
+  key: LicenseKey
+  enabled: boolean
+  /** Surcharge on this service's subtotal; 100 = +100%. */
+  pct: number
 }
 
 /** A sellable service / collection, e.g. "Summer YCH", grouping assets. */
@@ -104,7 +186,7 @@ export interface Service extends BaseRecord {
   categoryId: UUID
   name: string
   description: string
-  price?: number // price per asset
+  price?: number // "From" price: price of one asset
   assetType: AssetType
   /** Asset code prefix inherited by new assets of this service, e.g. "YSU". */
   prefix: string
@@ -115,6 +197,15 @@ export interface Service extends BaseRecord {
   sortOrder: number
   /** Max concurrent commissions; undefined = unlimited. */
   slots?: number
+  /** What an open service shows by itself while all slots are taken (default: waitlist). */
+  whenFull?: 'waitlist' | 'closed'
+  deliveryTime?: DeliveryTime
+  quantityDiscounts?: QuantityDiscount[]
+  addonGroups?: AddonGroup[]
+  customizables?: Customizable[]
+  packages?: ServicePackage[]
+  /** Missing = defaults, see `licensesOf` in lib/serviceOptions. */
+  licenses?: ServiceLicense[]
   /** @deprecated v1/v2 field. */
   category?: Category
 }
@@ -154,6 +245,8 @@ export const ORDER_STATUS_LABEL: Record<OrderStatus, string> = {
 export const ACTIVE_STATUSES: OrderStatus[] = ['in_progress', 'ready_for_review']
 export const PENDING_STATUSES: OrderStatus[] = ['draft', 'pending']
 export const COMPLETED_STATUSES: OrderStatus[] = ['completed', 'delivered']
+/** Nothing left to do: these commissions no longer protect a service from deletion. */
+export const FINISHED_STATUSES: OrderStatus[] = [...COMPLETED_STATUSES, 'archived']
 
 export type Platform = 'twitch' | 'discord' | 'youtube'
 export const PLATFORMS: Platform[] = ['twitch', 'discord', 'youtube']
@@ -163,7 +256,41 @@ export const PLATFORM_LABEL: Record<Platform, string> = {
   youtube: 'YouTube',
 }
 
-/** One requested asset inside an order (YCH design, custom expression, or badge tier). */
+/** An add-on the client bought (snapshot: later service edits never change it). */
+export interface ChosenAddon {
+  groupId: UUID
+  optionId: UUID
+  name: string
+  price: number
+  qty: number
+}
+
+/** What the client chose for one customizable of one asset. */
+export interface ChosenCustomization {
+  customizableId: UUID
+  name: string
+  value: string
+  colors: string[] // #RRGGBB
+}
+
+/** A deliverable attached to the commission (snapshot of the file list). */
+export interface ChosenPackage {
+  packageId: UUID
+  name: string
+  price: number
+  files: PackageFile[]
+}
+
+/** Choices that concern one service of the cart as a whole. */
+export interface ServiceSelection {
+  /** Absent for lines without a service. */
+  serviceId?: UUID
+  license: { key: LicenseKey; pct: number }
+  discounts: QuantityDiscount[]
+  addons: ChosenAddon[]
+  packages: ChosenPackage[]
+}
+
 /** One requested asset inside an order: a cart line, snapshotted at order time. */
 export interface OrderItem {
   id: UUID
@@ -182,6 +309,9 @@ export interface OrderItem {
   kind: CategoryKind
   /** Agreed price of this line at order time (snapshot). */
   unitPrice: number
+  /** Add-ons and free customizations of this asset (3.0). */
+  addons?: ChosenAddon[]
+  customizations?: ChosenCustomization[]
 }
 
 export type RushLevel = 'standard' | 'week' | 'express'
@@ -235,7 +365,13 @@ export interface Order extends BaseRecord {
   generatedFileIds: UUID[]
   deadline?: Deadline
   rush: RushLevel
+  /**
+   * Any line has a Commercial Merchandising license. Drives the price only on orders
+   * without `serviceSelections` (made before 3.0).
+   */
   commercial: boolean
+  /** One entry per service in the cart. Missing on orders made before 3.0. */
+  serviceSelections?: ServiceSelection[]
   privacy: { option: PrivacyOption; notes: string }
   /** Rules snapshot used to price this order. */
   pricingRules: PricingRules
@@ -266,6 +402,8 @@ export interface TemplateCell {
   rect: Rect // drawable white cell, canvas px
   labelRect: Rect // label area ABOVE the cell (never inside the crop)
   baseImageFileId?: UUID // YCH base pose shown inside the cell
+  /** Client's choices for this asset ("Hat: cap · #FFAA00"), printed under the name. */
+  note?: string
 }
 
 export interface TemplateSettings {
@@ -321,7 +459,7 @@ export interface Preset extends BaseRecord {
   data: TemplateSettings | ExportFormatPreset
 }
 
-export type FileKind = 'catalog' | 'reference' | 'template' | 'slice' | 'export' | 'preview' | 'other'
+export type FileKind = 'catalog' | 'reference' | 'package' | 'template' | 'slice' | 'export' | 'preview' | 'other'
 
 export interface StoredFile extends BaseRecord {
   kind: FileKind

@@ -19,6 +19,7 @@ export const it = {
   'data.codes.recodeClash': 'Non posso rinominare gli asset: questi codici esistono già ({codes}). Scegli un altro prefisso.',
   // db/repos
   'data.repos.clientHasOrders': 'Il cliente ha commissioni collegate: archivialo oppure elimina anche le commissioni.',
+  'data.repos.serviceHasOpenOrders': 'Il servizio è usato da commissioni non ancora completate: archivialo invece di eliminarlo.',
   'data.repos.categoryHasServices': 'La categoria contiene servizi: spostali o archiviala.',
   'data.repos.noFreePrefix': 'Nessun prefisso libero disponibile.',
   'data.repos.serviceNotFound': 'Servizio non trovato.',
@@ -68,6 +69,7 @@ export const en: Record<keyof typeof it, string> = {
   'data.codes.prefixClash': 'The prefix {prefix} is already used by the service "{name}".',
   'data.codes.recodeClash': 'Can’t rename the assets: these codes already exist ({codes}). Pick another prefix.',
   'data.repos.clientHasOrders': 'The client has linked commissions: archive them, or delete the commissions too.',
+  'data.repos.serviceHasOpenOrders': 'The service is used by commissions that are not completed yet: archive it instead of deleting it.',
   'data.repos.categoryHasServices': 'The category contains services: move them or archive the category.',
   'data.repos.noFreePrefix': 'No free prefix available.',
   'data.repos.serviceNotFound': 'Service not found.',

@@ -3,17 +3,39 @@ import { t } from '@/i18n'
 import { validatePrefix } from '@/db/codes'
 import { applyPrefixRecode, RecodeCollisionError } from '@/db/recode'
 import { deleteFiles, saveFile } from '@/db/files'
-import { catalogRepo, isFileReferenced, servicesRepo, type NewServiceData } from '@/db/repos'
-import type { UUID } from '@/db/types'
+import { catalogRepo, deleteIfUnreferenced, isFileReferenced, servicesRepo, type NewServiceData } from '@/db/repos'
+import type { Service, UUID } from '@/db/types'
+import { remapOptionAssets } from '@/lib/serviceOptions'
 
-export type LinkedInput = { existingId: UUID } | { newAsset: { name: string; file?: Blob & { name?: string } } }
+type NamedBlob = Blob & { name?: string }
+
+/** `key` is what add-ons and customizations of a not-yet-created design point at. */
+export type LinkedInput = { existingId: UUID } | { newAsset: { key?: string; name: string; file?: NamedBlob } }
+
+export interface PackageFileInput {
+  id: UUID
+  name: string
+  /** Already stored file, or a new upload in `file`. */
+  fileId?: UUID
+  file?: NamedBlob
+}
+export interface PackageInput {
+  id: UUID
+  name: string
+  description: string
+  price: number
+  included: boolean
+  files: PackageFileInput[]
+}
 
 export interface ServiceSaveInput {
   /** Existing service id (edit) or undefined (create). */
   serviceId?: UUID
-  data: Omit<NewServiceData, 'catalogItemIds' | 'coverFileId'>
+  data: Omit<NewServiceData, 'catalogItemIds' | 'coverFileId' | 'packages'>
   /** Ordered list shown in the form. */
   linked: LinkedInput[]
+  /** Deliverables; undefined = leave them as they are. */
+  packages?: PackageInput[]
   cover: { file?: Blob & { name?: string }; removed?: boolean }
 }
 
@@ -29,6 +51,7 @@ export async function saveServiceWithDesigns(input: ServiceSaveInput): Promise<{
     const err = await validatePrefix(input.data.prefix, { serviceId: current?.id })
     if (err) throw new Error(err)
   }
+  const { addonGroups, customizables, ...plain } = input.data
   const oldCover = current?.coverFileId
   let coverFileId = input.cover.removed ? undefined : oldCover
   if (input.cover.file) coverFileId = await saveFile(input.cover.file, 'catalog', input.cover.file.name ?? 'cover')
@@ -47,17 +70,19 @@ export async function saveServiceWithDesigns(input: ServiceSaveInput): Promise<{
   }
   let sid: UUID
   if (current) {
-    await servicesRepo.update(current.id, { ...input.data, coverFileId, catalogItemIds: existingIds })
+    await servicesRepo.update(current.id, { ...plain, coverFileId, catalogItemIds: existingIds })
     sid = current.id
   } else {
-    sid = (await servicesRepo.create({ ...input.data, coverFileId, catalogItemIds: existingIds })).id
+    sid = (await servicesRepo.create({ ...plain, coverFileId, catalogItemIds: existingIds })).id
   }
 
   const created: UUID[] = []
   const finalIds: UUID[] = []
+  const idOf = new Map<string, UUID>()
   for (const e of input.linked) {
     if ('existingId' in e) {
       finalIds.push(e.existingId)
+      idOf.set(e.existingId, e.existingId)
       continue
     }
     const f = e.newAsset.file
@@ -68,8 +93,29 @@ export async function saveServiceWithDesigns(input: ServiceSaveInput): Promise<{
     )
     created.push(a.id)
     finalIds.push(a.id)
+    if (e.newAsset.key) idOf.set(e.newAsset.key, a.id)
   }
-  await servicesRepo.update(sid, { catalogItemIds: finalIds })
+  // Options are written last: they may point at designs that got their id just now.
+  const packages: Service['packages'] = input.packages && []
+  for (const p of input.packages ?? []) {
+    const files = []
+    for (const f of p.files) {
+      const fileId = f.fileId ?? (f.file && (await saveFile(f.file, 'package', f.name)))
+      if (fileId) files.push({ id: f.id, name: f.name, fileId })
+    }
+    packages!.push({ ...p, files })
+  }
+  await servicesRepo.update(sid, {
+    catalogItemIds: finalIds,
+    ...('addonGroups' in input.data || 'customizables' in input.data
+      ? remapOptionAssets({ addonGroups, customizables }, (id) => idOf.get(id))
+      : {}),
+    ...(packages ? { packages } : {}),
+  })
+  if (packages) {
+    const kept = new Set(packages.flatMap((p) => p.files.map((f) => f.fileId)))
+    for (const f of (current?.packages ?? []).flatMap((p) => p.files)) if (!kept.has(f.fileId)) await deleteIfUnreferenced(f.fileId)
+  }
   if (oldCover && oldCover !== coverFileId && !(await isFileReferenced(oldCover))) await deleteFiles([oldCover])
   return { id: sid, created, recoded }
 }

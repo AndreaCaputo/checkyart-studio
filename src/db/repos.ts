@@ -11,6 +11,7 @@ import { deleteFiles } from './files'
 import {
   DEFAULT_CODE_PREFIXES,
   DEFAULT_PRICING_RULES,
+  FINISHED_STATUSES,
   type BaseRecord,
   type CatalogItem,
   type Client,
@@ -35,20 +36,29 @@ type Patch<T extends BaseRecord> = Partial<Omit<T, keyof BaseRecord>>
 
 /* ---------------- File references ---------------- */
 
+const packageFileIds = (list: { files: { fileId: UUID }[] }[] | undefined): UUID[] => (list ?? []).flatMap((p) => p.files.map((f) => f.fileId))
+const orderPackageFileIds = (o: Pick<Order, 'serviceSelections'>): UUID[] =>
+  (o.serviceSelections ?? []).flatMap((x) => packageFileIds(x.packages))
+
 /** True when any record still points at this file (so it must not be deleted). */
 export async function isFileReferenced(fileId: UUID, ignore: { catalogItemId?: UUID; serviceId?: UUID } = {}) {
   if (await db.catalogItems.filter((i) => i.imageFileId === fileId && i.id !== ignore.catalogItemId).count()) return true
   if (await db.services.filter((s) => s.coverFileId === fileId && s.id !== ignore.serviceId).count()) return true
   if (await db.templates.filter((t) => t.pngFileId === fileId || t.cells.some((c) => c.baseImageFileId === fileId)).count())
     return true
-  if (await db.orders.filter((o) => o.referenceFileIds.includes(fileId) || o.generatedFileIds.includes(fileId)).count())
+  if (await db.services.filter((s) => s.id !== ignore.serviceId && packageFileIds(s.packages).includes(fileId)).count()) return true
+  if (
+    await db.orders
+      .filter((o) => o.referenceFileIds.includes(fileId) || o.generatedFileIds.includes(fileId) || orderPackageFileIds(o).includes(fileId))
+      .count()
+  )
     return true
   if (await db.sliceSets.filter((x) => x.sourceFileId === fileId || x.items.some((i) => i.fileId === fileId)).count())
     return true
   return false
 }
 
-async function deleteIfUnreferenced(fileId: UUID | undefined, ignore: { catalogItemId?: UUID; serviceId?: UUID } = {}) {
+export async function deleteIfUnreferenced(fileId: UUID | undefined, ignore: { catalogItemId?: UUID; serviceId?: UUID } = {}) {
   if (fileId && !(await isFileReferenced(fileId, ignore))) await deleteFiles([fileId])
 }
 
@@ -88,7 +98,7 @@ export const clientsRepo = {
       await db.palettes.where('clientId').equals(id).delete()
       await db.clients.delete(id)
     })
-    for (const o of orders) for (const f of o.referenceFileIds) await deleteIfUnreferenced(f)
+    for (const o of orders) for (const f of [...o.referenceFileIds, ...orderPackageFileIds(o)]) await deleteIfUnreferenced(f)
   },
   update: (id: UUID, patch: Patch<Client>) => db.clients.update(id, touch(patch)),
   setArchived: (id: UUID, archived: boolean) => db.clients.update(id, touch({ archived })),
@@ -210,7 +220,24 @@ export const catalogRepo = {
 /* ---------------- Services ---------------- */
 
 export type NewServiceData = Pick<Service, 'name' | 'categoryId' | 'assetType' | 'prefix'> &
-  Partial<Pick<Service, 'description' | 'price' | 'catalogItemIds' | 'coverFileId' | 'status' | 'slots'>>
+  Partial<
+    Pick<
+      Service,
+      | 'description'
+      | 'price'
+      | 'catalogItemIds'
+      | 'coverFileId'
+      | 'status'
+      | 'slots'
+      | 'whenFull'
+      | 'deliveryTime'
+      | 'quantityDiscounts'
+      | 'addonGroups'
+      | 'customizables'
+      | 'packages'
+      | 'licenses'
+    >
+  >
 
 /** First free variant of a prefix (YSU → YSUB, YSUC…) for duplicates. */
 async function freePrefix(base: string): Promise<string> {
@@ -279,15 +306,33 @@ export const servicesRepo = {
       catalogItemIds: [...s.catalogItemIds],
       coverFileId: s.coverFileId,
       slots: s.slots,
+      whenFull: s.whenFull,
+      deliveryTime: s.deliveryTime,
+      quantityDiscounts: s.quantityDiscounts,
+      addonGroups: s.addonGroups,
+      customizables: s.customizables,
+      packages: s.packages, // files are shared, and kept while either service uses them
+      licenses: s.licenses,
       status: 'draft',
     })
   },
-  /** Permanently delete. Assets stay in the catalog; orders keep their snapshot. */
+  /** Commissions still being worked on (drafts included) that use this service. */
+  openOrders: (id: UUID) =>
+    db.orders.filter((o) => !FINISHED_STATUSES.includes(o.status) && o.items.some((i) => i.serviceId === id)).toArray(),
+  /**
+   * Permanently delete. Refused while an unfinished commission uses the service (archive it
+   * instead). Assets stay in the catalog; finished orders keep their snapshot.
+   */
   async remove(id: UUID) {
-    const s = await db.services.get(id)
+    const s = await db.transaction('rw', [db.services, db.orders], async () => {
+      const cur = await db.services.get(id)
+      if (!cur) return undefined
+      if ((await servicesRepo.openOrders(id)).length) throw new Error(t('data.repos.serviceHasOpenOrders'))
+      await db.services.delete(id)
+      return cur
+    })
     if (!s) return
-    await db.services.delete(id)
-    await deleteIfUnreferenced(s.coverFileId)
+    for (const f of [s.coverFileId, ...packageFileIds(s.packages)]) await deleteIfUnreferenced(f)
   },
 }
 
@@ -300,6 +345,7 @@ export function emptyOrderData(clientId: UUID, pricingRules: PricingRules = DEFA
     items: [],
     rush: 'standard',
     commercial: false,
+    serviceSelections: [],
     privacy: { option: 'public', notes: '' },
     pricingRules,
     platforms: ['twitch'],
@@ -339,8 +385,10 @@ export const ordersRepo = {
   async deleteDraft(id: UUID) {
     const o = await db.orders.get(id)
     if (!o || o.status !== 'draft') throw new Error(t('data.repos.onlyDraftsDeletable'))
-    await deleteFiles(o.referenceFileIds)
     await db.orders.delete(id)
+    await deleteFiles(o.referenceFileIds)
+    // Package files belong to the service: removed only if it dropped them in the meantime.
+    for (const f of orderPackageFileIds(o)) await deleteIfUnreferenced(f)
   },
 }
 

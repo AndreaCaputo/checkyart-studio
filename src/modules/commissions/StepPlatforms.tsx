@@ -1,7 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { Check } from 'lucide-react'
 import { useT } from '@/i18n'
-import { ASSET_TYPE_LABEL, PLATFORM_LABEL } from '@/db/types'
+import { PLATFORM_LABEL } from '@/db/types'
 import { getExportSpecs, assetTypeLabel } from '@/modules/export/platformSpecs'
 import { platformOptions, togglePlatform } from './logic'
 import type { StepProps } from './wizardTypes'
@@ -51,7 +51,7 @@ export function StepPlatforms({ form, update }: StepProps) {
                     </li>
                   ))}
                 </ul>
-                <span className="sr-only">{o.formats.map((f) => ASSET_TYPE_LABEL[f.assetType]).join(', ')}</span>
+                <span className="sr-only">{o.formats.map((f) => assetTypeLabel(o.platform, f.assetType)).join(', ')}</span>
               </button>
             )
           })}

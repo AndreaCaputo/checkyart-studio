@@ -4,8 +4,12 @@ import { SCHEMA_VERSION, type StoredFile } from './types'
 import { migrateTablesToV3, type Tables } from './migrate'
 
 export const BACKUP_FORMAT = 'checkyart-backup'
-/** v2 = app 2.0 data model (schema v3). v1 backups are migrated on import. */
-export const BACKUP_FORMAT_VERSION = 2
+/**
+ * v2 = app 2.0 data model (schema v3). v1 backups are migrated on import.
+ * v3 = app 3.0 (schema v4): only optional fields were added, so v2 files import as they are;
+ * the bump makes 2.x apps refuse a file they would not fully understand.
+ */
+export const BACKUP_FORMAT_VERSION = 3
 export const APP_VERSION = '2.5.0'
 
 export interface BackupFileEntry extends Omit<StoredFile, 'blob'> {

@@ -1,5 +1,5 @@
 /** Pure helpers that turn templates/orders into slicer cells and slice-set items. */
-import type { Order, SliceItem, Template, UUID } from '@/db/types'
+import { sliceTypeOf, type Order, type SliceItem, type Template, type UUID } from '@/db/types'
 import { DEFAULT_DETECT, parseHex, scaleRect, type DetectMode, type DetectOptions, type GridSpec, type RGB, type Rect } from './core'
 import type { CellResult } from './pipeline'
 
@@ -118,7 +118,7 @@ export function detectOptions(s: SlicerSettings, template?: Template): DetectOpt
 /** Per-cell type: the order line's own type when known (a cart can mix emotes and badges). */
 export function cellAssetType(itemId: UUID | undefined, template?: Template, order?: Order): 'emote' | 'badge' {
   const line = itemId ? order?.items.find((i) => i.id === itemId) : undefined
-  return line?.assetType ?? resolveAssetType(template, order)
+  return line ? sliceTypeOf(line.assetType) : resolveAssetType(template, order)
 }
 
 /** Cells that will be exported: included, processed and not empty. */
