@@ -8,13 +8,15 @@ import { ordersRepo } from '@/db/repos'
 import { saveFile } from '@/db/files'
 import { PLATFORMS, PLATFORM_LABEL, type Platform, type SliceSet } from '@/db/types'
 import { downloadBlob, formatBytes, formatDate } from '@/lib/download'
+import { packageEntries } from '@/lib/packageZip'
+import { orderPackages, packageFileCount } from '@/lib/serviceOptions'
 import { Button } from '@/ui/Button'
 import { Checkbox } from '@/ui/Field'
 import { EmptyState, StatusPill, Tag, Thumb } from '@/ui/misc'
 import { PageHeader } from '@/ui/PageHeader'
 import { useToast } from '@/ui/Toast'
 import { assetTypeLabel, getExportSpecs } from './platformSpecs'
-import { planExport, summarize, zipFileName } from './exportPlan'
+import { extrasRoot, planExport, summarize, zipFileName } from './exportPlan'
 import { useNaming } from './namingSettings'
 import { NamingEditor } from './NamingEditor'
 import { buildZip, generateFiles, type GeneratedFile } from './render'
@@ -126,8 +128,15 @@ function ExportWorkspace({ setId }: { setId: string }) {
   )
   const summary = useMemo(() => (set && specs ? summarize(set.items, platforms, specs) : []), [set, specs, platforms])
 
+  const packages = order ? orderPackages(order) : []
+  const extraPaths = set ? packageEntries(packages, extrasRoot(set.clientName)).map((e) => e.path) : []
+
   // Any change in what would be generated invalidates the previous results.
-  const planSignature = plan.map((p) => p.zipPath + p.size.label).join('|')
+  // A string on purpose: the order object is new after every save, its content may not be.
+  const planSignature = [
+    ...plan.map((p) => p.zipPath + p.size.label),
+    ...packages.map((p) => JSON.stringify([p.name, p.files.map((f) => [f.fileId, f.name])])),
+  ].join('|')
   const sigRef = useRef(planSignature)
   sigRef.current = planSignature
   useEffect(() => {
@@ -171,7 +180,9 @@ function ExportWorkspace({ setId }: { setId: string }) {
       if (sigRef.current !== startSig) return toast(t('export.toast.settingsChanged'), 'error')
       setResults(files)
       setProgress({ done: plan.length, total: plan.length, label: t('export.progress.zip') })
-      const blob = await buildZip(files)
+      const { blob, missing } = await buildZip(files, { packages, root: extrasRoot(s.clientName) })
+      if (sigRef.current !== startSig) return toast(t('export.toast.settingsChanged'), 'error')
+      if (missing.length) toast(t('export.toast.packageMissing', { files: missing.join(', ') }), 'error')
       const name = zipFileName(s.clientName)
       const fileId = await saveFile(blob, 'export', name)
       if (s.orderId) await ordersRepo.addGeneratedFiles(s.orderId, [fileId])
@@ -292,6 +303,23 @@ function ExportWorkspace({ setId }: { setId: string }) {
             </p>
           </section>
 
+          {packages.length > 0 && (
+            <section className="card p-5 grid gap-3">
+              <h2 className="font-display text-lg font-semibold">{t('export.packages.title')}</h2>
+              <ul className="grid gap-2">
+                {packages.map((p, i) => (
+                  <li key={`${p.packageId}:${i}`} className="flex items-baseline justify-between gap-3 rounded-2xl bg-canvas p-3">
+                    <span className="min-w-0 break-words font-semibold">{p.name}</span>
+                    <span className="shrink-0 text-sm font-semibold text-deep-purple tabular-nums">
+                      {tp('export.summary.fileCount', packageFileCount([p]))}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <p className="text-xs text-ink-soft">{t('export.packages.hint')}</p>
+            </section>
+          )}
+
           <section className="card p-5 grid gap-3">
             <div className="flex items-center justify-between gap-2">
               <h2 className="font-display text-lg font-semibold">{t('export.naming.title')}</h2>
@@ -334,6 +362,11 @@ function ExportWorkspace({ setId }: { setId: string }) {
                 {plan.map((p) => (
                   <li key={p.key} className="break-all">
                     {p.zipPath}
+                  </li>
+                ))}
+                {extraPaths.map((path) => (
+                  <li key={path} className="break-all">
+                    {path}
                   </li>
                 ))}
               </ul>

@@ -26,6 +26,90 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '3.0.0',
+    date: '2026-12-22',
+    it: {
+      headline: 'Servizi completi in stile VGen, collegati a commissioni, template e consegna',
+      sections: [
+        {
+          title: 'Catalog',
+          items: [
+            'Clicca sulla riga di un servizio per aprirlo: il tasto Edit non c’è più.',
+            'La lista mostra il prezzo base come “From €10.00” e il nuovo stato Waitlist.',
+            'Un servizio usato da commissioni non completate non si può eliminare: puoi archiviarlo, e le commissioni restano intatte.',
+          ],
+        },
+        {
+          title: 'Nuovo editor dei servizi',
+          items: [
+            'Schermata ampia a due colonne: a sinistra il servizio in 6 passi, a destra folder, stato, slot e tempi di consegna.',
+            'Slot automatici: quando sono tutti occupati il servizio passa da solo a Waitlist o Closed, e torna Open quando completi una commissione.',
+            'Nuovi tipi di asset: Illustrations, Twitch assets e Other.',
+            'Bundle e sconti quantità, con il prezzo calcolato per ogni numero di asset.',
+            '“Add new asset inline” ora chiede immagine e nome, e collega davvero l’asset.',
+          ],
+        },
+        {
+          title: 'Add-ons, Customizables, Deliverables e licenze',
+          items: [
+            'Add-ons a pagamento e Customizables gratuite si gestiscono toccando le icone dei design.',
+            'Deliverables: gruppi di file già pronti (es. FREE Badges), gratis o a pagamento, scaricabili come ZIP.',
+            'Licenze Personal, Commercial Content e Commercial Merchandising, da attivare per servizio con il loro sovrapprezzo.',
+          ],
+        },
+        {
+          title: 'Commissioni e Toolbox',
+          items: [
+            'Nel passo 2 inserisci quello che il cliente ha scelto: add-ons e personalizzazioni per ogni asset, e i pacchetti da allegare.',
+            'Prezzo dettagliato per sconti, add-ons, pacchetti e licenze. Le commissioni già salvate mantengono lo stesso totale.',
+            'Il template per iPad riporta le scelte del cliente sopra ogni cella.',
+            'Lo ZIP di consegna include i pacchetti scelti, nella cartella Extras.',
+          ],
+        },
+      ],
+    },
+    en: {
+      headline: 'Complete VGen-style services, connected to commissions, templates and delivery',
+      sections: [
+        {
+          title: 'Catalog',
+          items: [
+            'Click a service row to open it: the Edit button is gone.',
+            'The list shows the base price as “From €10.00” and the new Waitlist status.',
+            'A service used by unfinished commissions cannot be deleted: you can archive it, and the commissions stay as they are.',
+          ],
+        },
+        {
+          title: 'New service editor',
+          items: [
+            'Wide two-column screen: the service in 6 steps on the left; folder, status, slots and delivery time on the right.',
+            'Automatic slots: when all are taken the service becomes Waitlist or Closed by itself, and goes back to Open when you complete a commission.',
+            'New asset types: Illustrations, Twitch assets and Other.',
+            'Bundles and quantity discounts, with the price worked out for each number of assets.',
+            '“Add new asset inline” now asks for image and name, and really links the asset.',
+          ],
+        },
+        {
+          title: 'Add-ons, Customizables, Deliverables and licenses',
+          items: [
+            'Paid Add-ons and free Customizables are managed by tapping the design icons.',
+            'Deliverables: groups of ready files (e.g. FREE Badges), free or paid, downloadable as a ZIP.',
+            'Personal, Commercial Content and Commercial Merchandising licenses, switched on per service with their surcharge.',
+          ],
+        },
+        {
+          title: 'Commissions and Toolbox',
+          items: [
+            'In step 2 you enter what the client chose: add-ons and customizations for each asset, and the packages to attach.',
+            'Detailed price for discounts, add-ons, packages and licenses. Saved commissions keep the same total.',
+            'The iPad template prints the client’s choices above each cell.',
+            'The delivery ZIP includes the chosen packages, in the Extras folder.',
+          ],
+        },
+      ],
+    },
+  },
+  {
     version: '2.5.0',
     date: '2026-12-20',
     it: {

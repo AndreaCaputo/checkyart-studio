@@ -11,11 +11,12 @@ import {
   type OrderItem,
   type Service,
 } from '@/db/types'
-import { queueByService } from '@/lib/queue'
+import { effectiveStatus, queueByService, type ServiceQueue } from '@/lib/queue'
 import { formatEUR } from '@/lib/pricing'
 import { Input } from '@/ui/Field'
 import { EmptyState, Tag, Thumb } from '@/ui/misc'
-import { addLine, countOf, freeLine, lineFromAsset, patchLine, removeLine, removeOne } from './logic'
+import { addServiceLine, countOf, freeLine, lineFromAsset, patchLine, removeLine, removeOne } from './logic'
+import { ServiceChoices } from './ServiceChoices'
 import type { StepProps } from './wizardTypes'
 
 /** Pseudo-service for free-form custom lines when no custom service exists/fits. */
@@ -35,21 +36,29 @@ export function StepAssets({ form, update }: StepProps) {
   const [serviceId, setServiceId] = useState<string | undefined>(form.items.at(-1)?.serviceId)
 
   const catById = useMemo(() => new Map((categories ?? []).map((c) => [c.id, c])), [categories])
+  // A service already in the cart stays listed even if it is now a draft or archived.
+  const cartServiceIds = [...new Set(form.items.flatMap((i) => (i.serviceId ? [i.serviceId] : [])))].join(',')
   const visible = useMemo(() => {
-    const cats = (categories ?? []).filter((c) => !c.archived && c.kind === mode)
+    const cats = (categories ?? []).filter((c) => c.kind === mode)
     const order = new Map(cats.map((c, i) => [c.id, i]))
+    const archived = new Set(cats.filter((c) => c.archived).map((c) => c.id))
+    const cart = new Set(cartServiceIds.split(','))
     return (services ?? [])
-      .filter((s) => order.has(s.categoryId) && (s.status === 'open' || s.status === 'closed'))
+      .filter(
+        (s) =>
+          order.has(s.categoryId) &&
+          (cart.has(s.id) || (!archived.has(s.categoryId) && (s.status === 'open' || s.status === 'waitlist' || s.status === 'closed'))),
+      )
       .sort((a, b) => order.get(a.categoryId)! - order.get(b.categoryId)! || a.sortOrder - b.sortOrder)
-  }, [categories, services, mode])
+  }, [categories, services, mode, cartServiceIds])
   const queue = useMemo(() => queueByService(services ?? [], orders ?? []), [services, orders])
 
   // Keep a valid selection for the current mode.
   useEffect(() => {
-    if (!services) return
+    if (!services || !categories) return
     const ok = serviceId === NO_SERVICE ? mode === 'custom' : visible.some((s) => s.id === serviceId)
     if (!ok) setServiceId(visible[0]?.id ?? (mode === 'custom' ? NO_SERVICE : undefined))
-  }, [mode, visible, serviceId, services])
+  }, [mode, visible, serviceId, services, categories])
 
   const service = visible.find((s) => s.id === serviceId)
   const inCart = (sid: string | undefined) => form.items.filter((i) => i.serviceId === sid).length
@@ -131,7 +140,10 @@ export function StepAssets({ form, update }: StepProps) {
           {serviceId === NO_SERVICE ? (
             <FreeLines form={form} update={update} service={undefined} />
           ) : service ? (
-            <ServiceAssets form={form} update={update} service={service} kind={mode} />
+            <>
+              <ServiceAssets form={form} update={update} service={service} kind={mode} />
+              <ServiceChoices key={service.id} form={form} update={update} service={service} />
+            </>
           ) : null}
         </div>
       </div>
@@ -151,10 +163,11 @@ function ServiceRow({
   categoryName: string
   selected: boolean
   count: number
-  queue?: { active: number; waiting: number; slots?: number; free?: number; full: boolean }
+  queue?: ServiceQueue
   onSelect: () => void
 }) {
   const { t } = useT()
+  const { status, auto } = effectiveStatus(s, queue)
   return (
     <li>
       <button
@@ -172,7 +185,14 @@ function ServiceRow({
             {categoryName} · {s.price !== undefined ? t('commissions.assets.pricePerAsset', { price: formatEUR(s.price) }) : t('commissions.assets.freePrice')}
           </span>
           <span className="mt-1 flex flex-wrap gap-1">
-            {s.status !== 'open' && <Tag tone="butter">{SERVICE_STATUS_LABEL[s.status]}</Tag>}
+            {status !== 'open' && (
+              <span title={auto ? t('commissions.assets.autoStatus') : undefined}>
+                <Tag tone="butter">
+                  {SERVICE_STATUS_LABEL[status]}
+                  {auto && ` · ${t('commissions.assets.auto')}`}
+                </Tag>
+              </span>
+            )}
             {queue?.slots !== undefined && (
               <Tag tone={queue.full ? 'rose' : 'mint'}>{queue.full ? t('commissions.assets.slotsFull') : t('commissions.assets.slots', { free: queue.free ?? 0, slots: queue.slots })}</Tag>
             )}
@@ -196,7 +216,10 @@ function ServiceAssets({ form, update, service, kind }: StepProps & { service: S
     [service.id, service.catalogItemIds.join(',')],
   )
   const shown = (assets ?? []).filter((a) => !q || `${a.code} ${a.name}`.toLowerCase().includes(q.toLowerCase()))
-  const add = (a: CatalogItem) => update((f) => ({ items: addLine(f.items, lineFromAsset(a, service, kind)) }))
+  const add = (a: CatalogItem) => {
+    const line = lineFromAsset(a, service, kind)
+    update((f) => addServiceLine(f, line, service))
+  }
   const sub = (a: CatalogItem) => update((f) => ({ items: removeOne(f.items, a.id, service.id) }))
 
   return (
@@ -290,7 +313,8 @@ function FreeLines({ form, update, service, compact }: StepProps & { service: Se
   const lines = form.items.filter((i) => !i.catalogItemId && i.serviceId === service?.id)
   const add = () => {
     const n = name.trim() || t(assetType === 'badge' ? 'commissions.free.defaultBadge' : 'commissions.free.defaultEmote', { n: lines.length + 1 })
-    update((f) => ({ items: addLine(f.items, freeLine(service, 'custom', assetType, n)) }))
+    const line = freeLine(service, 'custom', assetType, n)
+    update((f) => addServiceLine(f, line, service))
     setName('')
   }
   return (

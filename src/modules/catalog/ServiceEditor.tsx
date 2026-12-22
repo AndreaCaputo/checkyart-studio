@@ -1,41 +1,60 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ArrowLeft, Check, FolderSearch, Layers, Plus, Upload, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Check, Layers } from 'lucide-react'
 import { useT } from '@/i18n'
 import { db } from '@/db/db'
 import { PREFIX_RE, peekAssetCode, validatePrefix } from '@/db/codes'
-import { saveServiceWithDesigns } from './serviceSave'
 import { planPrefixRecode, type RecodePlan } from '@/db/recode'
-import { ConfirmDialog } from '@/ui/ConfirmDialog'
+import { getPricingRules } from '@/db/settings'
 import {
   ASSET_TYPE_LABEL,
+  ASSET_TYPES,
+  DELIVERY_TIMES,
   SERVICE_STATUS_LABEL,
+  type AddonGroup,
   type AssetType,
   type CatalogItem,
+  type Customizable,
+  type DeliveryTime,
+  type Order,
+  type QuantityDiscount,
   type Service,
   type ServiceCategory,
+  type ServiceLicense,
   type ServiceStatus,
 } from '@/db/types'
+import { effectiveStatus, queueByService } from '@/lib/queue'
+import { licensesOf, remapOptionAssets } from '@/lib/serviceOptions'
 import { Button } from '@/ui/Button'
-import { Field, Input, SearchInput, Select, Textarea } from '@/ui/Field'
-import { EmptyState, Tag, Thumb } from '@/ui/misc'
+import { ConfirmDialog } from '@/ui/ConfirmDialog'
+import { Field, Input, Select, Textarea } from '@/ui/Field'
+import { EmptyState, Tag } from '@/ui/misc'
 import { useToast } from '@/ui/Toast'
-import { filterAssets, membership, nameClashes, relinkSameAs, resolveCategoryParam } from './assets'
+import { AddonsStep } from './AddonsStep'
+import { membership, resolveCategoryParam } from './assets'
 import { ImageField } from './CoverField'
-import { isPriceInput, parsePrice, parseSlots, previewCodes, sanitizePrefix, suggestPrefix } from './naming'
-import { uuid } from '@/db/records'
-import { DragHandle } from './parts'
-import { PendingRow } from './PendingAssets'
+import { CustomizablesStep } from './CustomizablesStep'
+import { DiscountsEditor } from './DiscountsEditor'
+import { LicensesStep } from './LicensesStep'
+import { isPending, LinkedDesigns, relinkEntries, type Entry } from './LinkedDesigns'
+import { fromPrice, isPriceInput, parsePrice, parseSlots, previewCodes, sanitizePrefix, suggestPrefix } from './naming'
+import { StepIntro, type OptionAsset } from './optionParts'
+import { PackagesStep } from './PackagesStep'
+import { STATUS_TONE } from './parts'
+import { saveServiceWithDesigns, type PackageInput } from './serviceSave'
 import { pendingBlocker, preparePending, type PendingAsset } from './uploads'
 import { useSortable } from './useSortable'
 
-type Entry = { key: string; existingId: string } | { key: string; pending: PendingAsset }
-const isPending = (e: Entry): e is { key: string; pending: PendingAsset } => 'pending' in e
+const STEPS = ['details', 'designs', 'addons', 'customizables', 'packages', 'licenses'] as const
+type Step = (typeof STEPS)[number]
 
-const STATUSES: ServiceStatus[] = ['open', 'closed', 'draft', 'archived']
+const STATUSES: ServiceStatus[] = ['open', 'waitlist', 'closed', 'draft', 'archived']
 
-/** New Service (/catalog/services/new) and Edit Service (/catalog/services/:id), full page. */
+/**
+ * New service (/catalog/services/new) and an existing one (/catalog/services/:id).
+ * Left column: what the client buys, one step at a time. Right column: service settings.
+ */
 export function ServiceEditor() {
   const { t, tp } = useT()
   const { id } = useParams()
@@ -47,6 +66,8 @@ export function ServiceEditor() {
   const allServices = useLiveQuery(() => db.services.toArray(), [], [] as Service[])
   const items = useLiveQuery(() => db.catalogItems.toArray(), [], [] as CatalogItem[])
   // undefined = loading, null = not found
+  const orders = useLiveQuery(() => db.orders.toArray(), [], [] as Order[])
+  const rules = useLiveQuery(() => getPricingRules(), [])
   const service = useLiveQuery(async () => (id ? ((await db.services.get(id)) ?? null) : null), [id])
 
   const [name, setName] = useState('')
@@ -55,6 +76,14 @@ export function ServiceEditor() {
   const [price, setPrice] = useState('')
   const [slots, setSlots] = useState('')
   const [status, setStatus] = useState<ServiceStatus>('open')
+  const [whenFull, setWhenFull] = useState<'waitlist' | 'closed'>('waitlist')
+  const [delivery, setDelivery] = useState<DeliveryTime | ''>('')
+  const [discounts, setDiscounts] = useState<QuantityDiscount[]>([])
+  const [groups, setGroups] = useState<AddonGroup[]>([])
+  const [customs, setCustoms] = useState<Customizable[]>([])
+  const [packages, setPackages] = useState<PackageInput[]>([])
+  const [licenses, setLicenses] = useState<ServiceLicense[]>([])
+  const [step, setStep] = useState<Step>('details')
   const [description, setDescription] = useState('')
   const [prefix, setPrefix] = useState('')
   const [prefixTouched, setPrefixTouched] = useState(false)
@@ -70,7 +99,7 @@ export function ServiceEditor() {
 
   /* ---------- init ---------- */
   useEffect(() => {
-    if (inited.current || !categories) return
+    if (inited.current || !categories || !rules) return
     if (id) {
       if (!service) return
       setName(service.name)
@@ -82,15 +111,23 @@ export function ServiceEditor() {
       setDescription(service.description)
       setPrefix(service.prefix)
       setPrefixTouched(true)
+      setWhenFull(service.whenFull ?? 'waitlist')
+      setDelivery(service.deliveryTime ?? '')
+      setDiscounts(service.quantityDiscounts ?? [])
+      setGroups(service.addonGroups ?? [])
+      setCustoms(service.customizables ?? [])
+      setPackages(service.packages ?? [])
+      setLicenses(licensesOf(service, rules))
       setLinked(service.catalogItemIds.map((x) => ({ key: x, existingId: x })))
     } else {
+      setLicenses(licensesOf(undefined, rules))
       const active = categories.filter((c) => !c.archived)
       const cat = resolveCategoryParam(params.get('category'), active) ?? active[0]?.id ?? ''
       setCategoryId(cat)
       if (cat === 'cat-badges' || /badge/i.test(categories.find((c) => c.id === cat)?.name ?? '')) setAssetType('badge')
     }
     inited.current = true
-  }, [categories, service, id, params])
+  }, [categories, service, id, params, rules])
 
   /* ---------- live prefix validation + next code ---------- */
   useEffect(() => {
@@ -155,35 +192,59 @@ export function ServiceEditor() {
     const dupes = fresh.filter((p) => p.duplicates.length || p.sameAs).length
     if (dupes) toast(tp('catalog.editor.dupesToast', dupes), 'error')
   }
+  const addInline = async (name: string, file: File) => {
+    const [p] = await preparePending([file], pendings.map((e) => e.pending))
+    setLinked((cur) => [...cur, { key: p.key, pending: { ...p, name } }])
+    if (p.duplicates.length || p.sameAs) toast(tp('catalog.editor.dupesToast', 1), 'error')
+  }
   const patchPending = (key: string, patch: Partial<PendingAsset>) =>
     setLinked((cur) => cur.map((e) => (e.key === key && isPending(e) ? { ...e, pending: { ...e.pending, ...patch } } : e)))
-  const useExisting = (key: string, item: CatalogItem) =>
+  /** Add-ons and customizations follow their design: re-pointed, or removed with it. */
+  const remapOptions = (key: string, to: string | undefined) => {
+    const next = remapOptionAssets({ addonGroups: groups, customizables: customs }, (x) => (x === key ? to : x))
+    const count = (g: AddonGroup[], c: Customizable[]) => g.reduce((n, x) => n + x.options.length, 0) + c.length
+    const lost = count(groups, customs) - count(next.addonGroups, next.customizables)
+    setGroups(next.addonGroups)
+    setCustoms(next.customizables)
+    if (lost) toast(tp('catalog.svc.optionsRemoved', lost))
+  }
+  const useExisting = (key: string, item: CatalogItem) => {
+    remapOptions(key, item.id)
     setLinked((cur) => {
       const already = cur.some((e) => !isPending(e) && e.existingId === item.id)
       return relinkEntries(already ? cur.filter((e) => e.key !== key) : cur.map((e) => (e.key === key ? { key: item.id, existingId: item.id } : e)))
     })
-  const removeEntry = (key: string) => setLinked((cur) => relinkEntries(cur.filter((e) => e.key !== key)))
+  }
+  const removeEntry = (key: string) => {
+    remapOptions(key, undefined)
+    setLinked((cur) => relinkEntries(cur.filter((e) => e.key !== key)))
+  }
   const toggleExisting = (assetId: string) =>
-    setLinked((cur) =>
-      cur.some((e) => !isPending(e) && e.existingId === assetId)
-        ? cur.filter((e) => isPending(e) || e.existingId !== assetId)
-        : [...cur, { key: assetId, existingId: assetId }],
-    )
+    linkedIds.has(assetId) ? removeEntry(assetId) : setLinked((cur) => [...cur, { key: assetId, existingId: assetId }])
 
   /* ---------- save ---------- */
   const save = async (confirmed = false) => {
     const errs: Record<string, string> = {}
     if (!name.trim()) errs.name = t('catalog.asset.nameRequired')
     if (!categoryId) errs.category = t('catalog.editor.pickCategory')
-    if (!isPriceInput(price)) errs.price = t('catalog.editor.badPrice')
+    if (!price.trim()) errs.price = t('catalog.svc.priceRequired')
+    else if (!isPriceInput(price)) errs.price = t('catalog.editor.badPrice')
     if (Number.isNaN(parseSlots(slots))) errs.slots = t('catalog.editor.badSlots')
     const pErr = await validatePrefix(prefix, { serviceId: id })
     if (pErr) errs.prefix = pErr
     const blocked = pendings.find((e) => pendingBlocker(e.pending))
     if (blocked) errs.linked = `${blocked.pending.name || t('catalog.editor.newAssetName')}: ${pendingBlocker(blocked.pending)}`
+    const okAmount = (n: number) => Number.isFinite(n) && n >= 0
+    if (discounts.some((d) => d.minQty < 2 || !okAmount(d.value) || (d.type === 'pct' && d.value > 100))) errs.discounts = t('catalog.svc.badDiscount')
+    if (groups.some((g) => g.options.some((o) => !o.name.trim() || !okAmount(o.price)))) errs.addons = t('catalog.svc.badAddon')
+    if (customs.some((c) => !c.name.trim())) errs.customizables = t('catalog.svc.badCustom')
+    if (packages.some((p) => !p.name.trim() || !okAmount(p.price))) errs.packages = t('catalog.svc.badPackage')
+    if (licenses.some((l) => l.enabled && !okAmount(l.pct))) errs.licenses = t('catalog.svc.badLicense')
     setErrors(errs)
     if (Object.keys(errs).length) {
-      toast(t('catalog.editor.checkFields'), 'error')
+      toast(Object.values(errs)[0], 'error')
+      const at = STEPS.find((x) => stepError(x, errs))
+      if (at && !stepError(step, errs)) setStep(at)
       return
     }
     if (!confirmed && recodePlan?.collisions.length) {
@@ -208,8 +269,15 @@ export function ServiceEditor() {
           price: parsePrice(price),
           slots: parseSlots(slots),
           status,
+          whenFull,
+          deliveryTime: delivery || undefined,
+          quantityDiscounts: discounts,
+          addonGroups: groups.filter((g) => g.options.length).map((g) => ({ ...g, title: g.title.trim() || 'Add-ons' })),
+          customizables: customs,
+          licenses,
         },
-        linked: linked.map((e) => (isPending(e) ? { newAsset: { name: e.pending.name, file: e.pending.file } } : { existingId: e.existingId })),
+        packages,
+        linked: linked.map((e) => (isPending(e) ? { newAsset: { key: e.key, name: e.pending.name, file: e.pending.file } } : { existingId: e.existingId })),
         cover,
       })
       const n = created.length
@@ -236,83 +304,117 @@ export function ServiceEditor() {
         }
       />
     )
-  if (!categories || (id && !service)) return <p className="text-sm text-ink-soft">{t('common.loading')}</p>
+  if (!categories || !rules || (id && !service)) return <p className="text-sm text-ink-soft">{t('common.loading')}</p>
 
   const catOptions = categories.filter((c) => !c.archived || c.id === categoryId)
   const prefixChanged = !!service && prefix !== service.prefix
 
+  const optionAssets: OptionAsset[] = linked.map((e) => {
+    if (isPending(e)) return { id: e.key, code: codeOf.get(e.key), name: e.pending.name, file: e.pending.file }
+    const item = byId.get(e.existingId)
+    return { id: e.key, code: item?.code, name: item?.name ?? '', fileId: item?.imageFileId }
+  })
+  const queue = service && queueByService([{ ...service, slots: parseSlots(slots) || undefined }], orders).get(service.id)
+  const auto = effectiveStatus({ status, whenFull }, queue ?? undefined)
+  const stepAt = STEPS.indexOf(step)
+  const count: Partial<Record<Step, number>> = {
+    designs: linked.length,
+    addons: groups.reduce((n, g) => n + g.options.length, 0),
+    customizables: customs.length,
+    packages: packages.length,
+    licenses: licenses.filter((l) => l.enabled).length,
+  }
+  const listUrl = `/catalog/services${categoryId ? `?category=${categoryId}` : ''}`
+
   return (
-    <div className="grid gap-6 pb-24">
-      <div className="flex flex-wrap items-center gap-3">
+    <div className="grid gap-5 pb-24">
+      <header className="flex flex-wrap items-center gap-x-3 gap-y-1">
         <Link
-          to={`/catalog/services${categoryId ? `?category=${categoryId}` : ''}`}
-          className="inline-flex items-center gap-1.5 rounded-full px-3 min-h-11 text-sm font-semibold text-ink-soft hover:bg-lavender-light hover:text-deep-purple"
+          to={listUrl}
+          aria-label={t('catalog.editor.backToServices')}
+          className="grid size-11 place-items-center rounded-full text-ink-soft hover:bg-lavender-light hover:text-deep-purple"
         >
-          <ArrowLeft className="size-4" /> {t('catalog.module.tabServices')}
+          <ArrowLeft className="size-5" />
         </Link>
-        <h2 className="text-2xl sm:text-3xl font-semibold">{service ? t('catalog.editor.editService') : t('catalog.services.newService')}</h2>
+        <div className="min-w-0 flex-1">
+          <h1 className="text-2xl font-semibold leading-tight sm:text-3xl">{name.trim() || t('catalog.services.newService')}</h1>
+          <p className="text-ink-soft">{fromPrice(parsePrice(price)) ?? t('catalog.svc.fromEmpty')}</p>
+        </div>
         {service && <Tag tone="plain">{service.code}</Tag>}
-      </div>
+      </header>
 
-      <div className="grid gap-6 lg:grid-cols-[minmax(0,1fr)_24rem]">
-        <section className="card p-5 sm:p-6 grid gap-5 content-start">
-          <Field label={t('catalog.editor.serviceName')} error={errors.name}>
-            <Input value={name} onChange={(e) => changeName(e.target.value)} placeholder={t('catalog.editor.serviceNamePlaceholder')} autoFocus={!id} />
-          </Field>
-          <div className="grid gap-4 sm:grid-cols-2">
-            <Field label={t('catalog.editor.category')} error={errors.category}>
-              <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-                {catOptions.map((c: ServiceCategory) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                    {c.archived ? ` (${t('catalog.services.categoryArchived')})` : ''}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label={t('catalog.editor.assetType')} hint={t('catalog.editor.assetTypeHint')}>
-              <Select value={assetType} onChange={(e) => setAssetType(e.target.value as AssetType)}>
-                {(Object.keys(ASSET_TYPE_LABEL) as AssetType[]).map((ty) => (
-                  <option key={ty} value={ty}>
-                    {ASSET_TYPE_LABEL[ty]}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label={t('catalog.editor.pricePerAsset')} hint={t('catalog.editor.optional')} error={errors.price}>
-              <Input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder={t('catalog.editor.pricePlaceholder')} />
-            </Field>
-            <Field label={t('catalog.editor.slots')} hint={t('catalog.editor.slotsHint')} error={errors.slots}>
-              <Input inputMode="numeric" value={slots} onChange={(e) => setSlots(e.target.value)} placeholder={t('catalog.editor.unlimited')} />
-            </Field>
-          </div>
-          <Field label={t('catalog.page.status')} hint={t('catalog.editor.statusHint')}>
-            <Select value={status} onChange={(e) => setStatus(e.target.value as ServiceStatus)}>
-              {STATUSES.map((s) => (
-                <option key={s} value={s}>
-                  {SERVICE_STATUS_LABEL[s]}
-                </option>
-              ))}
-            </Select>
-          </Field>
-          <Field label={t('catalog.asset.description')}>
-            <Textarea value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t('catalog.editor.descriptionPlaceholder')} />
-          </Field>
-        </section>
-
-        <aside className="grid gap-6 content-start">
-          <section className="card p-5 grid gap-3">
-            <h3 className="text-lg font-semibold">{t('catalog.editor.cover')}</h3>
-            <ImageField
-              file={cover.file}
-              fileId={cover.removed ? undefined : service?.coverFileId}
-              onFile={(f) => setCover({ file: f, removed: false })}
-              onRemove={() => setCover({ removed: true })}
-              hint={t('catalog.editor.coverHint')}
-            />
-          </section>
-
-          <section className="card p-5 grid gap-3 bg-lavender-light/40">
+      <div className="@container">
+        <div className="grid items-start gap-5 @2xl:grid-cols-[minmax(0,1fr)_15.5rem] @4xl:grid-cols-[minmax(0,1fr)_20rem]">
+          {/* ---- What the client buys ---- */}
+          <section className="card min-w-0 overflow-hidden">
+            <nav className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line px-2 sm:px-3" aria-label={t('catalog.svc.steps')}>
+              {STEPS.map((k, i) => {
+                const bad = stepError(k, errors)
+                return (
+                  <button
+                    key={k}
+                    type="button"
+                    aria-current={k === step ? 'step' : undefined}
+                    onClick={() => setStep(k)}
+                    className={`-mb-px inline-flex min-h-12 shrink-0 items-center gap-1.5 border-b-2 px-2.5 text-sm font-semibold transition-colors ${
+                      k === step ? 'border-deep-purple text-deep-purple' : 'border-transparent text-ink-soft hover:text-ink'
+                    }`}
+                  >
+                    <span className={`grid size-6 place-items-center rounded-full text-xs ${bad ? 'bg-rose text-rose-ink' : k === step ? 'bg-deep-purple text-on-accent' : 'bg-lavender-light text-deep-purple'}`}>
+                      {bad ? '!' : i + 1}
+                    </span>
+                    {t(`catalog.svc.step.${k}`)}
+                    {!!count[k] && <span className="text-xs font-medium tabular-nums opacity-70">{count[k]}</span>}
+                  </button>
+                )
+              })}
+            </nav>
+            <div className="grid gap-5 p-4 sm:p-6">
+              {stepError(step, errors) && (
+                <p role="alert" className="rounded-xl bg-rose/40 px-3 py-2 text-sm font-semibold text-rose-ink">
+                  {stepError(step, errors)}
+                </p>
+              )}
+              {step === 'details' && (
+                <>
+                  <Field label={`${t('catalog.editor.serviceName')} *`} error={errors.name}>
+                    <Input value={name} onChange={(e) => changeName(e.target.value)} placeholder={t('catalog.editor.serviceNamePlaceholder')} autoFocus={!id} required />
+                  </Field>
+                  <div className="grid items-start gap-4 sm:grid-cols-2">
+                    <Field label={`${t('catalog.svc.basePrice')} *`} hint={t('catalog.svc.basePriceHint')} error={errors.price}>
+                      <Input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="10.00" required />
+                    </Field>
+                    <Field label={t('catalog.editor.assetType')} hint={t('catalog.editor.assetTypeHint')}>
+                      <Select value={assetType} onChange={(e) => setAssetType(e.target.value as AssetType)}>
+                        {ASSET_TYPES.map((ty) => (
+                          <option key={ty} value={ty}>
+                            {ASSET_TYPE_LABEL[ty]}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                  </div>
+                  <Field label={t('catalog.asset.description')}>
+                    <Textarea className="min-h-36" value={description} onChange={(e) => setDescription(e.target.value)} placeholder={t('catalog.editor.descriptionPlaceholder')} />
+                  </Field>
+                  <Field group label={t('catalog.editor.cover')}>
+                    <div className="max-w-md">
+                      <ImageField
+                        file={cover.file}
+                        fileId={cover.removed ? undefined : service?.coverFileId}
+                        onFile={(f) => setCover({ file: f, removed: false })}
+                        onRemove={() => setCover({ removed: true })}
+                        hint={t('catalog.editor.coverHint')}
+                      />
+                    </div>
+                  </Field>
+                  <DiscountsEditor list={discounts} onChange={setDiscounts} price={parsePrice(price)} />
+                </>
+              )}
+              {step === 'designs' && (
+                <>
+                  <StepIntro title="Designs">{t('catalog.svc.designsIntro')}</StepIntro>
+                  <div className="grid items-start gap-3 rounded-2xl bg-lavender-light/40 p-4 sm:grid-cols-2 [&>p]:col-span-full [&>ul]:col-span-full">
             <Field
               label={t('catalog.editor.prefixLabel')}
               error={errors.prefix ?? prefixErr ?? undefined}
@@ -359,41 +461,104 @@ export function ServiceEditor() {
                 {t('data.codes.recodeClash', { codes: recodePlan.collisions.join(', ') })}
               </p>
             )}
+                  </div>
+                  <LinkedDesigns
+                    linked={linked}
+                    byId={byId}
+                    items={items}
+                    member={member}
+                    services={allServices}
+                    linkedIds={linkedIds}
+                    codeOf={codeOf}
+                    nameCandidates={nameCandidates}
+                    sortable={sortable}
+                    error={undefined}
+                    onToggleExisting={toggleExisting}
+                    onRemove={removeEntry}
+                    onFiles={addFiles}
+                    onAddInline={(n, f) => void addInline(n, f)}
+                    onRenamePending={(key, n) => patchPending(key, { name: n })}
+                    onKeep={(key) => patchPending(key, { keepAnyway: true })}
+                    onUseExisting={useExisting}
+                  />
+                </>
+              )}
+              {step === 'addons' && <AddonsStep groups={groups} onChange={setGroups} assets={optionAssets} />}
+              {step === 'customizables' && <CustomizablesStep list={customs} onChange={setCustoms} assets={optionAssets} />}
+              {step === 'packages' && <PackagesStep list={packages} onChange={setPackages} />}
+              {step === 'licenses' && <LicensesStep list={licenses} onChange={setLicenses} />}
+            </div>
           </section>
-        </aside>
+
+          {/* ---- Service settings ---- */}
+          <aside className="grid gap-5 rounded-3xl border border-soft-purple/50 bg-lavender-light/60 p-4 @2xl:sticky @2xl:top-4 @4xl:p-5">
+            <h2 className="text-lg font-semibold">{t('catalog.svc.settings')}</h2>
+            <Field label={t('catalog.svc.folder')} error={errors.category}>
+              <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+                {catOptions.map((c: ServiceCategory) => (
+                  <option key={c.id} value={c.id}>
+                    {c.name}
+                    {c.archived ? ` (${t('catalog.services.categoryArchived')})` : ''}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label={t('catalog.page.status')}>
+              <Select value={status} onChange={(e) => setStatus(e.target.value as ServiceStatus)}>
+                {STATUSES.map((s) => (
+                  <option key={s} value={s}>
+                    {SERVICE_STATUS_LABEL[s]}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+            <Field label={t('catalog.svc.slots')} hint={t('catalog.svc.slotsHint')} error={errors.slots}>
+              <Input inputMode="numeric" value={slots} onChange={(e) => setSlots(e.target.value)} placeholder={t('catalog.editor.unlimited')} />
+            </Field>
+            {!!slots.trim() && (
+              <Field label={t('catalog.svc.whenFull')}>
+                <Select value={whenFull} onChange={(e) => setWhenFull(e.target.value as 'waitlist' | 'closed')}>
+                  <option value="waitlist">{SERVICE_STATUS_LABEL.waitlist}</option>
+                  <option value="closed">{SERVICE_STATUS_LABEL.closed}</option>
+                </Select>
+              </Field>
+            )}
+            {queue?.slots !== undefined && (
+              <div className="grid gap-1.5 rounded-2xl bg-surface p-3 text-xs">
+                <span className="flex items-center justify-between gap-2">
+                  <span className="font-semibold">{t('catalog.svc.slotsTaken', { active: queue.active, slots: queue.slots })}</span>
+                  <span className={`rounded-full px-2 py-0.5 font-semibold ${STATUS_TONE[auto.status]}`}>{SERVICE_STATUS_LABEL[auto.status]}</span>
+                </span>
+                {auto.auto && <span className="text-ink-soft">{t('catalog.svc.autoNote')}</span>}
+              </div>
+            )}
+            <Field label={t('catalog.svc.delivery')}>
+              <Select value={delivery} onChange={(e) => setDelivery(e.target.value as DeliveryTime | '')}>
+                <option value="">{t('catalog.svc.deliveryNone')}</option>
+                {DELIVERY_TIMES.map((d) => (
+                  <option key={d} value={d}>
+                    {tp(d.endsWith('w') ? 'catalog.svc.weeks' : 'catalog.svc.months', Number(d[0]))}
+                  </option>
+                ))}
+              </Select>
+            </Field>
+          </aside>
+        </div>
       </div>
 
-      <LinkedDesigns
-        linked={linked}
-        byId={byId}
-        items={items}
-        member={member}
-        services={allServices}
-        linkedIds={linkedIds}
-        codeOf={codeOf}
-        nameCandidates={nameCandidates}
-        sortable={sortable}
-        error={errors.linked}
-        onToggleExisting={toggleExisting}
-        onRemove={removeEntry}
-        onFiles={addFiles}
-        onAddInline={(n) => {
-          const key = uuid()
-          setLinked((cur) => [...cur, { key, pending: { key, name: n, duplicates: [] } }])
-        }}
-        onRenamePending={(key, n) => patchPending(key, { name: n })}
-        onKeep={(key) => patchPending(key, { keepAnyway: true })}
-        onUseExisting={useExisting}
-      />
-
-      <div className="sticky bottom-24 md:bottom-4 z-20 card flex flex-wrap items-center gap-3 px-4 py-3">
-        <p className="text-sm text-ink-soft flex-1 min-w-48">
-          {tp('catalog.editor.linkedCount', linked.length)}
-          {pendings.length ? t('catalog.editor.linkedNew', { n: pendings.length }) : ''}
-        </p>
-        <Button variant="ghost" onClick={() => navigate(`/catalog/services${categoryId ? `?category=${categoryId}` : ""}`)} disabled={busy}>
+      <div className="sticky bottom-24 z-20 card flex flex-wrap items-center gap-2 px-4 py-3 md:bottom-4">
+        <Button variant="ghost" onClick={() => navigate(listUrl)} disabled={busy}>
           {t('common.cancel')}
         </Button>
+        <span className="flex-1" />
+        <Button variant="ghost" disabled={stepAt === 0} icon={<ArrowLeft className="size-4" />} onClick={() => setStep(STEPS[stepAt - 1])}>
+          {t('common.back')}
+        </Button>
+        {stepAt < STEPS.length - 1 && (
+          <Button variant="secondary" onClick={() => setStep(STEPS[stepAt + 1])}>
+            {t('catalog.svc.next')} <ArrowRight className="size-4" />
+          </Button>
+        )}
         <Button onClick={() => save()} disabled={busy} icon={<Check className="size-4" />}>
           {busy ? t('catalog.asset.saving') : service ? t('catalog.editor.saveService') : t('catalog.editor.createService')}
         </Button>
@@ -413,262 +578,9 @@ export function ServiceEditor() {
   )
 }
 
-/* ================= Linked designs ================= */
-
-function LinkedDesigns({
-  linked,
-  byId,
-  items,
-  member,
-  services,
-  linkedIds,
-  codeOf,
-  nameCandidates,
-  sortable,
-  error,
-  onToggleExisting,
-  onRemove,
-  onFiles,
-  onAddInline,
-  onRenamePending,
-  onKeep,
-  onUseExisting,
-}: {
-  linked: Entry[]
-  byId: Map<string, CatalogItem>
-  items: CatalogItem[]
-  member: Map<string, Service[]>
-  services: Service[]
-  linkedIds: Set<string>
-  codeOf: Map<string, string | undefined>
-  nameCandidates: { id: string; name: string }[]
-  sortable: ReturnType<typeof useSortable>
-  error?: string
-  onToggleExisting: (id: string) => void
-  onRemove: (key: string) => void
-  onFiles: (files: File[]) => void
-  onAddInline: (name: string) => void
-  onRenamePending: (key: string, name: string) => void
-  onKeep: (key: string) => void
-  onUseExisting: (key: string, item: CatalogItem) => void
-}) {
-  const { t, tp } = useT()
-  const [browse, setBrowse] = useState(false)
-  const [inline, setInline] = useState(false)
-  const [inlineName, setInlineName] = useState('')
-  const [over, setOver] = useState(false)
-  const fileInput = useRef<HTMLInputElement>(null)
-
-  return (
-    <section
-      className={`card p-5 sm:p-6 grid gap-4 transition-colors ${over ? 'ring-2 ring-deep-purple bg-lavender-light/40' : ''}`}
-      onDragOver={(e) => {
-        if (e.dataTransfer.types.includes('Files')) {
-          e.preventDefault()
-          setOver(true)
-        }
-      }}
-      onDragLeave={(e) => e.currentTarget === e.target && setOver(false)}
-      onDrop={(e) => {
-        if (!e.dataTransfer.files.length) return
-        e.preventDefault()
-        setOver(false)
-        onFiles(Array.from(e.dataTransfer.files))
-      }}
-    >
-      <div className="flex flex-wrap items-end gap-3">
-        <div className="flex-1 min-w-56">
-          <p className="text-xs font-bold uppercase tracking-[0.18em] text-deep-purple">{t('catalog.editor.linkedDesigns')}</p>
-          <p className="text-sm text-ink-soft mt-1">
-            {t('catalog.editor.linkedIntro')}
-          </p>
-        </div>
-        <Button variant={browse ? 'primary' : 'secondary'} icon={<FolderSearch className="size-4" />} onClick={() => setBrowse((b) => !b)}>
-          {t('catalog.editor.browse')}
-        </Button>
-        <Button variant="secondary" icon={<Upload className="size-4" />} onClick={() => fileInput.current?.click()}>
-          {t('catalog.page.upload')}
-        </Button>
-        <Button variant={inline ? 'primary' : 'secondary'} icon={<Plus className="size-4" />} onClick={() => setInline((v) => !v)}>
-          {t('catalog.editor.addInline')}
-        </Button>
-        <input
-          ref={fileInput}
-          type="file"
-          accept="image/*"
-          multiple
-          className="hidden"
-          onChange={(e) => {
-            onFiles(Array.from(e.target.files ?? []))
-            e.target.value = ''
-          }}
-        />
-      </div>
-
-      {inline && (
-        <form
-          className="flex flex-wrap items-end gap-2 rounded-2xl bg-canvas p-3"
-          onSubmit={(e) => {
-            e.preventDefault()
-            if (!inlineName.trim()) return
-            onAddInline(inlineName.trim())
-            setInlineName('')
-          }}
-        >
-          <Field label={t('catalog.pendingRow.nameAria')} className="flex-1 min-w-48">
-            <Input value={inlineName} onChange={(e) => setInlineName(e.target.value)} placeholder={t('catalog.asset.namePlaceholder')} />
-          </Field>
-          <Button type="submit" disabled={!inlineName.trim()} icon={<Plus className="size-4" />}>
-            {t('catalog.editor.add')}
-          </Button>
-          <p className="basis-full text-xs text-ink-soft">{t('catalog.editor.inlineHint')}</p>
-        </form>
-      )}
-
-      {browse && <CatalogBrowser items={items} member={member} services={services} linkedIds={linkedIds} onToggle={onToggleExisting} />}
-
-      {error && <p className="rounded-xl bg-rose/40 px-3 py-2 text-sm font-semibold text-rose-ink">{error}</p>}
-
-      {linked.length === 0 ? (
-        <div className="grid place-items-center gap-2 rounded-2xl border-2 border-dashed border-soft-purple/60 bg-canvas px-4 py-10 text-center">
-          <Upload className="size-7 text-deep-purple" />
-          <p className="text-sm font-semibold">{t('catalog.editor.noneLinked')}</p>
-          <p className="text-xs text-ink-soft max-w-md">{t('catalog.editor.noneLinkedHint')}</p>
-        </div>
-      ) : (
-        <ol ref={sortable.containerRef} className="grid gap-2">
-          {linked.map((e, idx) => {
-            const item = isPending(e) ? undefined : byId.get(e.existingId)
-            return (
-              <li
-                key={e.key}
-                ref={sortable.rowRef(e.key)}
-                style={sortable.rowStyle(e.key)}
-                className={`flex items-start gap-2 rounded-2xl border bg-surface p-2 ${sortable.draggingId === e.key ? 'border-deep-purple shadow-lg' : 'border-line'} ${
-                  isPending(e) ? 'bg-lavender-light/30' : ''
-                }`}
-              >
-                <DragHandle label={t('catalog.services.reorder', { name: isPending(e) ? e.pending.name : (item?.name ?? '') })} active={sortable.draggingId === e.key} {...sortable.handleProps(e.key)} />
-                <span className="w-6 pt-3.5 text-center text-xs font-bold text-ink-soft tabular-nums">{idx + 1}</span>
-                {isPending(e) ? (
-                  <PendingRow
-                    p={e.pending}
-                    code={codeOf.get(e.key)}
-                    clash={nameClashes(e.pending.name, nameCandidates, e.key).length > 0}
-                    onRename={(n) => onRenamePending(e.key, n)}
-                    onRemove={() => onRemove(e.key)}
-                    onUseExisting={(it) => onUseExisting(e.key, it)}
-                    onKeep={() => onKeep(e.key)}
-                    useLabel={t('catalog.editor.linkThis')}
-                  />
-                ) : (
-                  <div className="flex flex-1 min-w-0 items-center gap-3">
-                    <Thumb fileId={item?.imageFileId} alt={item?.name} className="size-14" />
-                    <div className="flex-1 min-w-0">
-                      <p className="font-semibold">
-                        <span className="text-deep-purple">{item?.code ?? '?'}</span> {item?.name ?? t('catalog.editor.assetDeleted')}
-                      </p>
-                      <p className="text-xs text-ink-soft">
-                        {item ? ASSET_TYPE_LABEL[item.assetType] : ''}
-                        {item?.status === 'archived' && ` · ${t('catalog.pendingRow.archived')}`}
-                        {item?.price !== undefined && ` · ${t('catalog.editor.dedicatedPrice', { price: item.price })}`}
-                        {(member.get(e.existingId)?.length ?? 0) > 1 && ` · ${tp('catalog.editor.alsoIn', (member.get(e.existingId)?.length ?? 1) - 1)}`}
-                      </p>
-                    </div>
-                    <button
-                      type="button"
-                      aria-label={t('catalog.editor.unlinkAria', { name: item?.name ?? t('catalog.editor.assetLower') })}
-                      title={t('catalog.editor.unlinkTitle')}
-                      onClick={() => onRemove(e.key)}
-                      className="grid place-items-center size-11 shrink-0 rounded-full text-ink-soft hover:bg-rose/50 hover:text-rose-ink"
-                    >
-                      <X className="size-4" />
-                    </button>
-                  </div>
-                )}
-              </li>
-            )
-          })}
-        </ol>
-      )}
-    </section>
-  )
-}
-
-function CatalogBrowser({
-  items,
-  member,
-  services,
-  linkedIds,
-  onToggle,
-}: {
-  items: CatalogItem[]
-  member: Map<string, Service[]>
-  services: Service[]
-  linkedIds: Set<string>
-  onToggle: (id: string) => void
-}) {
-  const { t } = useT()
-  const [query, setQuery] = useState('')
-  const [type, setType] = useState<AssetType | 'all'>('all')
-  const [svc, setSvc] = useState('all')
-  const shown = useMemo(
-    () => filterAssets(items, { query, assetType: type, service: svc, status: 'active' }, member),
-    [items, query, type, svc, member],
-  )
-  return (
-    <div className="rounded-2xl bg-canvas p-3 grid gap-3">
-      <div className="flex flex-wrap gap-2">
-        <SearchInput className="flex-1 min-w-48" value={query} onChange={setQuery} placeholder={t('catalog.editor.searchPlaceholder')} />
-        <Select className="w-36" value={type} onChange={(e) => setType(e.target.value as AssetType | 'all')} aria-label={t('catalog.page.type')}>
-          <option value="all">{t('catalog.page.allTypes')}</option>
-          <option value="emote">{t('catalog.page.emotes')}</option>
-          <option value="badge">{t('catalog.page.badges')}</option>
-        </Select>
-        <Select className="w-48" value={svc} onChange={(e) => setSvc(e.target.value)} aria-label={t('catalog.page.service')}>
-          <option value="all">{t('catalog.page.allServices')}</option>
-          <option value="none">{t('catalog.page.noService')}</option>
-          {services.map((s) => (
-            <option key={s.id} value={s.id}>
-              {s.name}
-            </option>
-          ))}
-        </Select>
-      </div>
-      {shown.length === 0 ? (
-        <p className="text-sm text-ink-soft p-3">{t('catalog.editor.noActiveMatch')}</p>
-      ) : (
-        <div className="grid grid-cols-3 sm:grid-cols-5 lg:grid-cols-7 gap-2 max-h-80 overflow-y-auto p-0.5">
-          {shown.map((i) => {
-            const on = linkedIds.has(i.id)
-            return (
-              <button
-                type="button"
-                key={i.id}
-                aria-pressed={on}
-                onClick={() => onToggle(i.id)}
-                className={`relative rounded-xl p-1.5 text-left border-2 transition-colors ${on ? 'border-deep-purple bg-lavender-light' : 'border-transparent bg-surface hover:border-soft-purple'}`}
-              >
-                <Thumb fileId={i.imageFileId} alt={i.name} className="aspect-square w-full" />
-                <span className="block text-[11px] font-bold text-deep-purple mt-1">{i.code}</span>
-                <span className="block text-xs leading-tight">{i.name}</span>
-                {on && (
-                  <span className="absolute top-2 right-2 grid place-items-center size-6 rounded-full bg-deep-purple text-on-accent">
-                    <Check className="size-3.5" />
-                  </span>
-                )}
-              </button>
-            )
-          })}
-        </div>
-      )}
-      <p className="text-xs text-ink-soft">{t('catalog.editor.tapToToggle')}</p>
-    </div>
-  )
-}
-
-/** Re-evaluate "same image as another file in this list" after entries change. */
-function relinkEntries(list: Entry[]): Entry[] {
-  const fixed = new Map(relinkSameAs(list.filter(isPending).map((e) => e.pending)).map((p) => [p.key, p]))
-  return list.map((e) => (isPending(e) && fixed.get(e.key) !== e.pending ? { key: e.key, pending: fixed.get(e.key)! } : e))
+/** First error that belongs to a step (settings errors show next to their field). */
+function stepError(step: Step, e: Record<string, string>): string | undefined {
+  if (step === 'details') return e.name ?? e.price ?? e.discounts
+  if (step === 'designs') return e.prefix ?? e.linked
+  return e[step]
 }

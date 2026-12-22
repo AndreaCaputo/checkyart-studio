@@ -34,6 +34,8 @@ export interface CellInput {
   code: string
   name: string
   baseImageFileId?: UUID
+  /** Client's choices, printed under the name. */
+  note?: string
 }
 
 export interface TemplateLayout {
@@ -261,6 +263,7 @@ export function layoutTemplate(input: GeneratorSettings, cellsInput: CellInput[]
         labelRect: { x, y: labelY, w: cell, h: s.labelHeight },
         rect: { x, y: labelY + s.labelHeight, w: cell, h: cell },
         ...(src.baseImageFileId ? { baseImageFileId: src.baseImageFileId } : {}),
+        ...(src.note ? { note: src.note } : {}),
       })
     }
   })

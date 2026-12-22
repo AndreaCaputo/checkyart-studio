@@ -42,6 +42,9 @@ export function commissionFolder(clientName: string): string {
   return sanitizeFileName(`${cleanToken(clientName) || 'Client'}_Commission`, 'Commission')
 }
 
+/** Folder of the ready-made packages, copied as they are. */
+export const extrasRoot = (clientName: string) => `${commissionFolder(clientName)}/Extras/`
+
 export function buildZipPath(clientName: string, folder: Platform | 'preview', fileName: string): string {
   const sub = folder === 'preview' ? 'Preview' : PLATFORM_LABEL[folder]
   return `${commissionFolder(clientName)}/${sub}/${fileName}`

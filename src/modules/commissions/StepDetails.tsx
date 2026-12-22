@@ -1,16 +1,30 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { AlertTriangle, X } from 'lucide-react'
+import { AlertTriangle, CalendarClock, X } from 'lucide-react'
 import { saveFile, deleteFiles } from '@/db/files'
-import { useT } from '@/i18n'
+import { tp, useT } from '@/i18n'
+import { db } from '@/db/db'
 import { getArtistProfile } from '@/db/settings'
-import { PRIVACY_LABEL, RUSH_LABEL, type PrivacyOption, type RushLevel } from '@/db/types'
+import {
+  LICENSE_LABEL,
+  PRIVACY_LABEL,
+  RUSH_LABEL,
+  type DeliveryTime,
+  type LicenseKey,
+  type PrivacyOption,
+  type RushLevel,
+  type Service,
+} from '@/db/types'
 import { formatEUR, priceOrder, rushPctFor } from '@/lib/pricing'
-import { daysRemaining, dueLabel, rushMismatch, tzOffsetLabel } from '@/lib/time'
+import { licensesOf, patchSelection } from '@/lib/serviceOptions'
+import { serviceLabel } from '@/lib/serviceName'
+import { dateIn, daysRemaining, dueLabel, formatDateLong, rushMismatch, tzOffsetLabel } from '@/lib/time'
 import { Field, Input, Textarea } from '@/ui/Field'
 import { ImageDropzone } from '@/ui/ImageDropzone'
 import { Thumb } from '@/ui/misc'
 import { useToast } from '@/ui/Toast'
+import { deadlineFromDelivery, longestDelivery } from './logic'
 import { PaletteEditor } from './PaletteEditor'
+import { PriceRows } from './PriceRows'
 import type { StepProps } from './wizardTypes'
 
 /** Step 4: character (palette, references, notes) and commercial terms with live pricing. */
@@ -69,13 +83,20 @@ const RUSH_LEVELS: RushLevel[] = ['standard', 'week', 'express']
 const PRIVACY_OPTIONS: PrivacyOption[] = ['public', 'final_only', 'nda', 'other']
 
 export function Terms({ form, update }: StepProps) {
-  const { t, tp } = useT()
+  const { t } = useT()
   const profile = useLiveQuery(() => getArtistProfile(), [])
   const tz = form.deadline?.tz ?? profile?.timezone ?? 'UTC'
   const days = form.deadline ? daysRemaining(form.deadline) : undefined
   const warning = rushMismatch(form.rush, days)
   const price = priceOrder(form)
   const rules = form.pricingRules
+  const serviceIds = (form.serviceSelections ?? []).flatMap((x) => (x.serviceId ? [x.serviceId] : []))
+  const services = useLiveQuery(
+    async () => (await db.services.bulkGet(serviceIds)).filter((s): s is Service => !!s),
+    [serviceIds.join(',')],
+  )
+  const delivery = longestDelivery(services ?? [])
+  const suggested = !form.deadline && delivery && profile ? deadlineFromDelivery(dateIn(tz), delivery) : undefined
 
   return (
     <section className="card p-5 sm:p-6 grid gap-6">
@@ -99,6 +120,17 @@ export function Terms({ form, update }: StepProps) {
           </span>
         )}
       </div>
+
+      {suggested && delivery && (
+        <button
+          type="button"
+          onClick={() => update({ deadline: { date: suggested, tz } })}
+          className="-mt-3 justify-self-start inline-flex min-h-11 items-center gap-2 rounded-full bg-lavender-light px-4 py-1.5 text-left text-sm font-semibold text-deep-purple hover:bg-lavender"
+        >
+          <CalendarClock className="size-4 shrink-0" />
+          {t('commissions.terms.fromDelivery', { time: deliveryLabel(delivery), date: formatDateLong(suggested) })}
+        </button>
+      )}
 
       {/* Rush */}
       <fieldset>
@@ -127,14 +159,8 @@ export function Terms({ form, update }: StepProps) {
         )}
       </fieldset>
 
-      {/* Commercial */}
-      <label className="flex items-center justify-between gap-4 rounded-2xl border border-line px-4 py-3 cursor-pointer">
-        <span>
-          <span className="block text-sm font-semibold uppercase tracking-wide">{t('commissions.terms.commercialMerch')}</span>
-          <span className="block text-xs text-ink-soft">{t('commissions.terms.commercialSub', { pct: rules.commercialPct })}{form.commercial ? ` · ${formatEUR(price.commercial)}` : ''}</span>
-        </span>
-        <input type="checkbox" role="switch" className="size-6 accent-deep-purple" checked={form.commercial} onChange={(e) => update({ commercial: e.target.checked })} />
-      </label>
+      {/* Licenses: wait for the services, so a tap never stores default percentages. */}
+      {services && <Licenses form={form} update={update} services={services} />}
 
       {/* Privacy */}
       <fieldset>
@@ -156,12 +182,8 @@ export function Terms({ form, update }: StepProps) {
       {/* Pricing summary */}
       <div className="rounded-2xl bg-canvas p-4">
         <h3 className="font-semibold mb-2">{t('commissions.terms.summary')}</h3>
-        <dl className="grid grid-cols-[1fr_auto] gap-y-1 text-sm">
-          <dt>{t('commissions.terms.basePrice')} <span className="text-ink-soft">({tp('commissions.assetCount', form.items.length)})</span></dt>
-          <dd className="tabular-nums text-right">{formatEUR(price.base)}</dd>
-          {price.commercial > 0 && (<><dt>{t('commissions.terms.commercialLine', { pct: price.commercialPct ?? '…' })}</dt><dd className="tabular-nums text-right">{formatEUR(price.commercial)}</dd></>)}
-          {price.privacy > 0 && (<><dt>{t('commissions.privacyFeeNda')}</dt><dd className="tabular-nums text-right">{formatEUR(price.privacy)}</dd></>)}
-          {price.rush > 0 && (<><dt>{t('commissions.terms.rushLine', { level: RUSH_LABEL[form.rush], pct: price.rushPct })}</dt><dd className="tabular-nums text-right">{formatEUR(price.rush)}</dd></>)}
+        <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1 text-sm">
+          <PriceRows price={price} rush={form.rush} count={form.items.length} />
           <dt className="font-semibold border-t border-line pt-1.5 mt-1">{t('commissions.terms.calculatedTotal')}</dt>
           <dd className="font-semibold tabular-nums text-right border-t border-line pt-1.5 mt-1">{formatEUR(price.computed)}</dd>
         </dl>
@@ -192,3 +214,62 @@ export function Terms({ form, update }: StepProps) {
   )
 }
 
+
+function deliveryLabel(time: DeliveryTime) {
+  return tp(time.endsWith('w') ? 'commissions.terms.weeks' : 'commissions.terms.months', Number(time.slice(0, -1)))
+}
+
+const LICENSE_DESC = {
+  personal: 'commissions.license.personal',
+  content: 'commissions.license.content',
+  merch: 'commissions.license.merch',
+} as const satisfies Record<LicenseKey, string>
+
+/** One license per service in the cart. The stored percentage changes only when picked again. */
+function Licenses({ form, update, services }: StepProps & { services: Service[] }) {
+  const { t } = useT()
+  const selections = (form.serviceSelections ?? []).filter((x) => form.items.some((i) => i.serviceId === x.serviceId))
+  if (!selections.length) return null
+  return (
+    <div className="grid gap-4">
+      <h3 className="text-sm font-semibold">{t('commissions.license.title')}</h3>
+      {selections.map((sel) => {
+        const name = serviceLabel(form.items.find((i) => i.serviceId === sel.serviceId)!.serviceName)
+        const options = licensesOf(services.find((s) => s.id === sel.serviceId), form.pricingRules).filter(
+          (l) => l.enabled || l.key === sel.license.key,
+        )
+        return (
+          <fieldset key={sel.serviceId ?? '-'} className="min-w-0">
+            <legend className="text-xs font-bold uppercase tracking-widest text-ink-soft mb-1.5">{name}</legend>
+            <div role="radiogroup" aria-label={name} className="grid sm:grid-cols-3 gap-2">
+              {options.map((l) => {
+                const on = sel.license.key === l.key
+                const pct = on ? sel.license.pct : l.pct
+                return (
+                  <button
+                    key={l.key}
+                    type="button"
+                    role="radio"
+                    aria-checked={on}
+                    onClick={() =>
+                      update((f) => ({
+                        serviceSelections: patchSelection(f.serviceSelections ?? [], sel.serviceId, { license: { key: l.key, pct: l.pct } }),
+                      }))
+                    }
+                    className={`flex min-h-14 flex-col gap-1 rounded-2xl border-2 px-3 py-2.5 text-left transition-colors ${
+                      on ? 'border-deep-purple bg-lavender-light' : 'border-line hover:border-soft-purple'
+                    }`}
+                  >
+                    <span className="text-sm font-semibold">{LICENSE_LABEL[l.key]}</span>
+                    <span className="text-xs text-ink-soft flex-1">{t(LICENSE_DESC[l.key])}</span>
+                    <span className="text-xs font-semibold text-deep-purple">{pct ? `+${pct}%` : t('commissions.license.included')}</span>
+                  </button>
+                )
+              })}
+            </div>
+          </fieldset>
+        )
+      })}
+    </div>
+  )
+}

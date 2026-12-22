@@ -175,6 +175,16 @@ describe('helpers', () => {
     const l = layoutTemplate(small, [{ code: 'YSU001', name: 'Eating', itemId: 'it1', baseImageFileId: 'f1' }])
     expect(l.cells[0]).toMatchObject({ code: 'YSU001', name: 'Eating', itemId: 'it1', baseImageFileId: 'f1' })
   })
+  it('keeps the note on cells without moving anything', () => {
+    const plain = items(3)
+    const noted = plain.map((c, i) => ({ ...c, note: i === 0 ? 'Hat: cap #FFAA00' : '' }))
+    const a = layoutTemplate(small, plain)
+    const b = layoutTemplate(small, noted)
+    expect(b.cells[0].note).toBe('Hat: cap #FFAA00')
+    expect('note' in b.cells[1]).toBe(false)
+    expect(b.cells.map((c) => [c.rect, c.labelRect])).toEqual(a.cells.map((c) => [c.rect, c.labelRect]))
+    expect([b.canvasWidth, b.canvasHeight]).toEqual([a.canvasWidth, a.canvasHeight])
+  })
   it('maxCellSizeForCap finds the largest fitting size', () => {
     const s = { ...DEFAULT_SETTINGS, cellSize: 1000 }
     const size = maxCellSizeForCap(s, items(20))!

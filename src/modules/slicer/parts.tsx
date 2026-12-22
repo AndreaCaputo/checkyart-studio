@@ -217,6 +217,7 @@ function CropTile({
           {cell.tier && <p className="text-xs text-ink-soft">{cell.tier}</p>}
         </div>
       )}
+      {cell.note && <p className="text-xs text-ink-soft break-words">{cell.note}</p>}
       <div className="flex gap-1.5">
         <Button size="sm" variant={cell.include ? 'secondary' : 'ghost'} className="flex-1 !h-11" onClick={onToggle} icon={cell.include ? <Check className="size-4" /> : <EyeOff className="size-4" />}>
           {cell.include ? tr('slicer.crop.included') : tr('slicer.crop.excluded')}

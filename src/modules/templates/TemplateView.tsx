@@ -151,7 +151,10 @@ export function TemplateView({ id }: { id: string }) {
               {t.cells.map((c) => (
                 <li key={c.index} className="flex items-baseline gap-2">
                   <span className="w-16 shrink-0 font-bold text-deep-purple">{c.code}</span>
-                  <span className="min-w-0 flex-1 truncate">{c.name}</span>
+                  <span className="min-w-0 flex-1">
+                    <span className="block truncate">{c.name}</span>
+                    {c.note && <span className="block text-xs text-ink-soft break-words">{c.note}</span>}
+                  </span>
                   <span className="text-xs text-ink-soft tabular-nums">
                     {c.rect.x},{c.rect.y}
                   </span>

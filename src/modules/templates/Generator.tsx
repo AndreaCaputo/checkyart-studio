@@ -8,6 +8,7 @@ import { templatesRepo, presetsRepo } from '@/db/repos'
 import { saveFile } from '@/db/files'
 import { PLATFORMS, PLATFORM_LABEL, type Platform, type Preset, type Template, type UUID } from '@/db/types'
 import { downloadBlob } from '@/lib/download'
+import { itemChoicesText } from '@/lib/serviceOptions'
 import { getExportSpecs, formatsLabel } from '@/modules/export/platformSpecs'
 import { Button } from '@/ui/Button'
 import { Field, Input, Select } from '@/ui/Field'
@@ -115,11 +116,13 @@ export function Generator({ source }: { source: Source }) {
           order.items.map((it) => {
             const cat = it.catalogItemId ? byId.get(it.catalogItemId) : undefined
             const ych = it.kind === 'ych'
+            const note = itemChoicesText(it)
             return {
               itemId: it.id,
               code: it.code,
               name: it.tier ? `${it.name}${it.name ? ' · ' : ''}${it.tier}` : it.name,
               ...(ych && cat?.imageFileId ? { baseImageFileId: cat.imageFileId } : {}),
+              ...(note ? { note } : {}),
             }
           }),
         )
@@ -131,7 +134,7 @@ export function Generator({ source }: { source: Source }) {
         setClientName(t.clientName)
         setPlatforms(t.platforms)
         setSettings(normalizeSettings(t.settings))
-        setCells(t.cells.map(({ itemId, code, name, baseImageFileId }) => ({ itemId, code, name, baseImageFileId })))
+        setCells(t.cells.map(({ itemId, code, name, baseImageFileId, note }) => ({ itemId, code, name, baseImageFileId, note })))
       }
       setReady(true)
     })()
@@ -398,21 +401,30 @@ export function Generator({ source }: { source: Source }) {
                     <div className="min-w-0">
                       <p className="text-xs font-bold text-deep-purple">{c.code}</p>
                       <p className="truncate text-sm">{c.name || '—'}</p>
+                      {c.note && <p className="text-xs text-ink-soft break-words">{c.note}</p>}
                     </div>
                   ) : (
-                    <>
+                    <div className="grid min-w-0 flex-1 gap-1.5">
+                      <div className="flex items-center gap-2">
+                        <Input
+                          aria-label={t('templates.gen.cellCodeAria', { n: i + 1 })}
+                          value={c.code}
+                          onChange={(e) => setCells((cs) => cs.map((x, j) => (j === i ? { ...x, code: e.target.value } : x)))}
+                          className="w-24 shrink-0 font-semibold"
+                        />
+                        <Input
+                          aria-label={t('templates.gen.cellNameAria', { n: i + 1 })}
+                          value={c.name}
+                          onChange={(e) => setCells((cs) => cs.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
+                        />
+                      </div>
                       <Input
-                        aria-label={t('templates.gen.cellCodeAria', { n: i + 1 })}
-                        value={c.code}
-                        onChange={(e) => setCells((cs) => cs.map((x, j) => (j === i ? { ...x, code: e.target.value } : x)))}
-                        className="w-24 shrink-0 font-semibold"
+                        aria-label={t('templates.gen.cellNoteAria', { n: i + 1 })}
+                        placeholder={t('templates.gen.cellNotePlaceholder')}
+                        value={c.note ?? ''}
+                        onChange={(e) => setCells((cs) => cs.map((x, j) => (j === i ? { ...x, note: e.target.value } : x)))}
                       />
-                      <Input
-                        aria-label={t('templates.gen.cellNameAria', { n: i + 1 })}
-                        value={c.name}
-                        onChange={(e) => setCells((cs) => cs.map((x, j) => (j === i ? { ...x, name: e.target.value } : x)))}
-                      />
-                    </>
+                    </div>
                   )}
                 </li>
               ))}

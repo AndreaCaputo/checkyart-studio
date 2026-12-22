@@ -72,7 +72,7 @@ export function ImageField({
         {over && url && <div className="absolute inset-0 grid place-items-center bg-lavender/70 text-sm font-semibold text-deep-purple">{t('catalog.cover.dropToReplace')}</div>}
       </div>
       {url && (
-        <div className="flex gap-2">
+        <div className="flex flex-wrap gap-2">
           <button type="button" onClick={pick} className="inline-flex items-center gap-1.5 rounded-full bg-lavender-light px-4 min-h-11 text-sm font-semibold text-deep-purple hover:bg-lavender">
             <RefreshCw className="size-4" /> {t('catalog.cover.replace')}
           </button>

@@ -4,7 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { Images, Pencil, Plus, Upload } from 'lucide-react'
 import { useT } from '@/i18n'
 import { db } from '@/db/db'
-import { SERVICE_STATUS_LABEL, type AssetType, type CatalogItem, type Service, type ServiceCategory } from '@/db/types'
+import { ASSET_TYPE_LABEL, ASSET_TYPES, SERVICE_STATUS_LABEL, type AssetType, type CatalogItem, type Service, type ServiceCategory } from '@/db/types'
 import { Button } from '@/ui/Button'
 import { SearchInput, Select } from '@/ui/Field'
 import { EmptyState, Tabs, Tag, Thumb } from '@/ui/misc'
@@ -121,8 +121,11 @@ export function CatalogPage() {
         <SearchInput className="flex-1 min-w-52" value={query} onChange={setQuery} placeholder={t('catalog.page.searchPlaceholder')} />
         <Select className="!w-36" value={type} onChange={(e) => setType(e.target.value as AssetType | 'all')} aria-label={t('catalog.page.type')}>
           <option value="all">{t('catalog.page.allTypes')}</option>
-          <option value="emote">{t('catalog.page.emotes')}</option>
-          <option value="badge">{t('catalog.page.badges')}</option>
+          {ASSET_TYPES.map((ty) => (
+            <option key={ty} value={ty}>
+              {ASSET_TYPE_LABEL[ty]}
+            </option>
+          ))}
         </Select>
         <Select className="!w-36" value={status} onChange={(e) => setStatus(e.target.value as AssetStatusFilter)} aria-label={t('catalog.page.status')}>
           <option value="active">{t('catalog.page.active')}</option>
@@ -271,7 +274,7 @@ function AssetGrid({
             <div className="p-3 grid gap-1.5">
               <p className="font-semibold leading-snug">{i.name}</p>
               <div className="flex flex-wrap gap-1">
-                {i.assetType === 'badge' && <Tag tone="sky">{t('catalog.page.badge')}</Tag>}
+                {i.assetType !== 'emote' && <Tag tone="sky">{ASSET_TYPE_LABEL[i.assetType]}</Tag>}
                 {i.price !== undefined && <Tag tone="butter">{formatPrice(i.price)}</Tag>}
                 {hideServiceId
                   ? svcs.length > 0 && <Tag tone="plain">{tp('catalog.page.servicesPlus', svcs.length)}</Tag>

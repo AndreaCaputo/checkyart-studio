@@ -9,7 +9,9 @@ import { daysRemaining, dueLabel, formatDateLong } from '@/lib/time'
 import { assetTypeLabel } from '@/modules/export/platformSpecs'
 import { Button } from '@/ui/Button'
 import { Swatch, Thumb } from '@/ui/misc'
+import { ItemChoices, SelectionSummary } from './ChoiceViews'
 import { effectivePlatforms, groupCart, removeLine, type PlatformOption, type StepKey, type ValidationIssue, STEPS } from './logic'
+import { PriceRows } from './PriceRows'
 import type { StepProps } from './wizardTypes'
 
 /** Always-visible order recap: compact, grouped by service, with the full price breakdown. */
@@ -89,6 +91,7 @@ export function Recap({
                             {r.qty > 1 && <span className="font-semibold"> × {r.qty}</span>}
                           </span>
                           <span className="font-mono text-xs text-deep-purple">{r.code}</span>
+                          <ItemChoices addons={r.addons} customizations={r.customizations} />
                         </span>
                         <button
                           type="button"
@@ -107,6 +110,12 @@ export function Recap({
             </ul>
           )}
         </Section>
+
+        {groups.length > 0 && (
+          <Section block label={t('commissions.choices.licensesExtras')} onEdit={() => onGo('terms')}>
+            <SelectionSummary items={form.items} selections={form.serviceSelections ?? []} />
+          </Section>
+        )}
 
         <Section label={t('commissions.step.platforms')} onEdit={() => onGo('platforms')}>
           {platforms.length === 0 ? (
@@ -142,15 +151,6 @@ export function Recap({
             {RUSH_LABEL[form.rush]}
             {price.rush > 0 && <span className="block text-ink-soft">+{price.rushPct}% · {formatEUR(price.rush)}</span>}
           </Section>
-          <Section label={t('commissions.commercial')}>
-            {form.commercial ? (
-              <>
-                {t('common.yes')}<span className="block text-ink-soft">+{price.commercialPct}% · {formatEUR(price.commercial)}</span>
-              </>
-            ) : (
-              t('common.no')
-            )}
-          </Section>
         <Section label={t('commissions.privacy')}>
           {PRIVACY_LABEL[form.privacy.option]}
           {price.privacy > 0 && <span className="text-ink-soft"> · {formatEUR(price.privacy)}</span>}
@@ -163,15 +163,13 @@ export function Recap({
 
         <div className="py-3">
           <dt className="text-[11px] font-bold uppercase tracking-widest text-ink-soft mb-1">{t('commissions.total')}</dt>
-          <dd className="grid grid-cols-[1fr_auto] gap-y-0.5 text-ink-soft">
-            <span>{t('commissions.recap.base')}</span>
-            <span className="tabular-nums text-right">{formatEUR(price.base)}</span>
-            {price.commercial > 0 && (<><span>{t('commissions.recap.commercial')}</span><span className="tabular-nums text-right">{formatEUR(price.commercial)}</span></>)}
-            {price.privacy > 0 && (<><span>{t('commissions.recap.privacyFee')}</span><span className="tabular-nums text-right">{formatEUR(price.privacy)}</span></>)}
-            {price.rush > 0 && (<><span>{t('commissions.recap.rush')}</span><span className="tabular-nums text-right">{formatEUR(price.rush)}</span></>)}
+          <dd>
+          <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-0.5 text-ink-soft">
+            <PriceRows price={price} rush={form.rush} count={form.items.length} />
             {price.overridden && (<><span>{t('commissions.priceComputed')}</span><span className="tabular-nums text-right line-through">{formatEUR(price.computed)}</span></>)}
             <span className="font-display text-2xl font-semibold text-ink mt-1">{price.overridden ? t('commissions.priceAgreed') : t('commissions.total')}</span>
             <span className="font-display text-2xl font-semibold text-ink tabular-nums text-right mt-1">{formatEUR(price.total)}</span>
+          </dl>
           </dd>
         </div>
       </dl>

@@ -9,6 +9,8 @@ export interface CellState {
   name: string
   itemId?: UUID
   tier?: string
+  /** Client's choices printed on the template. */
+  note?: string
   /** Cell rect in uploaded-image px. */
   rect: Rect
   /** Manual crop override in image px. */
@@ -68,6 +70,7 @@ export function cellsFromTemplate(t: Template, imgW: number, imgH: number, order
         name: c.name || item?.name || `cell-${c.index + 1}`,
         itemId: c.itemId,
         tier: item?.tier,
+        ...(c.note ? { note: c.note } : {}),
       }
     })
 }
@@ -76,7 +79,7 @@ export function cellsFromTemplate(t: Template, imgW: number, imgH: number, order
 export function cellsFromGrid(rects: Rect[], prev: CellState[] = []): CellState[] {
   return rects.map((r, i) => {
     const p = prev.find((c) => c.index === i)
-    return p ? { ...blankCell(i, r), code: p.code, name: p.name, include: p.include } : blankCell(i, r)
+    return p ? { ...blankCell(i, r), code: p.code, name: p.name, include: p.include, ...(p.note ? { note: p.note } : {}) } : blankCell(i, r)
   })
 }
 

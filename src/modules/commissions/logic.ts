@@ -5,13 +5,15 @@ import type {
   CategoryKind,
   ChosenAddon,
   ChosenCustomization,
+  DeliveryTime,
   ExportFormatPreset,
   Order,
   OrderItem,
   Platform,
+  QuantityDiscount,
   Service,
 } from '@/db/types'
-import { PLATFORMS } from '@/db/types'
+import { DELIVERY_TIMES, PLATFORMS } from '@/db/types'
 import { uuid } from '@/db/records'
 import { itemChoicesKey, syncSelections } from '@/lib/serviceOptions'
 import { t } from '@/i18n'
@@ -194,6 +196,29 @@ export function moveItem<T>(list: T[], from: number, to: number): T[] {
   const [x] = next.splice(from, 1)
   next.splice(to, 0, x)
   return next
+}
+
+/* ---------------- Discounts and delivery ---------------- */
+
+/** The first tier not reached yet (the smallest quantity above `count`). */
+export function nextDiscount(discounts: QuantityDiscount[] | undefined, count: number): QuantityDiscount | undefined {
+  return (discounts ?? []).filter((d) => d.minQty > count && d.value > 0).sort((a, b) => a.minQty - b.minQty)[0]
+}
+
+/** The longest delivery time among the services, if any has one. */
+export function longestDelivery(services: Pick<Service, 'deliveryTime'>[]): DeliveryTime | undefined {
+  const rank = Math.max(-1, ...services.map((s) => (s.deliveryTime ? DELIVERY_TIMES.indexOf(s.deliveryTime) : -1)))
+  return DELIVERY_TIMES[rank]
+}
+
+/** Deadline date (YYYY-MM-DD) counted from `today`; a month end clamps (31 Jan + 1m = 28/29 Feb). */
+export function deadlineFromDelivery(today: string, time: DeliveryTime): string {
+  const [y, m, d] = today.split('-').map(Number)
+  const n = Number(time.slice(0, -1))
+  const date = time.endsWith('w')
+    ? new Date(Date.UTC(y, m - 1, d + n * 7))
+    : new Date(Date.UTC(y, m - 1 + n, Math.min(d, new Date(Date.UTC(y, m + n, 0)).getUTCDate())))
+  return date.toISOString().slice(0, 10)
 }
 
 /* ---------------- Platforms (depend on the cart) ---------------- */

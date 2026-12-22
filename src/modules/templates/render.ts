@@ -162,6 +162,37 @@ function inkFor(bg: string): { ink: string; soft: string } {
   return lum > 0.55 ? { ink: '#302B3D', soft: '#5B4C8A' } : { ink: '#FFFFFF', soft: '#EAE6FC' }
 }
 
+/** #RRGGBB colours mentioned in a note (drawn as dots after the text). */
+export const noteColors = (note: string): string[] => note.match(/#[0-9a-f]{6}(?![0-9a-z])/gi) ?? []
+
+/** Second label line, kept inside labelRect: ellipsized text, then the colour dots if they fit. */
+function drawNote(ctx: CanvasRenderingContext2D, note: string, lr: Rect, soft: string) {
+  const px = Math.round(lr.h * 0.28)
+  const base = lr.y + lr.h * 0.85
+  const dot = px * 0.8
+  const gap = px * 0.3
+  const colors = noteColors(note).slice(0, 6)
+  let dotsW = colors.length * (dot + gap)
+  if (dotsW > lr.w * 0.4) dotsW = 0 // narrow cell: the hex text is enough
+  ctx.textAlign = 'left'
+  ctx.fillStyle = soft
+  ctx.font = `600 ${px}px ${SANS_FONT}`
+  const text = ellipsize(ctx, note, lr.w - dotsW)
+  ctx.fillText(text, lr.x, base)
+  if (!dotsW) return
+  let x = lr.x + ctx.measureText(text).width + gap
+  ctx.strokeStyle = soft // outline keeps dots visible on a similar background
+  ctx.lineWidth = Math.max(1, px * 0.08)
+  for (const color of colors) {
+    ctx.fillStyle = color
+    ctx.beginPath()
+    ctx.arc(x + dot / 2, base - px * 0.35, dot / 2, 0, Math.PI * 2)
+    ctx.fill()
+    ctx.stroke()
+    x += dot + gap
+  }
+}
+
 /* ---------------- main render ---------------- */
 
 export function renderTemplate(ctx: CanvasRenderingContext2D, d: RenderData, bitmaps: BitmapMap, scale = 1) {
@@ -243,8 +274,10 @@ export function renderTemplate(ctx: CanvasRenderingContext2D, d: RenderData, bit
 
     const lr = c.labelRect
     if (lr.h > 0) {
-      const base = lr.y + lr.h * 0.7
-      const codePx = Math.round(lr.h * 0.42)
+      // With a note the label holds two lines; without it the layout is unchanged.
+      const note = c.note?.trim()
+      const base = lr.y + lr.h * (note ? 0.45 : 0.7)
+      const codePx = Math.round(lr.h * (note ? 0.38 : 0.42))
       ctx.textAlign = 'left'
       ctx.fillStyle = soft
       ctx.font = `800 ${codePx}px ${SANS_FONT}`
@@ -254,10 +287,11 @@ export function renderTemplate(ctx: CanvasRenderingContext2D, d: RenderData, bit
       const name = c.name.trim()
       if (name) {
         ctx.fillStyle = ink
-        ctx.font = `600 ${Math.round(lr.h * 0.46)}px ${DISPLAY_FONT}`
+        ctx.font = `600 ${Math.round(lr.h * (note ? 0.4 : 0.46))}px ${DISPLAY_FONT}`
         const nx = lr.x + (code ? codeW + codePx * 0.6 : 0)
         ctx.fillText(ellipsize(ctx, name, lr.x + lr.w - nx), nx, base)
       }
+      if (note) drawNote(ctx, note, lr, soft)
     }
   }
 

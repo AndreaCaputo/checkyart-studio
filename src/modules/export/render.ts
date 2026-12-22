@@ -1,9 +1,10 @@
 /** Canvas side of the export: progressive high-quality downscale + ZIP building. */
 import JSZip from 'jszip'
 import { t } from '@/i18n'
-import type { UUID } from '@/db/types'
+import type { PackageFile, UUID } from '@/db/types'
 import { getFile } from '@/db/files'
 import { bitmapSize, canvasToBlob, createCanvas, loadBitmap, nextFrame } from '@/lib/image'
+import { addPackagesToZip } from '@/lib/packageZip'
 import { exceedsLimit, type PlannedFile } from './exportPlan'
 import { fitContain, planSizeChain } from './sizePlan'
 
@@ -120,10 +121,23 @@ export async function generateFiles(
   return results
 }
 
-export async function buildZip(files: GeneratedFile[], onProgress?: (percent: number) => void): Promise<Blob> {
+export interface ZipExtras {
+  packages: { name: string; files: PackageFile[] }[]
+  /** Folder inside the ZIP, with trailing slash. */
+  root: string
+}
+
+/** `missing` = names of package files no longer in storage (the ZIP is built without them). */
+export async function buildZip(
+  files: Pick<GeneratedFile, 'zipPath' | 'blob'>[],
+  extras?: ZipExtras,
+  onProgress?: (percent: number) => void,
+): Promise<{ blob: Blob; missing: string[] }> {
   const zip = new JSZip()
   for (const f of files) zip.file(f.zipPath, f.blob, { binary: true })
-  return zip.generateAsync({ type: 'blob', compression: 'STORE', mimeType: 'application/zip' }, (m) =>
+  const missing = extras ? await addPackagesToZip(zip, extras.packages, extras.root) : []
+  const blob = await zip.generateAsync({ type: 'blob', compression: 'STORE', mimeType: 'application/zip' }, (m) =>
     onProgress?.(m.percent),
   )
+  return { blob, missing }
 }

@@ -23,6 +23,10 @@ import { Select } from '@/ui/Field'
 import { StatusPill, Swatch, Tag, Thumb } from '@/ui/misc'
 import { PageHeader } from '@/ui/PageHeader'
 import { formatEUR, priceOrder } from '@/lib/pricing'
+import { selectionsFromLegacy } from '@/lib/serviceOptions'
+import { ItemChoices, SelectionSummary } from './ChoiceViews'
+import { FilesToDeliver } from './FilesToDeliver'
+import { PriceRows } from './PriceRows'
 import { daysRemaining, dueLabel, formatDateLong } from '@/lib/time'
 import { useToast } from '@/ui/Toast'
 
@@ -73,6 +77,8 @@ export function CommissionDetail() {
 
   const { order, client, templates, sliceSets, deliverables, catalog } = data
   const latestTemplate = templates?.[0]
+  // Orders made before 3.0: derived for display only, the stored order is priced as it is.
+  const selections = order.serviceSelections ?? selectionsFromLegacy(order)
 
   async function setStatus(s: OrderStatus) {
     await ordersRepo.setStatus(order!.id, s)
@@ -114,10 +120,21 @@ export function CommissionDetail() {
                   {(it.tier || it.variant || it.notes) && (
                     <p className="px-1 text-xs text-ink-soft line-clamp-2">{[it.tier, it.variant, it.notes].filter(Boolean).join(' · ')}</p>
                   )}
+                  <div className="px-1">
+                    <ItemChoices addons={it.addons} customizations={it.customizations} />
+                  </div>
                 </li>
               ))}
             </ul>
           </Panel>
+
+          {order.items.length > 0 && (
+            <Panel title={t('commissions.choices.licensesExtras')}>
+              <SelectionSummary items={order.items} selections={selections} />
+            </Panel>
+          )}
+
+          <FilesToDeliver order={order} />
 
           <Panel title={t('commissions.detail.workflow')}>
             <div className="grid sm:grid-cols-3 gap-3 mb-4">
@@ -227,7 +244,6 @@ export function CommissionDetail() {
               <div className="flex justify-between gap-2"><dt className="text-ink-soft">{t('commissions.detail.platforms')}</dt><dd className="flex gap-1 flex-wrap justify-end">{order.platforms.map((p) => <Tag key={p}>{PLATFORM_LABEL[p]}</Tag>)}</dd></div>
               <div className="flex justify-between gap-2"><dt className="text-ink-soft">{t('commissions.deadline')}</dt><dd className="text-right">{order.deadline ? <>{formatDateLong(order.deadline.date)}<span className="block text-xs text-ink-soft">{dueLabel(daysRemaining(order.deadline)).label} · {order.deadline.tz}</span></> : '—'}</dd></div>
               <div className="flex justify-between gap-2"><dt className="text-ink-soft">{t('commissions.rush')}</dt><dd>{RUSH_LABEL[order.rush ?? 'standard']}</dd></div>
-              <div className="flex justify-between gap-2"><dt className="text-ink-soft">{t('commissions.commercial')}</dt><dd>{order.commercial ? t('common.yes') : t('common.no')}</dd></div>
               <div className="flex justify-between gap-2"><dt className="text-ink-soft">{t('commissions.privacy')}</dt><dd className="text-right">{PRIVACY_LABEL[order.privacy?.option ?? 'public']}{order.privacy?.notes && <span className="block text-xs text-ink-soft">{order.privacy.notes}</span>}</dd></div>
             </dl>
           </Panel>
@@ -292,24 +308,20 @@ export function CommissionDetail() {
 
 /** Snapshot breakdown: the rules stored on the order, not today's settings. */
 function PriceBreakdownList({ order }: { order: import('@/db/types').Order }) {
-  const { t, tp } = useT()
+  const { t } = useT()
   const p = priceOrder(order)
-  const row = (label: string, v: number) => (
-    <div className="flex justify-between gap-2">
-      <dt className="text-ink-soft">{label}</dt>
-      <dd className="tabular-nums">{formatEUR(v)}</dd>
-    </div>
-  )
   return (
-    <dl className="grid gap-1.5 text-sm">
-      {row(t('commissions.detail.base', { assets: tp('commissions.assetCount', order.items.length) }), p.base)}
-      {p.commercial > 0 && row(t('commissions.detail.commercialPct', { pct: p.commercialPct ?? '…' }), p.commercial)}
-      {p.privacy > 0 && row(t('commissions.privacyFeeNda'), p.privacy)}
-      {p.rush > 0 && row(t('commissions.detail.rushPct', { pct: p.rushPct }), p.rush)}
-      {p.overridden && row(t('commissions.priceComputed'), p.computed)}
-      <div className="flex justify-between gap-2 border-t border-line pt-2 mt-1 font-display text-xl font-semibold">
-        <dt>{p.overridden ? t('commissions.priceAgreed') : t('commissions.total')}</dt>
-        <dd className="tabular-nums">{formatEUR(p.total)}</dd>
+    <dl className="grid grid-cols-[1fr_auto] gap-x-3 gap-y-1.5 text-sm [&_dt]:text-ink-soft">
+      <PriceRows price={p} rush={order.rush ?? 'standard'} count={order.items.length} />
+      {p.overridden && (
+        <>
+          <dt>{t('commissions.priceComputed')}</dt>
+          <dd className="tabular-nums text-right">{formatEUR(p.computed)}</dd>
+        </>
+      )}
+      <div className="col-span-2 flex justify-between gap-2 border-t border-line pt-2 mt-1 font-display text-xl font-semibold">
+        <span>{p.overridden ? t('commissions.priceAgreed') : t('commissions.total')}</span>
+        <span className="tabular-nums">{formatEUR(p.total)}</span>
       </div>
     </dl>
   )

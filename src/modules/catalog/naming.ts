@@ -76,3 +76,6 @@ export function formatPrice(n: number | undefined, fallback = '—'): string {
   if (n === undefined) return fallback
   return `€${Number.isInteger(n) ? n : n.toFixed(2)}`
 }
+
+/** Starting price as VGen shows it: "From €10.00". */
+export const fromPrice = (n: number | undefined): string | undefined => (n === undefined ? undefined : `From €${n.toFixed(2)}`)

@@ -144,7 +144,7 @@ export function newSelection(service: Service | undefined): ServiceSelection {
 /** Keep exactly one selection per service in the cart (drops removed services, adds missing ones). */
 export function syncSelections(items: OrderItem[], selections: ServiceSelection[], services: Service[] = []): ServiceSelection[] {
   const ids = [...new Set(items.map((i) => i.serviceId))]
-  return ids.map((id) => selections.find((x) => x.serviceId === id) ?? newSelection(services.find((s) => s.id === id)))
+  return ids.map((id) => selections.find((x) => x.serviceId === id) ?? { ...newSelection(services.find((s) => s.id === id)), serviceId: id })
 }
 
 export const patchSelection = (

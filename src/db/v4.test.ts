@@ -125,6 +125,12 @@ describe('commission choices', () => {
     expect(itemChoicesText(back.items[0])).toBe('Hat color: pastel #111111 #222222 #333333')
   })
 
+  it('a line added without its service record still gets a selection for that service', async () => {
+    const { service, eating } = await summer()
+    const f = pick(await newOrder())
+    expect(applyPatch(f, { items: [lineFromAsset(eating, service, 'ych')] }).serviceSelections![0].serviceId).toBe(service.id)
+  })
+
   it('removing the last asset of a service drops its choices', async () => {
     const { service, eating } = await summer()
     const f = cartOf(await newOrder(), [eating, service, 'ych'])

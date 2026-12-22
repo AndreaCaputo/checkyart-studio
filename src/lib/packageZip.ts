@@ -1,17 +1,24 @@
 /** ZIP of ready-made deliverables: files go in untouched, one folder per package. */
 import JSZip from 'jszip'
 import { getFile } from '@/db/files'
-import type { PackageFile } from '@/db/types'
+
+/** A stored file, or one just picked in the editor and not saved yet (`file`). */
+export interface ZipSource {
+  name: string
+  fileId?: string
+  file?: Blob
+}
+type ZipPackage = { name: string; files: ZipSource[] }
 
 export interface ZipEntry {
   path: string
-  file: PackageFile
+  file: ZipSource
 }
 
 const clean = (s: string, fallback: string) => s.replace(/[\\/:*?"<>|\u0000-\u001f]+/g, ' ').replace(/\s+/g, ' ').trim().replace(/^\.+|\.+$/g, '') || fallback
 
 /** Paths inside the ZIP; equal names get " (2)", " (3)"… so nothing is overwritten. */
-export function packageEntries(packages: { name: string; files: PackageFile[] }[], root = ''): ZipEntry[] {
+export function packageEntries(packages: ZipPackage[], root = ''): ZipEntry[] {
   const used = new Set<string>()
   return packages.flatMap((p) =>
     p.files.map((file) => {
@@ -27,18 +34,26 @@ export function packageEntries(packages: { name: string; files: PackageFile[] }[
   )
 }
 
+const blobOf = async (f: ZipSource) => f.file ?? (f.fileId ? (await getFile(f.fileId))?.blob : undefined)
+
 /** Add the packages to a ZIP. Returns the names of files no longer in storage. */
-export async function addPackagesToZip(zip: JSZip, packages: { name: string; files: PackageFile[] }[], root = ''): Promise<string[]> {
+export async function addPackagesToZip(zip: JSZip, packages: ZipPackage[], root = ''): Promise<string[]> {
   const missing: string[] = []
   for (const { path, file } of packageEntries(packages, root)) {
-    const stored = await getFile(file.fileId)
-    if (stored) zip.file(path, stored.blob)
+    const blob = await blobOf(file)
+    if (blob) zip.file(path, blob)
     else missing.push(file.name)
   }
   return missing
 }
 
-export async function buildPackageZip(packages: { name: string; files: PackageFile[] }[]): Promise<{ blob: Blob; missing: string[] }> {
+export async function buildPackageZip(packages: ZipPackage[]): Promise<{ blob: Blob; missing: string[] }> {
+  // A ZIP prepared by the artist is delivered as it is, not wrapped in another one.
+  const all = packages.flatMap((p) => p.files)
+  if (all.length === 1 && /\.zip$/i.test(all[0].name)) {
+    const ready = await blobOf(all[0])
+    if (ready) return { blob: ready, missing: [] }
+  }
   const zip = new JSZip()
   const missing = await addPackagesToZip(zip, packages)
   return { blob: await zip.generateAsync({ type: 'blob', compression: 'STORE' }), missing }

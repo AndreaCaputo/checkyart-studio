@@ -79,6 +79,8 @@ export const it = {
   'templates.gen.view': 'View',
   'templates.gen.cellCodeAria': 'Codice cella {n}',
   'templates.gen.cellNameAria': 'Nome cella {n}',
+  'templates.gen.cellNoteAria': 'Scelte del cliente, cella {n}',
+  'templates.gen.cellNotePlaceholder': 'Scelte del cliente (facoltative)',
   'templates.gen.resetCells': 'Ripristina codici e nomi predefiniti',
 
   // settings form
@@ -237,6 +239,8 @@ export const en: Record<keyof typeof it, string> = {
   'templates.gen.view': 'View',
   'templates.gen.cellCodeAria': 'Cell {n} code',
   'templates.gen.cellNameAria': 'Cell {n} name',
+  'templates.gen.cellNoteAria': 'Cell {n} client choices',
+  'templates.gen.cellNotePlaceholder': 'Client choices (optional)',
   'templates.gen.resetCells': 'Restore default codes and names',
 
   'templates.form.dimensions': 'Dimensions',

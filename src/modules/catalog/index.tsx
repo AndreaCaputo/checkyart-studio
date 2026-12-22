@@ -1,5 +1,5 @@
 import { useT } from '@/i18n'
-import { NavLink, Route, Routes } from 'react-router-dom'
+import { NavLink, Route, Routes, useLocation } from 'react-router-dom'
 import { PageHeader } from '@/ui/PageHeader'
 import { CatalogPage } from './CatalogPage'
 import { ServiceEditor } from './ServiceEditor'
@@ -19,9 +19,11 @@ const seg = ({ isActive }: { isActive: boolean }) =>
  */
 export function CatalogModule() {
   const { t } = useT()
+  // The service editor is a full page with its own header.
+  const editing = /^\/catalog\/services\/./.test(useLocation().pathname)
   return (
     <div>
-      <PageHeader
+      {!editing && <PageHeader
         eyebrow={t('catalog.module.eyebrow')}
         title={t('catalog.module.title')}
         description={t('catalog.module.description')}
@@ -35,7 +37,7 @@ export function CatalogModule() {
             </NavLink>
           </nav>
         }
-      />
+      />}
       <Routes>
         <Route index element={<CatalogPage />} />
         <Route path="services" element={<ServicesPage />} />

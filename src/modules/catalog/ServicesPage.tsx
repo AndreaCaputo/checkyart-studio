@@ -1,13 +1,13 @@
 import { useEffect, useMemo, useState } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Archive, ArchiveRestore, Copy, FolderInput, Layers, Pencil, Plus, Settings2, Trash2, Users } from 'lucide-react'
+import { Archive, ArchiveRestore, Copy, FolderInput, Layers, Plus, Settings2, Trash2, Users } from 'lucide-react'
 import { useT } from '@/i18n'
 import { db } from '@/db/db'
 import { validatePrefix } from '@/db/codes'
 import { servicesRepo } from '@/db/repos'
-import { ASSET_TYPE_LABEL, SERVICE_STATUS_LABEL, type CatalogItem, type Order, type Service, type ServiceCategory, type ServiceStatus } from '@/db/types'
-import { queueByService, type ServiceQueue } from '@/lib/queue'
+import { ASSET_TYPE_LABEL, FINISHED_STATUSES, SERVICE_STATUS_LABEL, type CatalogItem, type Order, type Service, type ServiceCategory, type ServiceStatus } from '@/db/types'
+import { effectiveStatus, queueByService, type ServiceQueue } from '@/lib/queue'
 import { Button } from '@/ui/Button'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { Select } from '@/ui/Field'
@@ -15,14 +15,14 @@ import { EmptyState, Tag } from '@/ui/misc'
 import { useToast } from '@/ui/Toast'
 import { resolveCategoryParam, servicesOfCategory } from './assets'
 import { CategoryManager } from './CategoryManager'
-import { formatPrice } from './naming'
+import { fromPrice } from './naming'
 import { reorderSubset } from './order'
 import { DragHandle, Menu, ServiceCover, STATUS_TONE } from './parts'
 import { useSortable } from './useSortable'
 
 /** Services grouped by macro-category, VGen-style rows with drag & drop order. */
 export function ServicesPage() {
-  const { t } = useT()
+  const { t, tp } = useT()
   const toast = useToast()
   const navigate = useNavigate()
   const [params, setParams] = useSearchParams()
@@ -98,6 +98,10 @@ export function ServicesPage() {
     setBusy(false)
     setDeleting(undefined)
   }
+
+  // Commissions still being worked on protect their service: archive only.
+  const inUse = deleting ? orders.filter((o) => !FINISHED_STATUSES.includes(o.status) && o.items.some((i) => i.serviceId === deleting.id)) : []
+  const canArchive = !!deleting && deleting.status !== 'archived'
 
   if (!categories) return <p className="text-sm text-ink-soft">{t('common.loading')}</p>
 
@@ -208,7 +212,24 @@ export function ServicesPage() {
       <CategoryManager open={managing} onClose={() => setManaging(false)} categories={categories} services={services} />
 
       <ConfirmDialog
-        open={!!deleting}
+        open={!!deleting && inUse.length > 0}
+        title={t('catalog.svc.inUseTitle')}
+        busy={busy}
+        confirmLabel={canArchive ? t('catalog.services.archive') : t('common.close')}
+        onConfirm={() => {
+          if (deleting && canArchive) void run(() => servicesRepo.setStatus(deleting.id, 'archived'), t('catalog.services.archivedToast', { name: deleting.name }))
+          setDeleting(undefined)
+        }}
+        onCancel={() => setDeleting(undefined)}
+      >
+        <p>
+          <b>{deleting?.name}</b> {tp('catalog.svc.inUseBody', inUse.length)} {inUse.slice(0, 5).map((o) => o.code).join(', ')}
+          {inUse.length > 5 && '…'}
+        </p>
+        <p>{t(canArchive ? 'catalog.svc.inUseHint' : 'catalog.svc.inUseArchived')}</p>
+      </ConfirmDialog>
+      <ConfirmDialog
+        open={!!deleting && inUse.length === 0}
         danger
         busy={busy}
         title={t('catalog.services.deleteTitle')}
@@ -267,19 +288,18 @@ function ServiceRow({
 }) {
   const { t, tp } = useT()
   const isArchived = s.status === 'archived'
+  const auto = effectiveStatus(s, queue)
   const moveTargets = categories.filter((c) => c.id !== s.categoryId)
   return (
     <article
-      className={`card flex flex-wrap xl:flex-nowrap items-center gap-x-3 gap-y-2 p-2 pr-3 min-h-20 transition-shadow ${
+      className={`card relative cursor-pointer flex flex-wrap xl:flex-nowrap items-center gap-x-3 gap-y-2 p-2 pr-3 min-h-20 transition-shadow ${
         dragging ? 'shadow-xl ring-2 ring-deep-purple' : 'hover:border-soft-purple'
       } ${isArchived ? 'opacity-75' : ''}`}
     >
-      <Link to={`/catalog/services/${s.id}`} className="shrink-0" aria-label={t('catalog.services.editAria', { name: s.name })} tabIndex={-1}>
-        <ServiceCover service={s} fallbackFileId={fallbackFileId} className="w-28 sm:w-32" />
-      </Link>
+      <ServiceCover service={s} fallbackFileId={fallbackFileId} className="w-28 sm:w-32" />
 
       <div className="flex-1 min-w-48">
-        <Link to={`/catalog/services/${s.id}`} className="text-base font-semibold leading-snug hover:text-deep-purple">
+        <Link to={`/catalog/services/${s.id}`} className="text-base font-semibold leading-snug after:absolute after:inset-0 after:rounded-[inherit] hover:text-deep-purple">
           {s.name}
         </Link>
         <div className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-ink-soft">
@@ -288,13 +308,19 @@ function ServiceRow({
           <span className="font-bold text-deep-purple tracking-wider">{s.prefix}</span>
           <span>{ASSET_TYPE_LABEL[s.assetType]}</span>
           <span>· {tp('catalog.page.designs', s.catalogItemIds.length)}</span>
-          <span className="font-semibold text-ink">· {formatPrice(s.price, t('catalog.services.freePrice'))}{s.price !== undefined && t('catalog.services.perAssetSuffix')}</span>
         </div>
+        <p className="mt-1 text-sm font-semibold text-ink">{fromPrice(s.price) ?? t('catalog.services.freePrice')}</p>
       </div>
 
+      {auto.auto && (
+        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_TONE[auto.status]}`} title={t('catalog.svc.autoNote')}>
+          {SERVICE_STATUS_LABEL[auto.status]} · auto
+        </span>
+      )}
       <QueueBadge queue={queue} />
 
-      <div className="flex items-center gap-1.5 ml-auto">
+      {/* `relative` keeps these controls above the link that covers the whole row. */}
+      <div className="relative flex items-center gap-1.5 ml-auto cursor-default">
         {isArchived ? (
           <Button variant="secondary" icon={<ArchiveRestore className="size-4" />} onClick={onRestore}>
             {t('catalog.services.restore')}
@@ -307,7 +333,7 @@ function ServiceRow({
               aria-label={t('catalog.page.status')}
               onChange={(e) => onStatus(e.target.value as ServiceStatus)}
             >
-              {(['open', 'closed', 'draft'] as const).map((st) => (
+              {(['open', 'waitlist', 'closed', 'draft'] as const).map((st) => (
                 <option key={st} value={st}>
                   {SERVICE_STATUS_LABEL[st]}
                 </option>
@@ -315,12 +341,6 @@ function ServiceRow({
             </Select>
           </>
         )}
-        <Link
-          to={`/catalog/services/${s.id}`}
-          className="inline-flex items-center gap-1.5 rounded-full px-3.5 min-h-11 text-sm font-semibold text-deep-purple bg-lavender-light hover:bg-lavender"
-        >
-          <Pencil className="size-4" /> {t('catalog.services.edit')}
-        </Link>
         <Menu
           label={t('catalog.services.moreActions', { name: s.name })}
           sections={[
