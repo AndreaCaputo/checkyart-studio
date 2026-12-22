@@ -241,7 +241,7 @@ function WeekStrip({
 
 function QueueCard({ orders }: { orders: Order[] }) {
   const { t } = useT()
-  const services = useLiveQuery(() => db.services.where('status').equals('open').sortBy('sortOrder'), [])
+  const services = useLiveQuery(() => db.services.where('status').anyOf('open', 'waitlist').sortBy('sortOrder'), [])
   const queue = useMemo(() => (services ? queueByService(services, orders) : undefined), [services, orders])
   if (!services || services.length === 0 || !queue) return null
   return (
