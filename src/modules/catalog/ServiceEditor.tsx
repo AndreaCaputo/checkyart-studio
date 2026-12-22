@@ -347,7 +347,7 @@ export function ServiceEditor() {
         <div className="grid items-start gap-5 @2xl:grid-cols-[minmax(0,1fr)_15.5rem] @4xl:grid-cols-[minmax(0,1fr)_20rem]">
           {/* ---- What the client buys ---- */}
           <section className="card min-w-0 overflow-hidden">
-            <nav className="flex gap-1 overflow-x-auto overflow-y-hidden border-b border-line px-2 sm:px-3" aria-label={t('catalog.svc.steps')}>
+            <nav className="flex flex-wrap border-b border-line px-2" aria-label={t('catalog.svc.steps')}>
               {STEPS.map((k, i) => {
                 const bad = stepError(k, errors)
                 return (
@@ -356,7 +356,7 @@ export function ServiceEditor() {
                     type="button"
                     aria-current={k === step ? 'step' : undefined}
                     onClick={() => setStep(k)}
-                    className={`-mb-px inline-flex min-h-12 shrink-0 items-center gap-1.5 border-b-2 px-2.5 text-sm font-semibold transition-colors ${
+                    className={`-mb-px inline-flex min-h-12 shrink-0 items-center gap-1.5 border-b-2 px-2 text-sm font-semibold transition-colors ${
                       k === step ? 'border-deep-purple text-deep-purple' : 'border-transparent text-ink-soft hover:text-ink'
                     }`}
                   >

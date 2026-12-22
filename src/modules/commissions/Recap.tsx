@@ -74,7 +74,7 @@ export function Recap({
           {groups.length === 0 ? (
             <Missing />
           ) : (
-            <ul className="grid gap-3 max-h-80 overflow-y-auto pr-1">
+            <ul className="grid grid-cols-[minmax(0,1fr)] gap-3 max-h-80 overflow-y-auto pr-1">
               {groups.map((g) => (
                 <li key={g.key}>
                   <p className="flex justify-between gap-2 font-semibold">

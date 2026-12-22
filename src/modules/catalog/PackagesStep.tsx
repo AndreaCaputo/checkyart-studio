@@ -80,7 +80,7 @@ function PackageCard({ p, onPatch, onDuplicate, onDelete }: { p: PackageInput; o
       <Input value={p.description} onChange={(e) => onPatch({ description: e.target.value })} placeholder={t('catalog.svc.packageDescription')} aria-label={t('catalog.svc.packageDescription')} />
       <Checkbox label={t('catalog.svc.included')} description={t('catalog.svc.includedHint')} checked={p.included} onChange={(included) => onPatch({ included })} />
       {p.files.length > 0 && (
-        <ul className="grid grid-cols-[repeat(auto-fill,minmax(9rem,1fr))] gap-2">
+        <ul className="grid grid-cols-[repeat(auto-fill,minmax(13rem,1fr))] gap-2">
           {p.files.map((f) => (
             <PackageFileCard key={f.id} f={f} onRemove={() => onPatch({ files: p.files.filter((x) => x.id !== f.id) })} />
           ))}

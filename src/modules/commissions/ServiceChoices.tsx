@@ -100,7 +100,7 @@ export function ServiceChoices({ form, update, service }: StepProps & { service:
       </div>
 
       {cards.length > 0 && (
-        <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2 items-start">
+        <ul className="grid gap-3 md:grid-cols-2 items-start">
           {cards.map(({ line, groups, customizables, copy }) => (
             <AssetCard
               key={line.id}

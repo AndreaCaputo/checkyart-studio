@@ -140,13 +140,11 @@ export function StepAssets({ form, update }: StepProps) {
           {serviceId === NO_SERVICE ? (
             <FreeLines form={form} update={update} service={undefined} />
           ) : service ? (
-            <>
-              <ServiceAssets form={form} update={update} service={service} kind={mode} />
-              <ServiceChoices key={service.id} form={form} update={update} service={service} />
-            </>
+            <ServiceAssets form={form} update={update} service={service} kind={mode} />
           ) : null}
         </div>
       </div>
+      {service && serviceId !== NO_SERVICE && <ServiceChoices key={service.id} form={form} update={update} service={service} />}
     </section>
   )
 }
@@ -167,6 +165,11 @@ function ServiceRow({
   onSelect: () => void
 }) {
   const { t } = useT()
+  // No cover: show the first design, as the services list does.
+  const firstImage = useLiveQuery(
+    async () => (s.coverFileId ? undefined : (await db.catalogItems.bulkGet(s.catalogItemIds)).find((a) => a?.imageFileId)?.imageFileId),
+    [s.id, s.coverFileId, s.catalogItemIds.join(',')],
+  )
   const { status, auto } = effectiveStatus(s, queue)
   return (
     <li>
@@ -178,7 +181,7 @@ function ServiceRow({
           selected ? 'border-deep-purple bg-lavender-light shadow-sm' : 'border-line bg-surface hover:border-soft-purple'
         }`}
       >
-        <Thumb fileId={s.coverFileId} className="w-24 aspect-video shrink-0 rounded-xl" fit="cover" />
+        <Thumb fileId={s.coverFileId ?? firstImage} className="w-24 aspect-video shrink-0 rounded-xl" fit="cover" />
         <span className="min-w-0 flex-1">
           <span className="block font-semibold leading-snug">{s.name}</span>
           <span className="block text-xs text-ink-soft">
@@ -277,7 +280,7 @@ function ServiceAssets({ form, update, service, kind }: StepProps & { service: S
                       <button type="button" aria-label={t('commissions.assets.removeOne', { name: a.name })} onClick={() => sub(a)} className="grid place-items-center size-10 rounded-full hover:bg-rose hover:text-rose-ink">
                         <Minus className="size-4" />
                       </button>
-                      <span className="text-sm font-bold tabular-nums">× {n}</span>
+                      <span className="text-sm font-bold tabular-nums whitespace-nowrap">× {n}</span>
                       <button type="button" aria-label={t('commissions.assets.addAnother', { name: a.name })} onClick={() => add(a)} className="grid place-items-center size-10 rounded-full hover:bg-lavender-light">
                         <Plus className="size-4" />
                       </button>
