@@ -1,7 +1,7 @@
 /** Strings for slicer. Keys: 'slicer.<area>.<name>'. Italian = current wording, verbatim. */
 export const it = {
   'slicer.unnamed': 'Senza nome',
-  'slicer.cells_one': '{n} celle',
+  'slicer.cells_one': '{n} cella',
   'slicer.cells_other': '{n} celle',
   'slicer.manualGrid': 'Manual grid',
   'slicer.mode.alpha': 'alpha',
@@ -13,6 +13,7 @@ export const it = {
   'slicer.type.other': 'asset',
 
   // native types: crop only
+  'slicer.native.linkHint': 'Collega ogni ritaglio al suo asset: finché non lo fai, illustrazioni e Twitch assets escono come le emote.',
   'slicer.native.hint': 'Ritaglio a grandezza originale: proporzioni e sfondo restano come sono, si tolgono solo i bordi del tutto trasparenti.',
   'slicer.native.ready': "a grandezza originale, pronte per l'export",
   'slicer.native.readyMixed': "pronte per l'export",
@@ -60,7 +61,7 @@ export const it = {
   'slicer.page.flattenedBody':
     'Il bianco/sfondo collegato al bordo della cella viene rimosso con flood fill; i bianchi racchiusi nei contorni restano. Se nella cella era stampata la posa base YCH, finirà nel ritaglio. Per risultati perfetti nascondi il livello del template in Procreate ed esporta di nuovo.',
   'slicer.page.step3': 'Cells & detection',
-  'slicer.page.tapCell': '{n} celle · tocca una cella per regolarla',
+  'slicer.page.tapCell': 'Tocca una cella per regolarla',
   'slicer.page.detectionSettings': 'Detection settings',
   'slicer.page.rerunAll': 'Re-run all',
   'slicer.page.run': 'Run Smart Slicing',
@@ -164,6 +165,7 @@ export const en: Record<keyof typeof it, string> = {
   'slicer.type.twitch': 'Twitch asset',
   'slicer.type.other': 'asset',
 
+  'slicer.native.linkHint': 'Link each crop to its asset: until you do, illustrations and Twitch assets are exported like emotes.',
   'slicer.native.hint': 'Cropped at original size: proportions and background stay as they are, only fully transparent edges are removed.',
   'slicer.native.ready': 'at original size, ready to export',
   'slicer.native.readyMixed': 'ready to export',
@@ -210,7 +212,7 @@ export const en: Record<keyof typeof it, string> = {
   'slicer.page.flattenedBody':
     'White/background connected to the cell edge is removed with a flood fill; whites enclosed by the outlines stay. If the YCH base pose was printed in the cell, it will end up in the crop. For perfect results, hide the template layer in Procreate and export again.',
   'slicer.page.step3': 'Cells & detection',
-  'slicer.page.tapCell': '{n} cells · tap a cell to adjust it',
+  'slicer.page.tapCell': 'Tap a cell to adjust it',
   'slicer.page.detectionSettings': 'Detection settings',
   'slicer.page.rerunAll': 'Re-run all',
   'slicer.page.run': 'Run Smart Slicing',

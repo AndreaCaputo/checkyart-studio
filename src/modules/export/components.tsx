@@ -38,7 +38,7 @@ export function FileCard({ file, onDownload }: { file: GeneratedFile; onDownload
                   src={url}
                   alt={file.fileName}
                   style={{ width: w * zoom, height: h * zoom, imageRendering: zoom >= 3 ? 'pixelated' : 'auto' }}
-                  className="ml-auto shrink-0"
+                  className="ml-auto min-w-0 object-contain object-right-bottom"
                   draggable={false}
                   title={t('export.file.zoomTitle', { n: zoom })}
                 />

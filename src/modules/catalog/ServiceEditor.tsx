@@ -547,7 +547,7 @@ export function ServiceEditor() {
               </Select>
             </Field>
             <Field label={t('catalog.svc.revisions')} hint={t('catalog.svc.revisionsHint')} error={errors.revisions}>
-              <Input inputMode="numeric" value={revisions} onChange={(e) => setRevisions(e.target.value)} placeholder={t('catalog.svc.deliveryNone')} />
+              <Input inputMode="numeric" value={revisions} onChange={(e) => setRevisions(e.target.value)} placeholder="—" />
             </Field>
           </aside>
         </div>

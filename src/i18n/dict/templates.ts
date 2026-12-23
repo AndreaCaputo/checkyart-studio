@@ -11,7 +11,7 @@ export const it = {
   // recent templates
   'templates.recent.title': 'Recent templates',
   'templates.recent.empty': 'Ancora nessun template salvato: il primo “Export PNG” comparirà qui.',
-  'templates.recent.cells_one': '{n} celle',
+  'templates.recent.cells_one': '{n} cella',
   'templates.recent.cells_other': '{n} celle',
   'templates.recent.open': 'Apri {code}',
   'templates.recent.download': 'Scarica {code}',

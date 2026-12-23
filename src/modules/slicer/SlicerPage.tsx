@@ -473,7 +473,7 @@ export function SlicerPage() {
             <div className="flex flex-wrap items-center gap-3">
               <span className={STEP}>3</span>
               <h2 className="font-display text-xl font-semibold">{tr('slicer.page.step3')}</h2>
-              <span className="text-sm text-ink-soft">{tr('slicer.page.tapCell', { n: cells.length })}</span>
+              <span className="text-sm text-ink-soft">{tp('slicer.cells', cells.length)} · {tr('slicer.page.tapCell')}</span>
             </div>
             {useGrid && grid && <GridControls value={grid} onChange={setGrid} />}
             <div className="rounded-2xl overflow-hidden border border-line bg-canvas">
@@ -549,6 +549,12 @@ export function SlicerPage() {
                 onAdjust={setAdjusting}
                 onRename={(i, p) => updateCell(i, p)}
               />
+              {useGrid && linkableLines(order).length > 0 && ready.some((c) => !c.itemId) && (
+                <p className="flex gap-2 rounded-2xl bg-peach/60 p-3 text-sm text-peach-ink">
+                  <AlertTriangle className="size-5 shrink-0" aria-hidden />
+                  {tr('slicer.native.linkHint')}
+                </p>
+              )}
               <div className="sticky bottom-24 lg:bottom-4 z-10 card p-3 flex flex-wrap items-center gap-3 shadow-lg">
                 {ready.length ? <CheckCircle2 className="size-5 text-mint-ink" /> : <ScanSearch className="size-5 text-ink-soft" />}
                 <p className="text-sm flex-1 min-w-40">

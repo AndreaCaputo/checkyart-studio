@@ -92,7 +92,7 @@ export const it = {
   'export.ready.description':
     'Ridimensionamento in alta qualità (dimezzamenti progressivi), trasparenza preservata. Ecco i file che verranno creati:',
   'export.ready.descriptionNative': 'Ecco i file che verranno creati:',
-  'export.done.title_one': '{n} file generati',
+  'export.done.title_one': '{n} file generato',
   'export.done.title_other': '{n} file generati',
   'export.done.savedOrder': "salvato e collegato all'ordine",
   'export.done.savedArchive': 'salvato in archivio',

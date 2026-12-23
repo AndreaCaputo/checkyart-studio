@@ -38,7 +38,7 @@ export function ProgressPanel({ order }: { order: Order }) {
                     : 'bg-surface text-ink-soft border-line hover:border-soft-purple'
               }`}
             >
-              {i < at && <Check className="size-3.5" aria-hidden />}
+              {i < at && <Check className="size-3.5 shrink-0" aria-hidden />}
               {ORDER_PHASE_LABEL[p]}
             </button>
           ))}

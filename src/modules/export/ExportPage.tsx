@@ -438,9 +438,9 @@ function ExportWorkspace({ setId }: { setId: string }) {
           )}
 
           {results.length > 0 && (
-            <div className="card p-5 flex flex-col sm:flex-row sm:items-center gap-4 bg-mint/40">
+            <div className="card p-5 flex flex-wrap items-center gap-4 bg-mint/40">
               <CheckCircle2 className="size-8 text-mint-ink shrink-0" />
-              <div className="flex-1 min-w-0">
+              <div className="flex-1 basis-60 min-w-0">
                 <p className="font-semibold">{tp('export.done.title', results.length)}</p>
                 <p className="text-xs text-ink-soft break-all">
                   {zip

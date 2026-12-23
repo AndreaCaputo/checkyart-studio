@@ -25,7 +25,7 @@ const STATE: Record<PaymentState, { label: TKey; tone: 'rose' | 'butter' | 'mint
 export function PaymentTag({ order }: { order: Order }) {
   const { t } = useT()
   const s = STATE[paymentSummary(order).state]
-  return <Tag tone={s.tone}>{t(s.label)}</Tag>
+  return <Tag tone={s.tone}><span className="whitespace-nowrap">{t(s.label)}</span></Tag>
 }
 
 export function PaymentPanel({ order }: { order: Order }) {
@@ -129,9 +129,9 @@ export function PaymentPanel({ order }: { order: Order }) {
                   {t('commissions.pay.all', { amount: formatEUR(s.due) })}
                 </Button>
               </div>
-              <div className="grid grid-cols-2 gap-3">
+              <div className="grid gap-3">
                 <Field label={t('commissions.pay.amount')}>
-                  <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="0,00" />
+                  <Input inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder={plain(0)} />
                 </Field>
                 <Field label={t('commissions.pay.date')}>
                   <Input type="date" value={date || today} onChange={(e) => setDate(e.target.value)} />

@@ -140,7 +140,7 @@ export function CommissionsList() {
           </Link>
         }
       />
-      <div className="flex flex-col md:flex-row gap-3 md:items-center justify-between mb-5">
+      <div className="flex flex-col items-start max-md:items-stretch xl:flex-row xl:items-center gap-3 justify-between mb-5">
         <Tabs
           value={filter}
           onChange={setFilter}
