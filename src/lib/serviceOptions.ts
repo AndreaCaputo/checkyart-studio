@@ -138,6 +138,7 @@ export function newSelection(service: Service | undefined): ServiceSelection {
     discounts: service?.quantityDiscounts ?? [],
     addons: [],
     packages: (service?.packages ?? []).filter((p) => p.included).map(choosePackage),
+    ...(service?.revisionsIncluded !== undefined ? { revisionsIncluded: service.revisionsIncluded } : {}),
   }
 }
 

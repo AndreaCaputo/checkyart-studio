@@ -1,6 +1,7 @@
 /** Typed app settings stored in the `settings` table. */
 import { db, type CheckyartDB } from './db'
 import { DEFAULT_PRICING_RULES, STUDIO_STATUSES, type ArtistProfile, type PricingRules, type StudioStatus } from './types'
+import type { BackupState } from '@/lib/backupReminder'
 import { isLang, setLang, type Lang } from '@/i18n'
 
 export const browserTimeZone = (): string => {
@@ -44,6 +45,30 @@ export const setPricingRules = (value: PricingRules, database: CheckyartDB = db)
 export async function setStudioStatus(status: StudioStatus, database: CheckyartDB = db) {
   const current = await getArtistProfile(database)
   await setArtistProfile({ ...current, studioStatus: status }, database)
+}
+
+/* ---------------- Backup reminder ---------------- */
+
+export const LAST_BACKUP_KEY = 'lastBackup'
+const SNOOZE_KEY = 'backupSnooze'
+
+const readAt = async (key: string, database: CheckyartDB) => {
+  const v = (await database.settings.get(key))?.value as { at?: unknown } | undefined
+  return typeof v?.at === 'string' ? v.at : undefined
+}
+export const getLastBackup = (database: CheckyartDB = db) => readAt(LAST_BACKUP_KEY, database)
+export const setLastBackup = (at: string, database: CheckyartDB = db) => database.settings.put({ key: LAST_BACKUP_KEY, value: { at } })
+export const snoozeBackup = (until: string, database: CheckyartDB = db) => database.settings.put({ key: SNOOZE_KEY, value: { at: until } })
+
+/** Everything the reminder needs; `changed` is the newest edit to the artist's own data. */
+export async function getBackupState(database: CheckyartDB = db): Promise<BackupState> {
+  const tables = ['clients', 'catalogItems', 'services', 'orders', 'templates', 'sliceSets', 'palettes'] as const
+  let changed: string | undefined
+  for (const name of tables)
+    await database.table(name).each((r: { updatedAt?: string }) => {
+      if (r.updatedAt && (!changed || r.updatedAt > changed)) changed = r.updatedAt
+    })
+  return { last: await getLastBackup(database), changed, snoozedUntil: await readAt(SNOOZE_KEY, database) }
 }
 
 /** UI language (key `language`). Default Italian. */

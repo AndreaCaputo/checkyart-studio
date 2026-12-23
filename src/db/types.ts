@@ -4,7 +4,7 @@
  * Binaries live only in `files` and are referenced by id.
  */
 
-export const SCHEMA_VERSION = 4
+export const SCHEMA_VERSION = 5
 
 export type ISODate = string
 export type UUID = string
@@ -35,6 +35,8 @@ export interface Client extends BaseRecord {
   email?: string
   notes: string
   archived: boolean
+  /** Language of the messages written to this client (3.1). */
+  messageLang?: 'it' | 'en'
   /** @deprecated v1/v2 fields, kept on migrated rows only. Use `name`. */
   username?: string
   /** @deprecated v1/v2 field, see `name`. */
@@ -200,6 +202,8 @@ export interface Service extends BaseRecord {
   /** What an open service shows by itself while all slots are taken (default: waitlist). */
   whenFull?: 'waitlist' | 'closed'
   deliveryTime?: DeliveryTime
+  /** Revisions included in the price (3.1); undefined = not stated. */
+  revisionsIncluded?: number
   quantityDiscounts?: QuantityDiscount[]
   addonGroups?: AddonGroup[]
   customizables?: Customizable[]
@@ -289,6 +293,8 @@ export interface ServiceSelection {
   discounts: QuantityDiscount[]
   addons: ChosenAddon[]
   packages: ChosenPackage[]
+  /** Revisions the service included at order time (3.1). */
+  revisionsIncluded?: number
 }
 
 /** One requested asset inside an order: a cart line, snapshotted at order time. */
@@ -351,6 +357,28 @@ export interface PaletteColor {
   notes: string
 }
 
+/** Money received for a commission (3.1). */
+export interface Payment {
+  id: UUID
+  /** Euros, always > 0. */
+  amount: number
+  /** Calendar day in the artist's timezone, YYYY-MM-DD. */
+  date: string
+  note: string
+}
+
+/** Step the artwork is at; independent from the commission status (3.1). */
+export type OrderPhase = 'sketch' | 'color' | 'final'
+export const ORDER_PHASES: OrderPhase[] = ['sketch', 'color', 'final']
+
+/** One round of changes asked by the client (3.1). */
+export interface Revision {
+  id: UUID
+  at: ISODate
+  phase?: OrderPhase
+  note: string
+}
+
 export interface Order extends BaseRecord {
   code: string // ORD-0001
   clientId: UUID
@@ -380,6 +408,13 @@ export interface Order extends BaseRecord {
   /** Final agreed total (override, else computed). Stored for listings and stats. */
   totalPrice?: number
   statusHistory: { status: OrderStatus; at: ISODate }[]
+  /** Missing on commissions made before 3.1: see lib/payments. */
+  payments?: Payment[]
+  /** Undefined = not started. */
+  phase?: OrderPhase
+  revisions?: Revision[]
+  /** Overrides what the services include. */
+  revisionsIncluded?: number
   /** @deprecated v1/v2 fields (single category / service per order). */
   category?: Category
   serviceId?: UUID

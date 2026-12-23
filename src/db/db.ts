@@ -83,6 +83,8 @@ export class CheckyartDB extends Dexie {
     // v4 (app 3.0): service options and per-commission choices. Purely additive optional
     // fields, so no row is rewritten; the bump only makes older open tabs step aside.
     this.version(4).stores({})
+    // v5 (app 3.1): payments, phases, revisions. Additive as well.
+    this.version(5).stores({})
     // Fresh installs skip upgrades: seed the default categories here.
     this.on('populate', (tx) => {
       tx.table('categories').bulkAdd(seedCategories(new Date().toISOString()))

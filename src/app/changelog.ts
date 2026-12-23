@@ -26,6 +26,72 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '3.1.0',
+    date: '2026-12-23',
+    it: {
+      headline: 'Pagamenti, fasi di lavoro, messaggi pronti e promemoria backup',
+      sections: [
+        {
+          title: 'Commissioni',
+          items: [
+            'Pagamenti: registri acconti e saldo, vedi quanto manca e filtri le commissioni “Da incassare”. Quelle già concluse prima di questa versione restano “non registrate”.',
+            'Fasi Sketch, Color e Final, con il conteggio delle revisioni usate e un avviso quando superano quelle incluse.',
+            'Messaggi pronti per il cliente in italiano o inglese: riepilogo, bozza pronta, pagamento e consegna. Li modifichi prima di copiarli.',
+            'Se il cliente ha già una palette, la riusi nella nuova commissione con un tocco.',
+          ],
+        },
+        {
+          title: 'Backup',
+          items: ['La Dashboard ti avvisa se hai modifiche non salvate in un backup da più di 7 giorni. In Settings vedi la data dell’ultimo.'],
+        },
+        {
+          title: 'Toolbox',
+          items: [
+            'Illustrations, Twitch assets e Other si esportano nelle proporzioni e nella risoluzione originali, non più nelle misure delle emote.',
+          ],
+        },
+        {
+          title: 'Catalog e Analysis',
+          items: [
+            'In ogni servizio puoi indicare quante revisioni sono incluse.',
+            'Analysis mostra quanto hai incassato nel periodo e quanto resta da incassare.',
+          ],
+        },
+      ],
+    },
+    en: {
+      headline: 'Payments, work phases, ready-made messages and a backup reminder',
+      sections: [
+        {
+          title: 'Commissions',
+          items: [
+            'Payments: record deposits and balance, see what is left and filter the commissions “To collect”. Those finished before this version stay “not recorded”.',
+            'Sketch, Color and Final phases, with a count of the revisions used and a warning when they exceed the included ones.',
+            'Ready-made messages for the client in Italian or English: recap, draft ready, payment and delivery. Edit them before copying.',
+            'If the client already has a palette, reuse it in the new commission with one tap.',
+          ],
+        },
+        {
+          title: 'Backup',
+          items: ['The Dashboard warns you when changes have been missing from a backup for more than 7 days. Settings shows the date of the last one.'],
+        },
+        {
+          title: 'Toolbox',
+          items: [
+            'Illustrations, Twitch assets and Other are exported with their original proportions and resolution, no longer at emote sizes.',
+          ],
+        },
+        {
+          title: 'Catalog and Analysis',
+          items: [
+            'Each service can state how many revisions are included.',
+            'Analysis shows how much you collected in the period and how much is still to collect.',
+          ],
+        },
+      ],
+    },
+  },
+  {
     version: '3.0.1',
     date: '2026-12-23',
     it: {

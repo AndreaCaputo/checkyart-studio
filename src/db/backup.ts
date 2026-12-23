@@ -1,4 +1,5 @@
 import { t } from '@/i18n'
+import { LAST_BACKUP_KEY } from './settings'
 import { db, TABLE_NAMES, type CheckyartDB, type TableName } from './db'
 import { SCHEMA_VERSION, type StoredFile } from './types'
 import { migrateTablesToV3, type Tables } from './migrate'
@@ -8,9 +9,10 @@ export const BACKUP_FORMAT = 'checkyart-backup'
  * v2 = app 2.0 data model (schema v3). v1 backups are migrated on import.
  * v3 = app 3.0 (schema v4): only optional fields were added, so v2 files import as they are;
  * the bump makes 2.x apps refuse a file they would not fully understand.
+ * v4 = app 3.1 (schema v5): payments, phases and revisions, all optional too.
  */
-export const BACKUP_FORMAT_VERSION = 3
-export const APP_VERSION = '3.0.1'
+export const BACKUP_FORMAT_VERSION = 4
+export const APP_VERSION = '3.1.0'
 
 export interface BackupFileEntry extends Omit<StoredFile, 'blob'> {
   data: string // base64
@@ -167,6 +169,8 @@ export async function restoreBackup(doc: BackupDocument, database: CheckyartDB =
       if (rows.length) await database.table(name).bulkAdd(rows)
     }
     if (files.length) await database.files.bulkAdd(files)
+    // The restored rows are exactly this file: that is this device's last backup.
+    await database.table('settings').put({ key: LAST_BACKUP_KEY, value: { at: doc.exportedAt } })
   })
 }
 

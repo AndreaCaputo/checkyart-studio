@@ -87,7 +87,7 @@ describe('v2 → v3 migration', () => {
     await seedV2(dbName)
     const db = new CheckyartDB(dbName)
     await db.open()
-    expect(db.verno).toBe(4)
+    expect(db.verno).toBe(5)
     await checkMigrated(db)
   })
 

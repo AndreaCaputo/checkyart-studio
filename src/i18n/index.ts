@@ -67,6 +67,9 @@ export function t(key: TKey, params?: Params): string {
   return fill(DICTS[current][key] ?? DICTS.it[key] ?? key, params)
 }
 
+/** Translate into a given language, whatever the UI language is (texts meant for a client). */
+export const tIn = (lang: Lang, key: TKey, params?: Params): string => fill(DICTS[lang][key] ?? DICTS.it[key] ?? key, params)
+
 /** Plural: picks `${base}_one` when n === 1, else `${base}_other`; `{n}` is filled in. */
 export function tp(base: PluralBase, n: number, params?: Params): string {
   return t(`${base}_${n === 1 ? 'one' : 'other'}` as TKey, { n, ...params })

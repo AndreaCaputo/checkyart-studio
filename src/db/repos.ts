@@ -8,6 +8,7 @@ import { db } from './db'
 import { getCodePrefixes, nextAssetCode, nextCode, validatePrefix, PREFIX_RE } from './codes'
 import { newRecord, nowISO, touch, uuid } from './records'
 import { deleteFiles } from './files'
+import { paymentsOnStatus } from '@/lib/payments'
 import {
   DEFAULT_CODE_PREFIXES,
   DEFAULT_PRICING_RULES,
@@ -22,7 +23,9 @@ import type {
   CodePrefixes,
   Order,
   OrderStatus,
+  OrderPhase,
   PaletteColor,
+  Payment,
   Preset,
   SavedPalette,
   Service,
@@ -355,8 +358,17 @@ export function emptyOrderData(clientId: UUID, pricingRules: PricingRules = DEFA
     templateIds: [],
     generatedFileIds: [],
     statusHistory: [{ status: 'draft', at: nowISO() }],
+    payments: [],
   }
 }
+
+/** Read and write in one transaction, so two quick taps never lose one another. */
+const editOrder = (id: UUID, fn: (o: Order) => Partial<Order> | undefined) =>
+  db.transaction('rw', db.orders, async () => {
+    const o = await db.orders.get(id)
+    const patch = o && fn(o)
+    if (patch) await db.orders.update(id, touch(patch))
+  })
 
 export const ordersRepo = {
   async create(data: NewData<Order>): Promise<Order> {
@@ -367,10 +379,25 @@ export const ordersRepo = {
   update: (id: UUID, patch: Patch<Order>) => db.orders.update(id, touch(patch)),
   get: (id: UUID) => db.orders.get(id),
   async setStatus(id: UUID, status: OrderStatus) {
-    const o = await db.orders.get(id)
-    if (!o || o.status === status) return
-    await db.orders.update(id, touch({ status, statusHistory: [...o.statusHistory, { status, at: nowISO() }] }))
+    await editOrder(id, (o) => {
+      if (o.status === status) return
+      const payments = paymentsOnStatus(o)
+      return { status, statusHistory: [...o.statusHistory, { status, at: nowISO() }], ...(payments ? { payments } : {}) }
+    })
   },
+  /** Payments, phase and revisions are written here only, never by the wizard's autosave. */
+  addPayment: (id: UUID, p: Omit<Payment, 'id'>) =>
+    editOrder(id, (o) => ({ payments: [...(o.payments ?? []), { ...p, id: uuid() }].sort((a, b) => a.date.localeCompare(b.date)) })),
+  removePayment: (id: UUID, paymentId: UUID) =>
+    editOrder(id, (o) => ({ payments: (o.payments ?? []).filter((p) => p.id !== paymentId) })),
+  /** Start tracking the payments of a commission finished before 3.1. */
+  trackPayments: (id: UUID) => editOrder(id, (o) => ({ payments: o.payments ?? [] })),
+  setPhase: (id: UUID, phase: OrderPhase | undefined) => editOrder(id, () => ({ phase })),
+  addRevision: (id: UUID, note = '') =>
+    editOrder(id, (o) => ({ revisions: [...(o.revisions ?? []), { id: uuid(), at: nowISO(), phase: o.phase, note: note.trim() }] })),
+  removeRevision: (id: UUID, revisionId: UUID) =>
+    editOrder(id, (o) => ({ revisions: (o.revisions ?? []).filter((r) => r.id !== revisionId) })),
+  setRevisionsIncluded: (id: UUID, n: number | undefined) => editOrder(id, () => ({ revisionsIncluded: n })),
   async addGeneratedFiles(id: UUID, fileIds: UUID[]) {
     const o = await db.orders.get(id)
     if (!o) return
