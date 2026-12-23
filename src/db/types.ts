@@ -75,8 +75,18 @@ export const ASSET_TYPE_LABEL: Record<AssetType, string> = {
   twitch: 'Twitch assets',
   other: 'Other',
 }
-/** The slicer/exporter only knows two shapes: everything that is not a badge is cut like an emote. */
-export const sliceTypeOf = (t: AssetType): 'emote' | 'badge' => (t === 'badge' ? 'badge' : 'emote')
+/** Types kept at their own size and proportions: never squared, no platform formats. */
+export type NativeAssetType = 'illustration' | 'twitch' | 'other'
+export const NATIVE_ASSET_TYPES: NativeAssetType[] = ['illustration', 'twitch', 'other']
+export const isNativeType = (t: AssetType): t is NativeAssetType => (NATIVE_ASSET_TYPES as AssetType[]).includes(t)
+/** Type named by a template's free text. Emote/badge words win ("Twitch Emotes"), unknown text = emote. */
+export function assetTypeFromText(text: string): AssetType {
+  if (/badge/i.test(text)) return 'badge'
+  if (/emote|emoji/i.test(text)) return 'emote'
+  if (/illustration/i.test(text)) return 'illustration'
+  if (/twitch assets?/i.test(text)) return 'twitch'
+  return /^\s*assets?\s*$/i.test(text) ? 'other' : 'emote'
+}
 
 /** v1/v2 single category; kept for migration, old backups and default prefixes. */
 export type Category = 'ych' | 'custom' | 'badge'
@@ -566,10 +576,12 @@ export interface SliceItem {
   name: string
   /** OrderItem id when known. */
   itemId?: UUID
-  /** 'emote' or 'badge' — drives export presets. */
-  assetType: 'emote' | 'badge'
-  /** Square, transparent, centered master PNG (high-res) in `files`. */
+  /** Emotes and badges follow the platform presets; native types are exported as they are. */
+  assetType: AssetType
+  /** Master PNG in `files`: square, transparent and centered, or the original crop for native types. */
   fileId: UUID
+  /** Twitch assets: export at the info panel width instead of the original size. */
+  panel?: boolean
   /** Badges: tier label, used for naming ("Level1"). */
   tier?: string
 }

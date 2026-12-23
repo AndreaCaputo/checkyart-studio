@@ -8,6 +8,7 @@ import { Tag } from '@/ui/misc'
 import { useBlobUrl } from '@/ui/useFileUrl'
 import { clampRect, expandRect, unionRect, type Rect } from './core'
 import { CHECKER_BG, RectEditor } from './RectEditor'
+import { ResultTags } from './parts'
 import type { CellState } from './session'
 
 export type CellPatch = Partial<Pick<CellState, 'rect' | 'crop' | 'zoom' | 'offsetX' | 'offsetY' | 'include'>>
@@ -47,6 +48,7 @@ export function AdjustModal({
   imgW,
   imgH,
   masterSize,
+  native,
   onChange,
   onRerun,
   onClose,
@@ -58,6 +60,8 @@ export function AdjustModal({
   imgW: number
   imgH: number
   masterSize: number
+  /** Crop only: zoom, centering and master size do not apply. */
+  native: boolean
   onChange: (patch: CellPatch) => void
   onRerun: () => void
   onClose: () => void
@@ -138,14 +142,18 @@ export function AdjustModal({
             )}
           </div>
           <div className="flex flex-wrap gap-1.5">
-            {cell.result && <Tag tone={cell.result.mode === 'alpha' ? 'mint' : 'peach'}>{t(cell.result.mode === 'alpha' ? 'slicer.mode.alpha' : 'slicer.mode.flattened')}</Tag>}
-            <Tag tone="plain">{masterSize}px</Tag>
+            {cell.result && <ResultTags result={cell.result} />}
+            {!native && <Tag tone="plain">{masterSize}px</Tag>}
             {cell.crop ? <Tag tone="sky">{t('slicer.adjust.cropManual')}</Tag> : <Tag tone="lavender">{t('slicer.adjust.cropAuto')}</Tag>}
           </div>
 
-          <Slider label={t('slicer.adjust.zoom')} value={cell.zoom} min={0.3} max={1.5} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(zoom) => onChange({ zoom })} />
-          <Slider label={t('slicer.adjust.offsetX')} value={cell.offsetX} min={-half} max={half} step={1} format={(v) => `${v}px`} onChange={(offsetX) => onChange({ offsetX })} />
-          <Slider label={t('slicer.adjust.offsetY')} value={cell.offsetY} min={-half} max={half} step={1} format={(v) => `${v}px`} onChange={(offsetY) => onChange({ offsetY })} />
+          {!native && (
+            <>
+              <Slider label={t('slicer.adjust.zoom')} value={cell.zoom} min={0.3} max={1.5} step={0.01} format={(v) => `${Math.round(v * 100)}%`} onChange={(zoom) => onChange({ zoom })} />
+              <Slider label={t('slicer.adjust.offsetX')} value={cell.offsetX} min={-half} max={half} step={1} format={(v) => `${v}px`} onChange={(offsetX) => onChange({ offsetX })} />
+              <Slider label={t('slicer.adjust.offsetY')} value={cell.offsetY} min={-half} max={half} step={1} format={(v) => `${v}px`} onChange={(offsetY) => onChange({ offsetY })} />
+            </>
+          )}
 
           <Checkbox label={t('slicer.adjust.include')} checked={cell.include} onChange={(include) => onChange({ include })} />
 
@@ -160,14 +168,16 @@ export function AdjustModal({
                 {t('slicer.adjust.autoCrop')}
               </Button>
             )}
-            <Button
-              variant="secondary"
-              icon={<RotateCcw className="size-4" />}
-              onClick={() => onChange({ zoom: 1, offsetX: 0, offsetY: 0 })}
-              disabled={cell.zoom === 1 && cell.offsetX === 0 && cell.offsetY === 0}
-            >
-              {t('slicer.adjust.recenter')}
-            </Button>
+            {!native && (
+              <Button
+                variant="secondary"
+                icon={<RotateCcw className="size-4" />}
+                onClick={() => onChange({ zoom: 1, offsetX: 0, offsetY: 0 })}
+                disabled={cell.zoom === 1 && cell.offsetX === 0 && cell.offsetY === 0}
+              >
+                {t('slicer.adjust.recenter')}
+              </Button>
+            )}
             <Button icon={<RefreshCw className="size-4" />} onClick={onRerun} className="col-span-2">
               {t('slicer.adjust.rerun')}
             </Button>

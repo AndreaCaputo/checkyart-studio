@@ -1,6 +1,8 @@
 /** Work phases and revisions of a commission. */
 import { ORDER_PHASES, type Order, type OrderPhase } from '@/db/types'
 
+export const ORDER_PHASE_LABEL: Record<OrderPhase, string> = { sketch: 'Sketch', color: 'Color', final: 'Final' }
+
 export interface RevisionSummary {
   used: number
   /** Agreed with the client; undefined = never set, so nothing is "extra". */

@@ -1,9 +1,11 @@
 import { useMemo, useState, type ReactNode } from 'react'
 import { serviceLabel } from '@/lib/serviceName'
 import { useT } from '@/i18n'
+import { isToCollect, paymentSummary, toCollect } from '@/lib/payments'
 import { formatEUR } from '@/lib/pricing'
+import { ORDER_PHASE_LABEL, visiblePhase } from '@/lib/progress'
 import { daysRemaining, dueLabel } from '@/lib/time'
-import { Link } from 'react-router-dom'
+import { Link, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowDown, ArrowUp, ClipboardList, Plus } from 'lucide-react'
 import { db } from '@/db/db'
@@ -20,14 +22,15 @@ import { Button } from '@/ui/Button'
 import { SearchInput } from '@/ui/Field'
 import { EmptyState, StatusPill, Tabs, Tag, Thumb } from '@/ui/misc'
 import { PageHeader } from '@/ui/PageHeader'
+import { PaymentTag } from './PaymentPanel'
 import { DEFAULT_DIR, sortRows, type SortDir, type SortKey } from './listSort'
 
 /** One shared grid template for header + rows: reduced set from md, full set from xl. */
 const GRID =
   'md:grid-cols-[5.5rem_minmax(0,1fr)_5rem_8.5rem_6.5rem] xl:grid-cols-[6rem_minmax(0,1.2fr)_minmax(0,1fr)_3.5rem_minmax(0,0.8fr)_5.5rem_9rem_7rem]'
 
-type Filter = 'all' | 'pending' | 'active' | 'completed' | 'archived'
-const FILTER_STATUSES: Record<Exclude<Filter, 'all'>, OrderStatus[]> = {
+type Filter = 'all' | 'pending' | 'active' | 'completed' | 'due' | 'archived'
+const FILTER_STATUSES: Record<Exclude<Filter, 'all' | 'due'>, OrderStatus[]> = {
   pending: PENDING_STATUSES,
   active: ACTIVE_STATUSES,
   completed: COMPLETED_STATUSES,
@@ -48,8 +51,9 @@ export function useOrderThumbs(orders: Order[] | undefined) {
 }
 
 export function CommissionsList() {
-  const { t } = useT()
-  const [filter, setFilter] = useState<Filter>('all')
+  const { t, tp } = useT()
+  const [params] = useSearchParams()
+  const [filter, setFilter] = useState<Filter>(params.get('filter') === 'due' ? 'due' : 'all')
   const [q, setQ] = useState('')
   const [sort, setSort] = useState<{ key: SortKey; dir: SortDir }>({ key: 'updated', dir: 'desc' })
   const orders = useLiveQuery(() => db.orders.orderBy('updatedAt').reverse().toArray(), [])
@@ -66,8 +70,12 @@ export function CommissionsList() {
     return c
   }, [orders])
 
+  const due = useMemo(() => toCollect(orders ?? []), [orders])
+  const inFilter = (o: Order) =>
+    filter === 'all' ? o.status !== 'archived' : filter === 'due' ? isToCollect(o) : FILTER_STATUSES[filter].includes(o.status)
+
   const filtered = (orders ?? []).filter((o) => {
-    if (filter === 'all' ? o.status === 'archived' : !FILTER_STATUSES[filter].includes(o.status)) return false
+    if (!inFilter(o)) return false
     if (!q.trim()) return true
     const c = clients?.get(o.clientId)
     const hay = `${o.code} ${c?.name ?? ''} ${c?.code ?? ''} ${o.items.map((i) => i.name).join(' ')}`
@@ -141,11 +149,18 @@ export function CommissionsList() {
             { value: 'pending', label: t('commissions.list.tabPending'), count: counts.pending },
             { value: 'active', label: t('commissions.list.tabActive'), count: counts.active },
             { value: 'completed', label: t('commissions.list.tabCompleted'), count: counts.completed },
+            { value: 'due', label: t('commissions.list.tabDue'), count: due.count },
             { value: 'archived', label: t('commissions.list.tabArchived'), count: counts.archived },
           ]}
         />
         <SearchInput value={q} onChange={setQ} placeholder={t('commissions.list.search')} className="md:w-80" />
       </div>
+
+      {filter === 'due' && due.count > 0 && (
+        <p className="mb-3 text-sm text-ink-soft">
+          <strong className="text-ink tabular-nums">{formatEUR(due.amount)}</strong> {tp('commissions.list.dueSum', due.count)}
+        </p>
+      )}
 
       {orders && orders.length === 0 ? (
         <EmptyState
@@ -185,6 +200,8 @@ export function CommissionsList() {
                 o.deadline && open ? (
                   <Tag tone={days < 0 ? 'rose' : days <= 7 ? 'butter' : 'plain'}>{dueLabel(days).label}</Tag>
                 ) : null
+              const phase = visiblePhase(o)
+              const payTag = isToCollect(o) || paymentSummary(o).state === 'paid' ? <PaymentTag order={o} /> : null
               const rushTag = rush ? <Tag tone="peach">{t('commissions.rush')}</Tag> : null
               return (
                 <li key={o.id}>
@@ -204,7 +221,8 @@ export function CommissionsList() {
                       </div>
                       <div className="flex flex-col items-end gap-1 shrink-0">
                         <StatusPill status={o.status} />
-                        {(dueTag || rushTag) && <span className="flex gap-1">{dueTag}{rushTag}</span>}
+                        {phase && <span className="text-xs text-ink-soft">{ORDER_PHASE_LABEL[phase]}</span>}
+                        {(dueTag || rushTag || payTag) && <span className="flex flex-wrap justify-end gap-1">{dueTag}{rushTag}{payTag}</span>}
                       </div>
                     </div>
                     {/* From md: table row */}
@@ -220,7 +238,10 @@ export function CommissionsList() {
                       <p className="hidden xl:block min-w-0 truncate text-sm text-ink-soft" title={services}>{services}</p>
                       <p className="hidden xl:block text-center text-sm tabular-nums">{o.items.length}</p>
                       <p className="hidden xl:block min-w-0 truncate text-sm text-ink-soft" title={platforms}>{platforms}</p>
-                      <p className="text-right tabular-nums font-semibold">{formatEUR(o.totalPrice)}</p>
+                      <div className="flex flex-col items-end gap-1">
+                        <span className="tabular-nums font-semibold">{formatEUR(o.totalPrice)}</span>
+                        {payTag}
+                      </div>
                       <div className="min-w-0 text-sm">
                         {o.deadline || rush ? (
                           <div className="flex flex-col items-start gap-1">
@@ -231,7 +252,10 @@ export function CommissionsList() {
                           <span className="text-ink-soft">—</span>
                         )}
                       </div>
-                      <div><StatusPill status={o.status} /></div>
+                      <div className="flex flex-col items-start gap-1">
+                        <StatusPill status={o.status} />
+                        {phase && <span className="pl-2.5 text-xs text-ink-soft">{ORDER_PHASE_LABEL[phase]}</span>}
+                      </div>
                     </div>
                   </Link>
                 </li>

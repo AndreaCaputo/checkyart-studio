@@ -6,7 +6,7 @@ import { getFile } from '@/db/files'
 import { bitmapSize, canvasToBlob, createCanvas, loadBitmap, nextFrame } from '@/lib/image'
 import { addPackagesToZip } from '@/lib/packageZip'
 import { exceedsLimit, type PlannedFile } from './exportPlan'
-import { fitContain, planSizeChain } from './sizePlan'
+import { fitContain, planSizeChain, planSteps, sizeForWidth } from './sizePlan'
 
 type Source = CanvasImageSource & { width: number; height: number }
 
@@ -65,6 +65,35 @@ async function loadMaster(fileId: UUID): Promise<{ blob: Blob; source: Source }>
   return { blob: f.blob, source: bmp }
 }
 
+/** Original bytes of the master, or a proportional resize when a width is asked (Twitch panel). */
+async function generateNative(p: PlannedFile): Promise<GeneratedFile> {
+  const asIs = (blob: Blob, width: number, height: number): GeneratedFile => ({
+    ...p,
+    size: { label: `${width}×${height}`, width, height },
+    blob,
+    bytes: blob.size,
+    tooBig: false,
+    upscaled: false,
+  })
+  if (!p.size.width) {
+    const f = await getFile(p.item.fileId)
+    if (f?.width && f.height) return asIs(f.blob, f.width, f.height)
+  }
+  const { blob: master, source } = await loadMaster(p.item.fileId)
+  try {
+    if (!p.size.width || p.size.width === source.width) return asIs(master, source.width, source.height)
+    const { width, height, upscaled } = sizeForWidth(source.width, source.height, p.size.width)
+    let cur: Source = source
+    for (const w of planSteps(source.width, width).steps) {
+      const h = w === width ? height : Math.max(1, Math.round((source.height * w) / source.width))
+      cur = drawStep(cur, cur.width, cur.height, w, h)
+    }
+    return { ...asIs(await canvasToBlob(cur as HTMLCanvasElement), width, height), upscaled }
+  } finally {
+    if ('close' in source && typeof source.close === 'function') source.close()
+  }
+}
+
 /**
  * Generate every planned file. Files of the same item+platform are derived from each
  * other (112 → 56 → 28). Yields to the event loop between files.
@@ -81,6 +110,14 @@ export async function generateFiles(
 
   for (const [fileId, files] of byItem) {
     if (signal?.cancelled) break
+    if (files[0].kind === 'native') {
+      for (const p of files) {
+        results.push(await generateNative(p))
+        onProgress(++done, plan.length, p)
+      }
+      await nextFrame()
+      continue
+    }
     const { blob: masterBlob, source } = await loadMaster(fileId)
     const masterLong = Math.max(source.width, source.height)
     try {

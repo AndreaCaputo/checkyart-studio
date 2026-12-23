@@ -6,7 +6,8 @@ import { Download, Upload, HardDrive, Hash, Info, ShieldCheck, Palette, LayoutGr
 import { PaletteLibrary } from './PaletteLibrary'
 import { Section } from './Section'
 import { LanguageSection } from './LanguageSection'
-import { getLanguage } from '@/db/settings'
+import { getLanguage, getLastBackup } from '@/db/settings'
+import { useBackup } from '@/app/useBackup'
 import { setLang } from '@/i18n'
 import { ArtistProfileSection, PricingRulesSection } from './ProfileSettings'
 import { AppearanceSection } from './AppearanceSection'
@@ -15,8 +16,6 @@ import { ExportFormatsManager } from '@/modules/export/ExportFormatsManager'
 import {
   APP_VERSION,
   BackupError,
-  backupFileName,
-  exportBackup,
   parseBackupFile,
   requestPersistentStorage,
   restoreBackup,
@@ -26,7 +25,7 @@ import {
 } from '@/db/backup'
 import { getCodePrefixes, setCodePrefixes, PREFIX_RE } from '@/db/codes'
 import { CATEGORY_LABEL, type Category, type CodePrefixes } from '@/db/types'
-import { downloadBlob, formatBytes, formatDate } from '@/lib/download'
+import { formatBytes, formatDate } from '@/lib/download'
 import { Button } from '@/ui/Button'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { PageHeader } from '@/ui/PageHeader'
@@ -51,25 +50,13 @@ const COUNT_KEYS: Record<string, TKey> = {
 const countLabel = (k: string): string => (COUNT_KEYS[k] ? t(COUNT_KEYS[k]) : k)
 
 function BackupSection() {
-  const { t } = useT()
+  const { t, locale } = useT()
   const toast = useToast()
   const fileInput = useRef<HTMLInputElement>(null)
-  const [exporting, setExporting] = useState(false)
+  const { run: doExport, exporting } = useBackup()
+  const last = useLiveQuery(async () => (await getLastBackup()) ?? null, [])
   const [pending, setPending] = useState<BackupDocument | null>(null)
   const [restoring, setRestoring] = useState(false)
-
-  async function doExport() {
-    setExporting(true)
-    try {
-      const blob = await exportBackup()
-      downloadBlob(blob, backupFileName())
-      toast(t('settings.backup.exported', { size: formatBytes(blob.size) }))
-    } catch (e) {
-      toast(t('settings.backup.exportFailed', { message: (e as Error).message }), 'error')
-    } finally {
-      setExporting(false)
-    }
-  }
 
   async function onPick(file: File | undefined) {
     if (!file) return
@@ -120,6 +107,11 @@ function BackupSection() {
           onChange={(e) => onPick(e.target.files?.[0])}
         />
       </div>
+      {last !== undefined && (
+        <p className="text-sm mt-3">
+          {last ? t('settings.backup.last', { date: new Date(last).toLocaleString(locale, { dateStyle: 'long', timeStyle: 'short' }) }) : t('settings.backup.lastNever')}
+        </p>
+      )}
       <p className="text-xs text-ink-soft mt-3">
         {t('settings.backup.includes')}
       </p>

@@ -6,7 +6,7 @@ import { db } from '@/db/db'
 import { useT } from '@/i18n'
 import { saveFile } from '@/db/files'
 import { sliceSetsRepo } from '@/db/repos'
-import type { Template } from '@/db/types'
+import { isNativeType, type Template } from '@/db/types'
 import { Button } from '@/ui/Button'
 import { Field, Input } from '@/ui/Field'
 import { ImageDropzone } from '@/ui/ImageDropzone'
@@ -27,6 +27,9 @@ import {
   defaultGrid,
   detectOptions,
   exportableCells,
+  isNativeOrder,
+  linkableLines,
+  linkToLine,
   resolveAssetType,
   cellAssetType,
   sliceItem,
@@ -67,7 +70,9 @@ export function SlicerPage() {
   const template: Template | undefined = templates?.find((t) => t.id === templateId)
 
   const orderId = orderParam ?? template?.orderId
-  const order = useLiveQuery(() => (orderId ? db.orders.get(orderId) : undefined), [orderId])
+  const orderRow = useLiveQuery(async () => (orderId ? ((await db.orders.get(orderId)) ?? null) : null), [orderId])
+  const order = orderRow ?? undefined
+  const orderLoading = !!orderId && (orderRow === undefined || (!!orderRow && orderRow.id !== orderId))
   const client = useLiveQuery(() => (order ? db.clients.get(order.clientId) : undefined), [order?.clientId])
 
   // ?order=ID → latest template of that order
@@ -103,7 +108,9 @@ export function SlicerPage() {
       setTransparency(null)
       setAutoMatch(null)
       setLastRun(null)
-      if (origin !== 'param' && origin !== 'order' && origin !== 'picker') await autoDetect(engine, width, height)
+      // A finished illustration must not be matched to someone else's board by its proportions.
+      const finished = !templateId && isNativeOrder(orderParam ? await db.orders.get(orderParam) : undefined)
+      if (!finished && origin !== 'param' && origin !== 'order' && origin !== 'picker') await autoDetect(engine, width, height)
     } catch (e) {
       toast(tr('slicer.page.imgReadFail', { message: e instanceof Error ? e.message : String(e) }), 'error')
     } finally {
@@ -147,19 +154,22 @@ export function SlicerPage() {
   const cellsRef = useRef(cells)
   cellsRef.current = cells
   const useGrid = manual || !template
+  const typeOf = useCallback((c: CellState) => cellAssetType(c.itemId, template, order), [template, order])
+  const nativeOf = useCallback((c: CellState) => isNativeType(typeOf(c)), [typeOf])
+  const allNative = cells.length > 0 && cells.every(nativeOf)
 
   useEffect(() => {
-    if (!source) return
+    if (!source || orderLoading) return
     if (!useGrid && template) {
       setCells(cellsFromTemplate(template, source.width, source.height, order))
     } else {
-      const g = grid ?? defaultGrid(source.width, source.height)
+      const g = grid ?? defaultGrid(source.width, source.height, isNativeOrder(order))
       if (!grid) setGrid(g)
-      setCells((prev) => cellsFromGrid(gridRects(source.width, source.height, g), prev))
+      setCells((prev) => cellsFromGrid(gridRects(source.width, source.height, g), prev, order))
     }
     setLastRun(null)
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [source, template?.id, useGrid, grid, order?.id])
+  }, [source, template?.id, useGrid, grid, order?.id, orderLoading])
 
   // transparency check → recommend alpha mode / warn about flattened
   useEffect(() => {
@@ -183,7 +193,9 @@ export function SlicerPage() {
   const [progress, setProgress] = useState<{ done: number; total: number } | null>(null)
   const tokens = useRef(new Map<number, number>())
   const settingsKey = JSON.stringify(settings)
-  const stale = lastRun !== null && lastRun !== settingsKey
+  // A native cell needs another run only when its type changes, not when the detection settings do.
+  const stale =
+    (lastRun !== null && lastRun !== settingsKey && !allNative) || cells.some((c) => c.result && (c.result.mode === 'native') !== nativeOf(c))
 
   const runCells = useCallback(
     async (targets: CellState[], batch: boolean) => {
@@ -198,9 +210,20 @@ export function SlicerPage() {
       const ids = new Set(targets.map((c) => c.index))
       setCells((cs) => cs.map((c) => (ids.has(c.index) ? { ...c, status: 'processing', error: undefined } : c)))
       if (batch) setProgress({ done: 0, total: targets.length })
-      const jobs: CellJob[] = targets.map((c) => ({ index: c.index, rect: c.rect, crop: c.crop, zoom: c.zoom, offsetX: c.offsetX, offsetY: c.offsetY }))
-      const apply = (r: CellResult) => {
-        if (tokens.current.get(r.index) !== mine.get(r.index)) return // superseded by a newer run
+      const file = source?.file
+      const reuseFile = file?.type === 'image/png'
+      const jobs: CellJob[] = targets.map((c) => ({
+        index: c.index,
+        rect: c.rect,
+        crop: c.crop,
+        zoom: c.zoom,
+        offsetX: c.offsetX,
+        offsetY: c.offsetY,
+        ...(nativeOf(c) ? { native: true, reuseFile } : {}),
+      }))
+      const apply = (res: CellResult) => {
+        if (tokens.current.get(res.index) !== mine.get(res.index)) return // superseded by a newer run
+        const r = res.wholeFile ? { ...res, blob: file } : res
         setCells((cs) => cs.map((c) => (c.index === r.index ? { ...c, status: 'done', result: r } : c)))
       }
       try {
@@ -217,7 +240,7 @@ export function SlicerPage() {
         if (batch) setProgress(null)
       }
     },
-    [settings, settingsKey, template, toast, tr],
+    [settings, settingsKey, template, source, nativeOf, toast, tr],
   )
 
   const runAll = () => runCells(cellsRef.current, true)
@@ -227,7 +250,7 @@ export function SlicerPage() {
   const timers = useRef(new Map<number, ReturnType<typeof setTimeout>>())
   useEffect(() => () => timers.current.forEach(clearTimeout), [])
 
-  const updateCell = (index: number, patch: CellPatch | { code?: string; name?: string }, rerun = false) => {
+  const updateCell = (index: number, patch: Partial<CellState>, rerun = false) => {
     setCells((cs) => cs.map((c) => (c.index === index ? { ...c, ...patch } : c)))
     if (!rerun) return
     clearTimeout(timers.current.get(index))
@@ -246,12 +269,20 @@ export function SlicerPage() {
     updateCell(index, patch, geometric && hasResult)
   }
 
+  const onLink = (index: number, itemId: string) => {
+    const line = order?.items.find((i) => i.id === itemId)
+    const hasResult = !!cellsRef.current.find((c) => c.index === index)?.result
+    // 'processing' right away: the type may change, so the old result must not be confirmed.
+    updateCell(index, { ...(line ? linkToLine(line) : { itemId: undefined, tier: undefined }), ...(hasResult ? { status: 'processing' } : {}) }, hasResult)
+  }
+
   /* ---------- confirm ---------- */
   const [clientName, setClientName] = useState('')
   const autoClient = template?.clientName || client?.name || ''
   useEffect(() => setClientName(autoClient), [autoClient])
   const [saving, setSaving] = useState(false)
   const ready = exportableCells(cells)
+  const nativeReady = ready.filter(nativeOf).length
   const processed = cells.some((c) => c.result)
   const anyProcessing = cells.some((c) => c.status === 'processing')
 
@@ -262,7 +293,7 @@ export function SlicerPage() {
       const items = []
       for (const c of ready) {
         const fileId = await saveFile(c.result!.blob!, 'slice', sliceFileName(c.code, c.name))
-        items.push(sliceItem(c, fileId, cellAssetType(c.itemId, template, order)))
+        items.push(sliceItem(c, fileId, typeOf(c)))
       }
       const sourceFileId = await saveFile(source.file, 'other')
       const set = await sliceSetsRepo.create({
@@ -301,6 +332,7 @@ export function SlicerPage() {
     return e > 0.005 ? tr('slicer.page.aspectWarning', { pct: (e * 100).toFixed(1) }) : null
   }, [source, template, useGrid, tr])
 
+  const boardType = resolveAssetType(template, order)
   const adjustCell = adjusting !== null ? cells.find((c) => c.index === adjusting) : undefined
   const adjustPos = adjustCell ? cells.indexOf(adjustCell) : -1
 
@@ -332,7 +364,7 @@ export function SlicerPage() {
                 <div className="flex flex-wrap gap-1 mt-1.5">
                   {origin === 'auto' && <Tag tone="mint">{tr('slicer.page.tagAuto')}</Tag>}
                   {origin === 'order' && order && <Tag tone="sky">{tr('slicer.page.tagFrom', { code: order.code })}</Tag>}
-                  {resolveAssetType(template, order) === 'badge' ? <Tag tone="butter">{tr('slicer.page.tagBadge')}</Tag> : <Tag>{tr('slicer.page.tagEmote')}</Tag>}
+                  <Tag tone={boardType === 'badge' ? 'butter' : 'lavender'}>{tr(`slicer.type.${boardType}`)}</Tag>
                 </div>
               </div>
             </div>
@@ -409,12 +441,13 @@ export function SlicerPage() {
                   {source.width}×{source.height}px
                 </span>
                 {transparency !== null &&
+                  !allNative &&
                   (transparency > 0.01 ? <Tag tone="mint">{tr('slicer.page.realAlpha')}</Tag> : <Tag tone="peach">{tr('slicer.page.flatPng')}</Tag>)}
                 <ImageDropzone compact accept="image/png,image/*" onFiles={(f) => f[0] && onUpload(f[0])}>
                   <span className="text-xs font-semibold text-deep-purple px-2">{loading ? tr('common.loading') : tr('slicer.page.replaceImage')}</span>
                 </ImageDropzone>
               </div>
-              {transparency !== null && transparency <= 0.01 && (
+              {transparency !== null && transparency <= 0.01 && !allNative && (
                 <div className="flex gap-2 rounded-2xl bg-peach/60 p-3 text-sm text-peach-ink">
                   <AlertTriangle className="size-5 shrink-0" />
                   <p>
@@ -464,12 +497,16 @@ export function SlicerPage() {
                 onSelect={(id) => setAdjusting(Number(id.split(':')[0]))}
               />
             </div>
-            <details className="group">
-              <summary className="cursor-pointer text-sm font-semibold text-deep-purple min-h-11 flex items-center">{tr('slicer.page.detectionSettings')}</summary>
-              <div className="pt-3">
-                <SettingsCard value={settings} onChange={setSettings} />
-              </div>
-            </details>
+            {allNative ? (
+              <p className="text-sm text-ink-soft">{tr('slicer.native.hint')}</p>
+            ) : (
+              <details className="group">
+                <summary className="cursor-pointer text-sm font-semibold text-deep-purple min-h-11 flex items-center">{tr('slicer.page.detectionSettings')}</summary>
+                <div className="pt-3">
+                  <SettingsCard value={settings} onChange={setSettings} />
+                </div>
+              </details>
+            )}
             <div className="flex flex-wrap items-center gap-3">
               <Button size="lg" icon={progress ? <Loader2 className="size-5 animate-spin" /> : <Sparkles className="size-5" />} onClick={runAll} disabled={!!progress || !cells.length}>
                 {processed ? tr('slicer.page.rerunAll') : tr('slicer.page.run')}
@@ -506,6 +543,8 @@ export function SlicerPage() {
                 cells={cells}
                 masterSize={settings.masterSize}
                 editableNames={useGrid}
+                lines={useGrid ? linkableLines(order) : []}
+                onLink={onLink}
                 onToggle={(i) => updateCell(i, { include: !cells.find((c) => c.index === i)?.include })}
                 onAdjust={setAdjusting}
                 onRename={(i, p) => updateCell(i, p)}
@@ -513,7 +552,9 @@ export function SlicerPage() {
               <div className="sticky bottom-24 lg:bottom-4 z-10 card p-3 flex flex-wrap items-center gap-3 shadow-lg">
                 {ready.length ? <CheckCircle2 className="size-5 text-mint-ink" /> : <ScanSearch className="size-5 text-ink-soft" />}
                 <p className="text-sm flex-1 min-w-40">
-                  <b>{ready.length}</b> {tr('slicer.page.readyForExport', { size: settings.masterSize })}
+                  <b>{ready.length}</b> {nativeReady === 0
+                    ? tr('slicer.page.readyForExport', { size: settings.masterSize })
+                    : tr(nativeReady === ready.length ? 'slicer.native.ready' : 'slicer.native.readyMixed')}
                   {order ? ` · ${order.code}` : ''}
                 </p>
                 <Button size="lg" icon={saving ? <Loader2 className="size-5 animate-spin" /> : <Play className="size-5" />} disabled={!ready.length || saving || anyProcessing || stale} onClick={confirm}>
@@ -537,6 +578,7 @@ export function SlicerPage() {
           imgW={source.width}
           imgH={source.height}
           masterSize={settings.masterSize}
+          native={nativeOf(adjustCell)}
           onChange={(p) => onAdjustChange(adjustCell.index, p)}
           onRerun={() => runCells([adjustCell], false)}
           onClose={() => setAdjusting(null)}

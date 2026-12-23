@@ -13,7 +13,8 @@ export async function copyText(text: string): Promise<boolean> {
   ta.setAttribute('readonly', '')
   ta.style.position = 'fixed'
   ta.style.opacity = '0'
-  document.body.appendChild(ta)
+  // Everything outside an open modal <dialog> cannot be selected.
+  ;(document.querySelector('dialog[open]') ?? document.body).appendChild(ta)
   ta.select()
   let ok = false
   try {

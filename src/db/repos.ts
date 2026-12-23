@@ -234,6 +234,7 @@ export type NewServiceData = Pick<Service, 'name' | 'categoryId' | 'assetType' |
       | 'slots'
       | 'whenFull'
       | 'deliveryTime'
+      | 'revisionsIncluded'
       | 'quantityDiscounts'
       | 'addonGroups'
       | 'customizables'
@@ -311,6 +312,7 @@ export const servicesRepo = {
       slots: s.slots,
       whenFull: s.whenFull,
       deliveryTime: s.deliveryTime,
+      revisionsIncluded: s.revisionsIncluded,
       quantityDiscounts: s.quantityDiscounts,
       addonGroups: s.addonGroups,
       customizables: s.customizables,
@@ -466,6 +468,12 @@ export const sliceSetsRepo = {
     return rec
   },
   get: (id: UUID) => db.sliceSets.get(id),
+  /** Twitch asset: panel width or original size. */
+  setPanel: (id: UUID, fileId: UUID, panel: boolean) =>
+    db.transaction('rw', db.sliceSets, async () => {
+      const s = await db.sliceSets.get(id)
+      if (s) await db.sliceSets.update(id, touch({ items: s.items.map((i) => (i.fileId === fileId ? { ...i, panel } : i)) }))
+    }),
 }
 
 /* ---------------- Palette library ---------------- */

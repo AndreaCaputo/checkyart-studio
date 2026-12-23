@@ -126,6 +126,13 @@ export function roundOut(r: Rect): Rect {
   return { x, y, w: Math.ceil(r.x + r.w) - x, h: Math.ceil(r.y + r.h) - y }
 }
 
+/** Nearest whole-pixel rect: unlike `roundOut` it never takes a line from outside the cell. */
+export function roundNearest(r: Rect): Rect {
+  const x = Math.round(r.x)
+  const y = Math.round(r.y)
+  return { x, y, w: Math.round(r.x + r.w) - x, h: Math.round(r.y + r.h) - y }
+}
+
 export function expandRect(r: Rect, pad: number): Rect {
   return { x: r.x - pad, y: r.y - pad, w: r.w + pad * 2, h: r.h + pad * 2 }
 }
@@ -533,6 +540,40 @@ export function detectCell(
   const { removed } = cleanMask(mask, width, height, opts.minComponentSize, inner)
   const bbox = maskBBox(mask, width, height)
   return { mode, colors, mask, bbox, empty: !bbox, removedComponents: removed }
+}
+
+/* ---------------- native crop (illustrations, Twitch assets) ---------------- */
+
+/**
+ * Box of the pixels that are not fully transparent, null when there are none. Colours are
+ * never looked at, so a white border stays. Pixels are read in bands to limit memory.
+ */
+export function trimTransparent(
+  width: number,
+  height: number,
+  readBand: (y: number, h: number) => Uint8ClampedArray,
+  bandHeight = 512,
+): Rect | null {
+  let box: Rect | null = null
+  for (let y = 0; y < height; y += bandHeight) {
+    const h = Math.min(bandHeight, height - y)
+    const b = maskBBox(alphaMask(readBand(y, h), width, h, 0), width, h)
+    if (!b) continue
+    const r = { ...b, y: b.y + y }
+    box = box ? unionRect(box, r) : r
+  }
+  return box
+}
+
+/** iPadOS Safari refuses canvases over 4096×4096 px of area. */
+export const NATIVE_MAX_PIXELS = 4096 * 4096
+export const NATIVE_MAX_SIDE = 8192
+
+/** Output size of a native crop: its own size, reduced only past the canvas limits. */
+export function nativeSize(w: number, h: number): { w: number; h: number; reduced: boolean } {
+  const k = Math.min(1, Math.sqrt(NATIVE_MAX_PIXELS / (w * h)), NATIVE_MAX_SIDE / Math.max(w, h))
+  if (k === 1) return { w, h, reduced: false }
+  return { w: Math.max(1, Math.floor(w * k)), h: Math.max(1, Math.floor(h * k)), reduced: true }
 }
 
 /* ---------------- centering ---------------- */

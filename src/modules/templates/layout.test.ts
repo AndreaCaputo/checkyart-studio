@@ -229,4 +229,18 @@ describe('mixed carts', () => {
     expect(kindsOf('Sub Badges')).toEqual(['badge'])
     expect(kindsOf('YCH Emotes')).toEqual(['emote'])
   })
+  it('prints no platform sizes for native types', () => {
+    for (const x of ['Illustrations', 'Twitch Assets', 'Assets']) expect(kindsOf(x)).toEqual([])
+    expect(kindsOf('Twitch Emotes')).toEqual(['emote'])
+    expect(defaultCell(0, assetKind('Illustrations'))).toEqual({ code: 'A01', name: 'Asset 1' })
+  })
+  it('mixed carts keep only the sizes of the emotes and badges present', () => {
+    const label = (...types: ('emote' | 'badge' | 'illustration' | 'twitch')[]) =>
+      assetTypeForItems(types.map((assetType) => ({ assetType, kind: 'custom' as const })))
+    expect(label('illustration', 'twitch')).toBe('Assets')
+    expect(kindsOf(label('emote', 'illustration'))).toEqual(['emote'])
+    expect(kindsOf(label('badge', 'illustration'))).toEqual(['badge'])
+    expect(kindsOf(label('emote', 'badge', 'twitch'))).toEqual(['emote', 'badge'])
+    expect(label('emote', 'badge')).toBe('Emotes & Badges')
+  })
 })

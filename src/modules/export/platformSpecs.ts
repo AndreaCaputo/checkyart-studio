@@ -18,11 +18,15 @@
  * - YouTube memberships (https://support.google.com/youtube/answer/7544492):
  *   custom emoji 48×48 preferred (up to 480×480), under 1 MB; loyalty badges minimum
  *   32×32 (shown at 14–16px), under 1 MB.
- * All values stay editable in Settings (ExportFormatsManager).
+ * - Twitch info panels: images up to 320 px wide (help.twitch.tv "How to Edit Info Panels" and
+ *   "A Tour of Your Channel Page", as indexed on 2026-12-23: the pages could not be opened).
+ *   Those articles disagree on height (300 / 600 px) and weight (2.9 / 1 MB), so no limit is set.
+ *   The 318 px of dev.twitch.tv is for Panel Extensions, not for images. Not editable.
+ * All other values stay editable in Settings (ExportFormatsManager).
  */
 import { db } from '@/db/db'
 import { t } from '@/i18n'
-import type { ExportFormatPreset, ExportSize, Platform } from '@/db/types'
+import type { ExportFormatPreset, ExportSize, NativeAssetType, Platform } from '@/db/types'
 
 const sq = (n: number): ExportSize => ({ label: String(n), width: n, height: n })
 
@@ -34,6 +38,9 @@ export const DEFAULT_EXPORT_SPECS: ExportFormatPreset[] = [
   { platform: 'youtube', assetType: 'emote', sizes: [sq(48)], maxFileKB: 1024 },
   { platform: 'youtube', assetType: 'badge', sizes: [sq(32)], maxFileKB: 1024 },
 ]
+
+/** Width of a Twitch info panel image. */
+export const TWITCH_PANEL_WIDTH = 320
 
 /** Stable key of a spec (one preset per key). */
 export const specKey = (s: Pick<ExportFormatPreset, 'platform' | 'assetType'>) => `${s.platform}:${s.assetType}`
@@ -53,6 +60,9 @@ export const ASSET_TYPE_LABEL: Record<ExportFormatPreset['assetType'], string> =
     return t('export.assetType.other')
   },
 }
+
+/** Human label of the types exported at their own size. */
+export const nativeTypeLabel = (type: NativeAssetType): string => t(`export.native.${type}`)
 
 /** Platform-specific name of the badge slot (Discord → Role Icons, YouTube → Loyalty Badges). */
 export function assetTypeLabel(platform: Platform, assetType: ExportFormatPreset['assetType']): string {

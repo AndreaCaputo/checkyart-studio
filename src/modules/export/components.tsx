@@ -22,12 +22,13 @@ export function FileCard({ file, onDownload }: { file: GeneratedFile; onDownload
   const h = file.size.height
   // Zoom so the preview box is ~112px; small sizes get crisp pixels.
   const zoom = Math.max(1, Math.min(4, Math.floor(112 / Math.max(w, h))))
-  const isPreview = file.kind === 'preview'
+  // Masters and native files are too large to be shown at their real size.
+  const fitted = file.kind !== 'asset'
   return (
     <figure className={`rounded-2xl border bg-surface p-3 flex flex-col gap-2 ${file.tooBig ? 'border-rose' : 'border-line'}`}>
       <div className="flex items-end gap-2 rounded-xl p-2 min-h-32" style={checkerStyle}>
         {url && (
-          isPreview ? (
+          fitted ? (
             <img src={url} alt={file.fileName} className="size-28 object-contain mx-auto" draggable={false} />
           ) : (
             <>
@@ -51,7 +52,7 @@ export function FileCard({ file, onDownload }: { file: GeneratedFile; onDownload
         <span className="flex items-center justify-between gap-2 text-ink-soft">
           <span className="tabular-nums">
             {w}×{h} · {formatBytes(file.bytes)}
-            {zoom > 1 && !isPreview && <span className="opacity-70">{t('export.file.zoomLabel', { n: zoom })}</span>}
+            {zoom > 1 && !fitted && <span className="opacity-70">{t('export.file.zoomLabel', { n: zoom })}</span>}
           </span>
           <button
             type="button"

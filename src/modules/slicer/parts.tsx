@@ -4,13 +4,14 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowRight, Check, EyeOff, Layers, Loader2, SlidersHorizontal, Wand2 } from 'lucide-react'
 import { db } from '@/db/db'
 import { locale, useT } from '@/i18n'
-import type { Template } from '@/db/types'
+import { isNativeType, type OrderItem, type Template } from '@/db/types'
 import { Button } from '@/ui/Button'
 import { Field, Input, SearchInput, Select } from '@/ui/Field'
 import { Modal } from '@/ui/Modal'
 import { Tag, Thumb } from '@/ui/misc'
 import { useBlobUrl } from '@/ui/useFileUrl'
 import type { GridSpec } from './core'
+import type { CellResult } from './pipeline'
 import { CHECKER_BG } from './RectEditor'
 import type { CellState, SlicerSettings } from './session'
 
@@ -167,19 +168,32 @@ export function GridControls({ value, onChange }: { value: GridSpec; onChange: (
 
 /* ---------------- crop preview grid ---------------- */
 
+/** How the cell was cut; native crops show their real size instead of the detection mode. */
+export function ResultTags({ result }: { result: CellResult }) {
+  const { t: tr } = useT()
+  if (result.empty) return null
+  if (result.mode !== 'native') return <Tag tone={result.mode === 'alpha' ? 'mint' : 'peach'}>{tr(result.mode === 'alpha' ? 'slicer.mode.alpha' : 'slicer.mode.flattened')}</Tag>
+  const size = `${result.width}×${result.height}`
+  return result.reduced ? <Tag tone="peach">{tr('slicer.native.reduced', { size })}</Tag> : <Tag tone="mint">{size}</Tag>
+}
+
 function CropTile({
   cell,
+  lines,
   masterSize,
   onToggle,
   onAdjust,
   onRename,
+  onLink,
   editableNames,
 }: {
   cell: CellState
+  lines: OrderItem[]
   masterSize: number
   onToggle: () => void
   onAdjust: () => void
   onRename: (patch: { code?: string; name?: string }) => void
+  onLink: (itemId: string) => void
   editableNames: boolean
 }) {
   const { t: tr } = useT()
@@ -201,10 +215,20 @@ function CropTile({
           <span className="absolute inset-0 grid place-items-center p-2 text-center text-xs text-rose-ink bg-rose/40">{cell.error}</span>
         )}
         <span className="absolute top-2 left-2 flex gap-1">
-          {cell.result && !empty && <Tag tone={cell.result.mode === 'alpha' ? 'mint' : 'peach'}>{tr(cell.result.mode === 'alpha' ? 'slicer.mode.alpha' : 'slicer.mode.flattened')}</Tag>}
+          {cell.result && <ResultTags result={cell.result} />}
           {cell.crop && <Tag tone="sky">{tr('slicer.crop.manual')}</Tag>}
         </span>
       </div>
+      {lines.length > 0 && (
+        <Select aria-label={tr('slicer.crop.line')} value={cell.itemId ?? ''} onChange={(e) => onLink(e.target.value)}>
+          <option value="">{tr('slicer.crop.noLine')}</option>
+          {lines.map((l) => (
+            <option key={l.id} value={l.id}>
+              {l.code} {l.name}
+            </option>
+          ))}
+        </Select>
+      )}
       {editableNames ? (
         <div className="grid grid-cols-[5rem_1fr] gap-1.5">
           <Input aria-label={tr('slicer.crop.code')} value={cell.code} onChange={(e) => onRename({ code: e.target.value })} className="!h-9" />
@@ -226,25 +250,30 @@ function CropTile({
           {tr('slicer.crop.adjust')}
         </Button>
       </div>
-      <p className="sr-only">{tr('slicer.crop.master', { size: masterSize })}</p>
+      {cell.result?.mode !== 'native' && <p className="sr-only">{tr('slicer.crop.master', { size: masterSize })}</p>}
     </li>
   )
 }
 
 export function CropGrid({
   cells,
+  lines,
   masterSize,
   editableNames,
   onToggle,
   onAdjust,
   onRename,
+  onLink,
 }: {
   cells: CellState[]
+  /** Order lines the cells can be linked to (empty = no choice). */
+  lines: OrderItem[]
   masterSize: number
   editableNames: boolean
   onToggle: (index: number) => void
   onAdjust: (index: number) => void
   onRename: (index: number, patch: { code?: string; name?: string }) => void
+  onLink: (index: number, itemId: string) => void
 }) {
   return (
     <ul className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3">
@@ -252,11 +281,13 @@ export function CropGrid({
         <CropTile
           key={c.index}
           cell={c}
+          lines={lines}
           masterSize={masterSize}
           editableNames={editableNames}
           onToggle={() => onToggle(c.index)}
           onAdjust={() => onAdjust(c.index)}
           onRename={(p) => onRename(c.index, p)}
+          onLink={(id) => onLink(c.index, id)}
         />
       ))}
     </ul>
@@ -291,7 +322,7 @@ export function RecentSets() {
               <div className="min-w-0">
                 <p className="font-semibold text-sm truncate">{s.clientName || tr('slicer.recent.noClient')}</p>
                 <p className="text-xs text-ink-soft">
-                  {fmtDate(s.createdAt)} · {tp('slicer.recent.items', s.items.length)} · {s.masterSize}px{tplCode(s.templateId) ? ` · ${tplCode(s.templateId)}` : ''}
+                  {fmtDate(s.createdAt)} · {tp('slicer.recent.items', s.items.length)}{s.items.some((i) => !isNativeType(i.assetType)) ? ` · ${s.masterSize}px` : ''}{tplCode(s.templateId) ? ` · ${tplCode(s.templateId)}` : ''}
                 </p>
               </div>
               <span className="inline-flex items-center gap-1 text-sm font-semibold text-deep-purple">

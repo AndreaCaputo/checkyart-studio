@@ -7,7 +7,7 @@ import { db } from '@/db/db'
 import { saveFile } from '@/db/files'
 import { ordersRepo } from '@/db/repos'
 import { uuid } from '@/db/records'
-import type { SliceSet } from '@/db/types'
+import { isNativeType, type SliceSet } from '@/db/types'
 import { Button } from '@/ui/Button'
 import { PageHeader } from '@/ui/PageHeader'
 import { Checkbox, Field, Input, Select } from '@/ui/Field'
@@ -16,7 +16,7 @@ import { EmptyState, Thumb } from '@/ui/misc'
 import { useToast } from '@/ui/Toast'
 import { canvasFits, canvasToBlob, createCanvas, loadBitmap } from '@/lib/image'
 import { downloadBlob, formatDate } from '@/lib/download'
-import { clampOutputSize, moveItem, safeFileName, type LayoutMode } from './layout'
+import { MAX_OUTPUT, clampOutputSize, moveItem, safeFileName, type LayoutMode } from './layout'
 import { BACKGROUNDS, SIZE_PRESETS, customBackground } from './presets'
 import { renderPreview, type Bitmap, type PreviewOptions } from './render'
 
@@ -26,6 +26,26 @@ interface AssetRow {
   blob: Blob
   included: boolean
   upload?: boolean
+  /** Illustration / Twitch asset: never used as the emote of the chat mock. */
+  native?: boolean
+}
+
+/** Finished illustrations larger than any preview are reduced once decoded, to spare iPad memory. */
+async function loadNative(blob: Blob): Promise<Bitmap> {
+  const bmp = await loadBitmap(blob)
+  const k = MAX_OUTPUT / Math.max(bmp.width, bmp.height)
+  if (k >= 1 || 'naturalWidth' in bmp) return bmp
+  try {
+    const small = await createImageBitmap(bmp, {
+      resizeWidth: Math.max(1, Math.round(bmp.width * k)),
+      resizeHeight: Math.max(1, Math.round(bmp.height * k)),
+      resizeQuality: 'high',
+    })
+    bmp.close()
+    return small
+  } catch {
+    return bmp
+  }
 }
 
 const LAYOUTS: { id: LayoutMode; labelKey: TKey }[] = [
@@ -132,7 +152,7 @@ export function PreviewPage() {
       const rows: AssetRow[] = []
       set.items.forEach((it, idx) => {
         const f = files[idx]
-        if (f) rows.push({ key: `${set.id}:${it.cellIndex}:${it.fileId}`, name: it.name || it.code, blob: f.blob, included: true })
+        if (f) rows.push({ key: `${set.id}:${it.cellIndex}:${it.fileId}`, name: it.name || it.code, blob: f.blob, included: true, native: isNativeType(it.assetType) })
       })
       setAssets((prev) => [...rows, ...prev.filter((r) => r.upload)])
       setClientName(set.clientName)
@@ -155,7 +175,7 @@ export function PreviewPage() {
     let cancelled = false
     for (const a of assets) {
       if (bitmaps.current.has(a.key)) continue
-      loadBitmap(a.blob)
+      ;(a.native ? loadNative(a.blob) : loadBitmap(a.blob))
         .then((b) => {
           if (cancelled) return
           bitmaps.current.set(a.key, b)
@@ -169,7 +189,8 @@ export function PreviewPage() {
   }, [assets, toast, t])
 
   const included = useMemo(() => assets.filter((a) => a.included), [assets])
-  const effectiveChatKey = included.find((a) => a.key === chatKey)?.key ?? included[0]?.key
+  const chatAssets = useMemo(() => included.filter((a) => !a.native), [included])
+  const effectiveChatKey = (chatAssets.find((a) => a.key === chatKey) ?? chatAssets[0])?.key
 
   const out = useMemo(() => {
     const preset = SIZE_PRESETS.find((s) => s.id === sizeId)
@@ -185,14 +206,14 @@ export function PreviewPage() {
       height: out.h,
       layout,
       showLabels,
-      chatMock,
+      chatMock: chatMock && !!effectiveChatKey,
       clientName,
       title,
       background,
       pattern,
       watermark,
     }),
-    [out, layout, showLabels, chatMock, clientName, title, background, pattern, watermark],
+    [out, layout, showLabels, chatMock, effectiveChatKey, clientName, title, background, pattern, watermark],
   )
 
   const previewAssets = useCallback(
@@ -377,10 +398,10 @@ export function PreviewPage() {
             <Segmented value={layout} options={LAYOUTS.map((l) => ({ id: l.id, label: t(l.labelKey) }))} onChange={setLayout} />
             <Checkbox label={t('preview.layout.labels')} description={t('preview.layout.labelsHint')} checked={showLabels} onChange={setShowLabels} />
             <Checkbox label={t('preview.layout.chat')} description={t('preview.layout.chatHint')} checked={chatMock} onChange={setChatMock} />
-            {chatMock && included.length > 1 && (
+            {chatMock && chatAssets.length > 1 && (
               <Field label={t('preview.layout.chatEmote')}>
                 <Select value={effectiveChatKey ?? ''} onChange={(e) => setChatKey(e.target.value)}>
-                  {included.map((a) => (
+                  {chatAssets.map((a) => (
                     <option key={a.key} value={a.key}>
                       {a.name}
                     </option>

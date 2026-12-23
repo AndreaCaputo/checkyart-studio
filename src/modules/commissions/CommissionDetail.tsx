@@ -4,7 +4,7 @@ import { copyText } from '@/lib/clipboard'
 import { useState } from 'react'
 import { Link, useNavigate, useParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Archive, Download, Image as ImageIcon, LayoutGrid, Pencil, Scissors, Sparkles, Trash2 } from 'lucide-react'
+import { Archive, Download, Image as ImageIcon, LayoutGrid, MessageSquareText, Pencil, Scissors, Sparkles, Trash2 } from 'lucide-react'
 import { db } from '@/db/db'
 import { ordersRepo } from '@/db/repos'
 import {
@@ -26,7 +26,10 @@ import { formatEUR, priceOrder } from '@/lib/pricing'
 import { selectionsFromLegacy } from '@/lib/serviceOptions'
 import { ItemChoices, SelectionSummary } from './ChoiceViews'
 import { FilesToDeliver } from './FilesToDeliver'
+import { MessageModal } from './MessageModal'
+import { PaymentPanel } from './PaymentPanel'
 import { PriceRows } from './PriceRows'
+import { ProgressPanel } from './ProgressPanel'
 import { daysRemaining, dueLabel, formatDateLong } from '@/lib/time'
 import { useToast } from '@/ui/Toast'
 
@@ -48,6 +51,7 @@ export function CommissionDetail() {
   const navigate = useNavigate()
   const toast = useToast()
   const [confirm, setConfirm] = useState<'delete' | null>(null)
+  const [writing, setWriting] = useState(false)
 
   const data = useLiveQuery(async () => {
     const order = await db.orders.get(id)
@@ -98,6 +102,7 @@ export function CommissionDetail() {
         })}
         actions={
           <>
+            <Button variant="secondary" icon={<MessageSquareText className="size-4" />} onClick={() => setWriting(true)}>{t('commissions.msg.open')}</Button>
             <Link to={`/commissions/${order.id}/edit`}>
               <Button variant="secondary" icon={<Pencil className="size-4" />}>{t('common.edit')}</Button>
             </Link>
@@ -238,6 +243,10 @@ export function CommissionDetail() {
             </ol>
           </Panel>
 
+          <ProgressPanel order={order} />
+
+          <PaymentPanel order={order} />
+
           <Panel title={t('commissions.detail.details')}>
             <dl className="grid gap-2.5 text-sm">
               <div className="flex justify-between gap-2"><dt className="text-ink-soft">{t('commissions.detail.client')}</dt><dd>{client ? <Link className="font-semibold text-deep-purple" to={`/clients/${client.id}`}>{client.name} · {client.code}</Link> : '—'}</dd></div>
@@ -288,6 +297,7 @@ export function CommissionDetail() {
         </div>
       </div>
 
+      <MessageModal open={writing} onClose={() => setWriting(false)} order={order} client={client} />
       <ConfirmDialog
         open={confirm === 'delete'}
         title={t('commissions.deleteDraft.title')}

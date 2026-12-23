@@ -13,6 +13,7 @@ import { Swatch, Thumb } from '@/ui/misc'
 import { useToast } from '@/ui/Toast'
 import { useBlobUrl, useFileUrl } from '@/ui/useFileUrl'
 import { formatDate } from '@/lib/download'
+import { clientPalettes } from '@/modules/clients/clientLogic'
 import { normalizeHex, rgbToHex, uid } from './logic'
 
 interface EyeDropperCtor {
@@ -46,6 +47,13 @@ export function PaletteEditor({
   const [picker, setPicker] = useState(false)
   const [importOpen, setImportOpen] = useState(false)
   const client = useLiveQuery(() => (clientId ? db.clients.get(clientId) : undefined), [clientId])
+
+  // The palette this client used last, offered while this commission has none.
+  const previous = useLiveQuery(async () => {
+    if (!clientId) return undefined
+    const orders = (await db.orders.where('clientId').equals(clientId).toArray()).filter((o) => o.id !== orderId)
+    return clientPalettes(orders, await db.palettes.where('clientId').equals(clientId).toArray()).get(clientId)
+  }, [clientId, orderId])
 
   const setCandidate = (h: string) => {
     setHex(h)
@@ -112,7 +120,28 @@ export function PaletteEditor({
         </div>
       </div>
 
-      {palette.length === 0 ? (
+      {palette.length === 0 && previous ? (
+        <div className="mt-3 flex flex-wrap items-center gap-3 rounded-2xl border border-lavender bg-lavender-light p-3">
+          <div className="min-w-0 flex-1 basis-48">
+            <p className="text-sm font-semibold">{t('commissions.palette.previous', { name: client?.name ?? '' })}</p>
+            <ul className="mt-2 flex flex-wrap gap-1.5">
+              {previous.map((c) => (
+                <li key={c.id} className="flex" title={c.name ? `${c.name} · ${c.hex}` : c.hex}>
+                  <Swatch hex={c.hex} size="size-7" />
+                </li>
+              ))}
+            </ul>
+          </div>
+          <Button
+            onClick={() => {
+              onChange(previous.map((c) => ({ ...c, id: uid() })))
+              toast(tp('commissions.palette.imported', previous.length))
+            }}
+          >
+            {t('commissions.palette.usePrevious')}
+          </Button>
+        </div>
+      ) : palette.length === 0 ? (
         <p className="text-sm text-ink-soft mt-3">{t('commissions.palette.none')}</p>
       ) : (
         <ul className="grid gap-2 mt-3">

@@ -9,7 +9,9 @@ import { RUSH_LABEL, type Client, type Order } from '@/db/types'
 import { dateIn, formatDateLong } from '@/lib/time'
 import { queueByService } from '@/lib/queue'
 import { deadlinesByDay, prioritizeOrders, priorityCounts, type PrioritizedOrder, type PriorityTier } from '@/lib/priority'
-import { StatusPill } from '@/ui/misc'
+import { ORDER_PHASE_LABEL, revisionSummary, visiblePhase } from '@/lib/progress'
+import { StatusPill, Tag } from '@/ui/misc'
+import { BackupNotice } from './BackupNotice'
 import { orderServices } from './stats'
 import { UpdateNotice } from '@/app/UpdateNotice'
 
@@ -70,8 +72,10 @@ function dueText(days: number | undefined) {
 }
 
 function PriorityRow({ p, client }: { p: PrioritizedOrder; client?: Client }) {
-  const { t, locale } = useT()
+  const { t, tp, locale } = useT()
   const o = p.order
+  const phase = visiblePhase(o)
+  const extra = revisionSummary(o).extra
   const due = dueText(p.days)
   const services = orderServices(o)
   return (
@@ -106,7 +110,11 @@ function PriorityRow({ p, client }: { p: PrioritizedOrder; client?: Client }) {
               <Zap className="size-3" aria-hidden /> {RUSH_LABEL[o.rush]}
             </span>
           )}
-          <StatusPill status={o.status} />
+          <span className="flex flex-wrap items-center justify-end gap-1.5">
+            {phase && <Tag tone="plain">{ORDER_PHASE_LABEL[phase]}</Tag>}
+            <StatusPill status={o.status} />
+          </span>
+          {extra > 0 && <span className="text-xs font-semibold text-rose-ink">{tp('commissions.progress.extra', extra)}</span>}
         </div>
       </Link>
     </li>
@@ -303,6 +311,7 @@ export function DashboardPage() {
   return (
     <>
       <UpdateNotice />
+      <BackupNotice now={now} />
       <header className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between mb-8">
         <div>
           <h1 className="text-3xl sm:text-4xl font-semibold tracking-tight">{t('dashboard.title')}</h1>

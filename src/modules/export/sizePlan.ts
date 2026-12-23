@@ -54,6 +54,11 @@ export function planSizeChain(masterSize: number, targets: number[]): SizeJob[] 
   return jobs
 }
 
+/** Fixed width, proportional height (no padding, no square). */
+export function sizeForWidth(w: number, h: number, width: number): { width: number; height: number; upscaled: boolean } {
+  return { width, height: Math.max(1, Math.round((h * width) / w)), upscaled: w < width }
+}
+
 /** Fit (contain) a w×h source into a box, keeping proportions. */
 export function fitContain(w: number, h: number, boxW: number, boxH: number) {
   const scale = Math.min(boxW / w, boxH / h)

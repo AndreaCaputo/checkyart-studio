@@ -11,8 +11,11 @@ import {
   computePlacement,
   detectCell,
   expandRect,
+  nativeSize,
+  roundNearest,
   roundOut,
   transparentFraction,
+  trimTransparent,
   unionRect,
   type DetectOptions,
   type RGB,
@@ -62,6 +65,10 @@ export interface CellJob {
   zoom?: number
   offsetX?: number
   offsetY?: number
+  /** Crop only: original pixels and proportions, no background removal, no square master. */
+  native?: boolean
+  /** Native: the uploaded file is a PNG, so a crop of the whole image can reuse it. */
+  reuseFile?: boolean
 }
 
 export interface SliceOptions {
@@ -75,11 +82,17 @@ export interface SliceOptions {
 export interface CellResult {
   index: number
   empty: boolean
-  mode: 'alpha' | 'flattened'
+  mode: 'alpha' | 'flattened' | 'native'
   /** Drawn bbox (or manual crop) in image px. */
   bbox: Rect | null
   blob?: Blob
   removedComponents: number
+  /** Native: output size, and whether it had to be reduced to fit the canvas limits. */
+  width?: number
+  height?: number
+  reduced?: boolean
+  /** Native: nothing was cut, the uploaded file is the result (no blob here). */
+  wholeFile?: boolean
 }
 
 /** Read the pixels of a region of the source (one small canvas per call). */
@@ -110,6 +123,25 @@ function drawScaled(dst: Ctx2D, src: AnyCanvas, s: Rect, d: { dx: number; dy: nu
   dst.drawImage(cur, cs.x, cs.y, cs.w, cs.h, d.dx, d.dy, d.dw, d.dh)
 }
 
+async function processNative(source: ImageSource, imgW: number, imgH: number, job: CellJob, f: CanvasFactory): Promise<CellResult> {
+  const empty: CellResult = { index: job.index, empty: true, mode: 'native', bbox: null, removedComponents: 0 }
+  const reg = clampRect(roundNearest(job.crop ?? job.rect), imgW, imgH)
+  if (!reg) return empty
+  const box = trimTransparent(reg.w, reg.h, (y, h) => readRegion(source, { x: reg.x, y: reg.y + y, w: reg.w, h }, f).data)
+  if (!box) return empty
+  const bbox = job.crop ? reg : { x: reg.x + box.x, y: reg.y + box.y, w: box.w, h: box.h }
+  const done = { ...empty, empty: false, bbox }
+  if (job.reuseFile && bbox.w === imgW && bbox.h === imgH) return { ...done, width: imgW, height: imgH, wholeFile: true }
+
+  const { w, h, reduced } = nativeSize(bbox.w, bbox.h)
+  const out = f.create(w, h)
+  const ctx = ctx2d(out)
+  ctx.imageSmoothingEnabled = reduced
+  ctx.imageSmoothingQuality = 'high'
+  ctx.drawImage(source, bbox.x, bbox.y, bbox.w, bbox.h, 0, 0, w, h)
+  return { ...done, blob: await f.toBlob(out), width: w, height: h, reduced }
+}
+
 export async function processCell(
   source: ImageSource,
   imgW: number,
@@ -118,6 +150,7 @@ export async function processCell(
   o: SliceOptions,
   f: CanvasFactory,
 ): Promise<CellResult> {
+  if (job.native) return processNative(source, imgW, imgH, job, f)
   let region = expandRect(job.rect, Math.max(0, o.padding))
   if (job.crop) region = unionRect(region, job.crop)
   const reg = clampRect(roundOut(region), imgW, imgH)

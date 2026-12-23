@@ -78,6 +78,7 @@ export function ServiceEditor() {
   const [status, setStatus] = useState<ServiceStatus>('open')
   const [whenFull, setWhenFull] = useState<'waitlist' | 'closed'>('waitlist')
   const [delivery, setDelivery] = useState<DeliveryTime | ''>('')
+  const [revisions, setRevisions] = useState('')
   const [discounts, setDiscounts] = useState<QuantityDiscount[]>([])
   const [groups, setGroups] = useState<AddonGroup[]>([])
   const [customs, setCustoms] = useState<Customizable[]>([])
@@ -113,6 +114,7 @@ export function ServiceEditor() {
       setPrefixTouched(true)
       setWhenFull(service.whenFull ?? 'waitlist')
       setDelivery(service.deliveryTime ?? '')
+      setRevisions(service.revisionsIncluded !== undefined ? String(service.revisionsIncluded) : '')
       setDiscounts(service.quantityDiscounts ?? [])
       setGroups(service.addonGroups ?? [])
       setCustoms(service.customizables ?? [])
@@ -230,6 +232,7 @@ export function ServiceEditor() {
     if (!price.trim()) errs.price = t('catalog.svc.priceRequired')
     else if (!isPriceInput(price)) errs.price = t('catalog.editor.badPrice')
     if (Number.isNaN(parseSlots(slots))) errs.slots = t('catalog.editor.badSlots')
+    if (!/^\d{0,2}$/.test(revisions.trim())) errs.revisions = t('catalog.svc.badRevisions')
     const pErr = await validatePrefix(prefix, { serviceId: id })
     if (pErr) errs.prefix = pErr
     const blocked = pendings.find((e) => pendingBlocker(e.pending))
@@ -271,6 +274,7 @@ export function ServiceEditor() {
           status,
           whenFull,
           deliveryTime: delivery || undefined,
+          revisionsIncluded: revisions.trim() ? Number(revisions) : undefined,
           quantityDiscounts: discounts,
           addonGroups: groups.filter((g) => g.options.length).map((g) => ({ ...g, title: g.title.trim() || 'Add-ons' })),
           customizables: customs,
@@ -541,6 +545,9 @@ export function ServiceEditor() {
                   </option>
                 ))}
               </Select>
+            </Field>
+            <Field label={t('catalog.svc.revisions')} hint={t('catalog.svc.revisionsHint')} error={errors.revisions}>
+              <Input inputMode="numeric" value={revisions} onChange={(e) => setRevisions(e.target.value)} placeholder={t('catalog.svc.deliveryNone')} />
             </Field>
           </aside>
         </div>

@@ -137,5 +137,5 @@ export function priceOrder(o: PricedOrder): PriceBreakdown {
   }
 }
 
-export const formatEUR = (n: number | undefined) =>
-  n === undefined ? '—' : new Intl.NumberFormat(locale(), { style: 'currency', currency: 'EUR' }).format(n)
+export const formatEUR = (n: number | undefined, loc: string = locale()) =>
+  n === undefined ? '—' : new Intl.NumberFormat(loc, { style: 'currency', currency: 'EUR' }).format(n)

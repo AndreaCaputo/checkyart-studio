@@ -4,19 +4,19 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { AlertTriangle, ArrowLeft, CheckCircle2, Download, FileArchive, Package, Scissors, Settings2, Sparkles, Wand2 } from 'lucide-react'
 import { useT } from '@/i18n'
 import { db } from '@/db/db'
-import { ordersRepo } from '@/db/repos'
+import { ordersRepo, sliceSetsRepo } from '@/db/repos'
 import { saveFile } from '@/db/files'
-import { PLATFORMS, PLATFORM_LABEL, type Platform, type SliceSet } from '@/db/types'
+import { PLATFORMS, PLATFORM_LABEL, isNativeType, type Platform, type SliceSet } from '@/db/types'
 import { downloadBlob, formatBytes, formatDate } from '@/lib/download'
 import { packageEntries } from '@/lib/packageZip'
 import { orderPackages, packageFileCount } from '@/lib/serviceOptions'
 import { Button } from '@/ui/Button'
-import { Checkbox } from '@/ui/Field'
+import { Checkbox, Field, Select } from '@/ui/Field'
 import { EmptyState, StatusPill, Tag, Thumb } from '@/ui/misc'
 import { PageHeader } from '@/ui/PageHeader'
 import { useToast } from '@/ui/Toast'
-import { assetTypeLabel, getExportSpecs } from './platformSpecs'
-import { extrasRoot, planExport, summarize, zipFileName } from './exportPlan'
+import { TWITCH_PANEL_WIDTH, assetTypeLabel, getExportSpecs, nativeTypeLabel } from './platformSpecs'
+import { extrasRoot, outdatedSlices, planExport, summarize, summarizeNative, zipFileName } from './exportPlan'
 import { useNaming } from './namingSettings'
 import { NamingEditor } from './NamingEditor'
 import { buildZip, generateFiles, type GeneratedFile } from './render'
@@ -160,7 +160,13 @@ function ExportWorkspace({ setId }: { setId: string }) {
       />
     )
 
-  const assetFiles = plan.filter((p) => p.kind === 'asset').length
+  const assetFiles = plan.filter((p) => p.kind !== 'preview').length
+  const previewFiles = plan.length - assetFiles
+  // Platforms only matter for emotes and badges; an empty set keeps showing them.
+  const nativeOnly = set.items.length > 0 && set.items.every((i) => isNativeType(i.assetType))
+  const nativeSummary = summarizeNative(set.items)
+  const twitchAssets = set.items.filter((i) => i.assetType === 'twitch')
+  const outdated = outdatedSlices(set.items, order)
   const busy = progress !== null
 
   async function run(s: SliceSet) {
@@ -203,6 +209,11 @@ function ExportWorkspace({ setId }: { setId: string }) {
 
   const grouped = [
     ...platforms.map((p) => ({ key: p, title: PLATFORM_LABEL[p], files: results.filter((r) => r.platform === p) })),
+    ...nativeSummary.map((n) => ({
+      key: `native:${n.assetType}`,
+      title: nativeTypeLabel(n.assetType),
+      files: results.filter((r) => r.kind === 'native' && r.assetType === n.assetType),
+    })),
     { key: 'preview', title: t('export.preview.groupTitle'), files: results.filter((r) => r.kind === 'preview') },
   ].filter((g) => g.files.length)
   const tooBig = results.filter((r) => r.tooBig)
@@ -216,7 +227,11 @@ function ExportWorkspace({ setId }: { setId: string }) {
       <PageHeader
         eyebrow={order ? t('export.header.eyebrow', { code: order.code }) : t('export.title')}
         title={set.clientName || t('export.header.fallbackTitle')}
-        description={t('export.header.description', { n: set.items.length, size: set.masterSize })}
+        description={
+          nativeOnly
+            ? tp('export.header.descriptionNative', set.items.length)
+            : t('export.header.description', { n: set.items.length, size: set.masterSize })
+        }
         actions={
           <Button
             size="lg"
@@ -232,36 +247,53 @@ function ExportWorkspace({ setId }: { setId: string }) {
       <div className="grid gap-6 lg:grid-cols-[minmax(0,22rem)_minmax(0,1fr)] items-start">
         {/* ---- Left column: platforms, summary, naming ---- */}
         <aside className="grid gap-4 lg:sticky lg:top-6">
-          <section className="card p-5 grid gap-3">
-            <h2 className="font-display text-lg font-semibold">{t('export.platforms.title')}</h2>
-            {orderPlatforms ? (
-              <>
-                <div className="flex flex-wrap gap-1.5">
-                  {orderPlatforms.map((p) => (
-                    <Tag key={p}>{PLATFORM_LABEL[p]}</Tag>
+          {!nativeOnly && (
+            <section className="card p-5 grid gap-3">
+              <h2 className="font-display text-lg font-semibold">{t('export.platforms.title')}</h2>
+              {orderPlatforms ? (
+                <>
+                  <div className="flex flex-wrap gap-1.5">
+                    {orderPlatforms.map((p) => (
+                      <Tag key={p}>{PLATFORM_LABEL[p]}</Tag>
+                    ))}
+                  </div>
+                  <p className="text-xs text-ink-soft">
+                    {t('export.platforms.fromOrder')}{' '}
+                    <Link className="font-semibold text-deep-purple underline" to={`/commissions/${order!.id}`}>
+                      {order!.code}
+                    </Link>
+                    {t('export.platforms.changeHint')}
+                  </p>
+                </>
+              ) : (
+                <div className="grid gap-2">
+                  {PLATFORMS.map((p) => (
+                    <Checkbox
+                      key={p}
+                      label={PLATFORM_LABEL[p]}
+                      checked={manualPlatforms.includes(p)}
+                      onChange={(v) => !busy && setManualPlatforms((cur) => (v ? PLATFORMS.filter((x) => x === p || cur.includes(x)) : cur.filter((x) => x !== p)))}
+                    />
                   ))}
                 </div>
-                <p className="text-xs text-ink-soft">
-                  {t('export.platforms.fromOrder')}{' '}
-                  <Link className="font-semibold text-deep-purple underline" to={`/commissions/${order!.id}`}>
-                    {order!.code}
-                  </Link>
-                  {t('export.platforms.changeHint')}
-                </p>
-              </>
-            ) : (
-              <div className="grid gap-2">
-                {PLATFORMS.map((p) => (
-                  <Checkbox
-                    key={p}
-                    label={PLATFORM_LABEL[p]}
-                    checked={manualPlatforms.includes(p)}
-                    onChange={(v) => !busy && setManualPlatforms((cur) => (v ? PLATFORMS.filter((x) => x === p || cur.includes(x)) : cur.filter((x) => x !== p)))}
-                  />
-                ))}
-              </div>
-            )}
-          </section>
+              )}
+            </section>
+          )}
+
+          {twitchAssets.length > 0 && (
+            <section className="card p-5 grid gap-3">
+              <h2 className="font-display text-lg font-semibold">{t('export.native.twitch')}</h2>
+              {twitchAssets.map((i) => (
+                <Field key={i.fileId} label={i.name || i.code}>
+                  <Select value={i.panel ? 'panel' : 'original'} disabled={busy} onChange={(e) => sliceSetsRepo.setPanel(set.id, i.fileId, e.target.value === 'panel')}>
+                    <option value="original">{t('export.native.original')}</option>
+                    <option value="panel">{t('export.native.panel', { px: TWITCH_PANEL_WIDTH })}</option>
+                  </Select>
+                </Field>
+              ))}
+              <p className="text-xs text-ink-soft">{t('export.native.panelHint')}</p>
+            </section>
+          )}
 
           <section className="card p-5 grid gap-3">
             <div className="flex items-center justify-between">
@@ -270,8 +302,8 @@ function ExportWorkspace({ setId }: { setId: string }) {
                 <Settings2 className="size-3.5" /> {t('export.summary.formatsLink')}
               </Link>
             </div>
-            {summary.length === 0 && <p className="text-sm text-ink-soft">{t('export.summary.noPlatform')}</p>}
-            {summary.map((s) => (
+            {!nativeOnly && summary.length === 0 && <p className="text-sm text-ink-soft">{t('export.summary.noPlatform')}</p>}
+            {!nativeOnly && summary.map((s) => (
               <div key={s.platform} className="rounded-2xl bg-canvas p-3">
                 <div className="flex items-baseline justify-between">
                   <span className="font-semibold">{PLATFORM_LABEL[s.platform]}</span>
@@ -298,8 +330,24 @@ function ExportWorkspace({ setId }: { setId: string }) {
                 </ul>
               </div>
             ))}
+            {nativeSummary.map((n) => (
+              <div key={n.assetType} className="rounded-2xl bg-canvas p-3">
+                <div className="flex items-baseline justify-between">
+                  <span className="font-semibold">{nativeTypeLabel(n.assetType)}</span>
+                  <span className="text-sm font-semibold text-deep-purple tabular-nums">{tp('export.summary.fileCount', n.files)}</span>
+                </div>
+                <p className="mt-1 text-xs text-ink-soft">{t('export.native.summary')}</p>
+              </div>
+            ))}
             <p className="text-sm">
-              {t('export.summary.total')} <strong className="tabular-nums">{assetFiles}</strong> {t('export.summary.totalRest', { n: set.items.length })}
+              {t('export.summary.total')}{' '}
+              {nativeOnly ? (
+                <strong className="tabular-nums">{tp('export.summary.fileCount', assetFiles)}</strong>
+              ) : (
+                <>
+                  <strong className="tabular-nums">{assetFiles}</strong> {t('export.summary.totalRest', { n: previewFiles })}
+                </>
+              )}
             </p>
           </section>
 
@@ -335,6 +383,17 @@ function ExportWorkspace({ setId }: { setId: string }) {
 
         {/* ---- Right column: progress, results ---- */}
         <div className="grid gap-5 min-w-0">
+          {order && outdated.length > 0 && (
+            <div className="rounded-2xl bg-butter/60 p-4 text-sm text-butter-ink flex gap-3">
+              <AlertTriangle className="size-5 shrink-0" />
+              <div className="grid gap-1">
+                <p>{t('export.outdated.body', { names: outdated.map((i) => i.name || i.code).join(', ') })}</p>
+                <Link to={`/toolbox/slicer?order=${order.id}`} className="inline-flex items-center gap-1 min-h-11 font-semibold underline">
+                  <Scissors className="size-4" /> {t('export.outdated.action')}
+                </Link>
+              </div>
+            </div>
+          )}
           {progress && (
             <div className="card p-5" role="status" aria-live="polite">
               <div className="flex justify-between text-sm mb-2">
@@ -356,7 +415,7 @@ function ExportWorkspace({ setId }: { setId: string }) {
             <div className="card p-6">
               <h2 className="font-display text-xl font-semibold mb-1">{t('export.ready.title')}</h2>
               <p className="text-sm text-ink-soft mb-4">
-                {t('export.ready.description')}
+                {t(nativeOnly ? 'export.ready.descriptionNative' : 'export.ready.description')}
               </p>
               <ul className="grid gap-1 text-xs text-ink-soft max-h-72 overflow-auto font-mono">
                 {plan.map((p) => (

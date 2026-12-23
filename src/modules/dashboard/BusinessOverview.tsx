@@ -1,12 +1,15 @@
 import { useMemo, useState, type ComponentType, type ReactNode } from 'react'
-import { CheckCircle2, Crown, Euro, Percent, Repeat, Users } from 'lucide-react'
+import { Link } from 'react-router-dom'
+import { CheckCircle2, Crown, Euro, HandCoins, Hourglass, Percent, Repeat, Users } from 'lucide-react'
 import type { Client, Order, Service } from '@/db/types'
 import { tp, useT } from '@/i18n'
+import { collectedIn, toCollect } from '@/lib/payments'
 import { formatEUR } from '@/lib/pricing'
 import { formatDateLong } from '@/lib/time'
 import { ColumnChart, SegmentBar, SERIES, TableView } from './charts'
 import {
   clientInsights,
+  inRange,
   PERIOD_LABEL,
   performance,
   resolvePeriod,
@@ -112,6 +115,9 @@ export function BusinessOverview({
   }, [orders, services, range, tz, metric])
   const series = useMemo(() => revenueSeries(orders, range, tz, gran, today), [orders, range, tz, gran, today])
 
+  const collected = useMemo(() => collectedIn(orders, (day) => inRange(day, range)), [orders, range])
+  const due = useMemo(() => toCollect(orders), [orders])
+
   const best = ranking[0]
   const metricUnit = (n: number) => tp(metric === 'commissions' ? 'dashboard.bo.unit.commissions' : 'dashboard.bo.unit.assets', n)
   const rangeText =
@@ -201,6 +207,31 @@ export function BusinessOverview({
           tone="bg-rose text-rose-ink"
           value={<span className="text-lg">{best ? best.name : '—'}</span>}
           sub={best ? `${best.value} ${metricUnit(best.value)}` : t('dashboard.bo.kpi.bestNone')}
+        />
+      </div>
+
+      <div className="mt-3 grid sm:grid-cols-2 gap-3">
+        <Kpi
+          icon={HandCoins}
+          label={t('dashboard.bo.kpi.collected')}
+          tone="bg-mint text-mint-ink"
+          value={formatEUR(collected.amount)}
+          sub={tp('dashboard.bo.kpi.collectedSub', collected.count)}
+        />
+        <Kpi
+          icon={Hourglass}
+          label={t('dashboard.bo.kpi.due')}
+          tone="bg-butter text-butter-ink"
+          value={formatEUR(due.amount)}
+          sub={
+            due.count ? (
+              <Link to="/commissions?filter=due" className="font-semibold text-deep-purple underline">
+                {tp('dashboard.bo.kpi.dueSub', due.count)}
+              </Link>
+            ) : (
+              t('dashboard.bo.kpi.dueNone')
+            )
+          }
         />
       </div>
 
