@@ -26,6 +26,34 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '3.0.1',
+    date: '2026-12-23',
+    it: {
+      headline: 'Palette dei clienti visibili nella lista',
+      sections: [
+        {
+          title: 'Clients',
+          items: [
+            'Ogni cliente mostra nella lista la palette della sua commissione più recente, o quella salvata per lui.',
+            'Più spazio tra il numero e la parola “ordini”.',
+          ],
+        },
+      ],
+    },
+    en: {
+      headline: 'Client palettes visible in the list',
+      sections: [
+        {
+          title: 'Clients',
+          items: [
+            'Each client in the list shows the palette of their latest commission, or the one saved for them.',
+            'More space between the number and the word “orders”.',
+          ],
+        },
+      ],
+    },
+  },
+  {
     version: '3.0.0',
     date: '2026-12-22',
     it: {

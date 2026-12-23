@@ -1,4 +1,4 @@
-import type { Client, ClientLinks } from '@/db/types'
+import type { Client, ClientLinks, PaletteColor } from '@/db/types'
 import { locale, t } from '@/i18n'
 
 export type ClientFilter = 'active' | 'archived'
@@ -240,6 +240,27 @@ export function orderStats(orders: { clientId: string; createdAt: string }[]): M
     m.set(o.clientId, s)
   }
   return m
+}
+
+/**
+ * Palette to show for each client: the one of the newest commission that has colors,
+ * else the newest one saved for that client. Repeated colors are listed once.
+ */
+export function clientPalettes(
+  orders: { clientId: string; createdAt: string; palette: PaletteColor[] }[],
+  saved: { clientId?: string; createdAt: string; colors: PaletteColor[] }[] = [],
+): Map<string, PaletteColor[]> {
+  const out = new Map<string, PaletteColor[]>()
+  const add = (rows: { clientId?: string; createdAt: string; colors: PaletteColor[] }[]) => {
+    for (const r of [...rows].sort((a, b) => b.createdAt.localeCompare(a.createdAt))) {
+      if (!r.clientId || !r.colors.length || out.has(r.clientId)) continue
+      const seen = new Set<string>()
+      out.set(r.clientId, r.colors.filter((c) => !seen.has(c.hex.toUpperCase()) && seen.add(c.hex.toUpperCase())))
+    }
+  }
+  add(orders.map((o) => ({ clientId: o.clientId, createdAt: o.createdAt, colors: o.palette })))
+  add(saved)
+  return out
 }
 
 export function initials(name: string): string {

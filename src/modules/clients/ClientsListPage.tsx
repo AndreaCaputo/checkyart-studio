@@ -6,11 +6,11 @@ import { db } from '@/db/db'
 import { PageHeader } from '@/ui/PageHeader'
 import { Button } from '@/ui/Button'
 import { SearchInput } from '@/ui/Field'
-import { EmptyState, Tabs, Tag } from '@/ui/misc'
+import { EmptyState, Swatch, Tabs, Tag } from '@/ui/misc'
 import { useT } from '@/i18n'
 import { ClientFormModal } from './ClientFormModal'
 import { ClientLinkChips } from './ClientLinks'
-import { clientName, filterClients, formatDate, initials, orderStats, type ClientFilter } from './clientLogic'
+import { clientName, clientPalettes, filterClients, formatDate, initials, orderStats, type ClientFilter } from './clientLogic'
 
 const TONES = ['lavender', 'mint', 'peach', 'sky', 'butter', 'rose'] as const
 const toneFor = (s: string) => TONES[[...s].reduce((a, c) => a + c.charCodeAt(0), 0) % TONES.length]
@@ -22,6 +22,9 @@ const AVATAR: Record<(typeof TONES)[number], string> = {
   butter: 'bg-butter text-butter-ink',
   rose: 'bg-rose text-rose-ink',
 }
+
+/** Swatches shown on a card before the rest becomes “+N”. */
+const MAX_COLORS = 8
 
 export function ClientsListPage() {
   const { t, tp } = useT()
@@ -37,6 +40,8 @@ export function ClientsListPage() {
 
   const clients = useLiveQuery(() => db.clients.toArray(), [])
   const orders = useLiveQuery(() => db.orders.toArray(), [])
+  const saved = useLiveQuery(() => db.palettes.toArray(), [])
+  const palettes = useMemo(() => clientPalettes(orders ?? [], saved), [orders, saved])
   const stats = useMemo(() => orderStats(orders ?? []), [orders])
   const activeCount = clients?.filter((c) => !c.archived).length ?? 0
   const archivedCount = clients?.filter((c) => c.archived).length ?? 0
@@ -86,6 +91,7 @@ export function ClientsListPage() {
         <ul className="grid gap-3 md:grid-cols-2 xl:grid-cols-3">
           {shown.map((c) => {
             const s = stats.get(c.id)
+            const colors = palettes.get(c.id) ?? []
             const tone = toneFor(c.code)
             return (
               <li
@@ -104,13 +110,28 @@ export function ClientsListPage() {
                     <span className="block font-display text-lg font-semibold leading-tight truncate group-hover:text-deep-purple">{clientName(c)}</span>
                     {c.discord && <span className="block text-sm text-ink-soft truncate">Discord: {c.discord}</span>}
                     <span className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-ink-soft">
-                      <span>
-                        <b className="text-ink tabular-nums">{s?.count ?? 0}</b> {tp('clients.list.orders', s?.count ?? 0)}
+                      <span className="inline-flex items-baseline gap-1.5">
+                        <b className="text-ink tabular-nums">{s?.count ?? 0}</b>
+                        <span>{tp('clients.list.orders', s?.count ?? 0)}</span>
                       </span>
                       <span>{t('clients.list.last', { date: formatDate(s?.last) })}</span>
                     </span>
                   </span>
                 </Link>
+                {colors.length > 0 && (
+                  <div className="flex items-center gap-2.5">
+                    <span className="text-xs text-ink-soft">{t('clients.list.palette')}</span>
+                    <ul className="flex flex-wrap items-center gap-1.5" aria-label={t('clients.list.palette')}>
+                      {colors.slice(0, MAX_COLORS).map((p) => (
+                        <li key={p.id} className="flex" title={p.name ? `${p.name} · ${p.hex}` : p.hex}>
+                          <Swatch hex={p.hex} size="size-6" />
+                          <span className="sr-only">{p.name || p.hex}</span>
+                        </li>
+                      ))}
+                      {colors.length > MAX_COLORS && <li className="text-xs text-ink-soft tabular-nums">+{colors.length - MAX_COLORS}</li>}
+                    </ul>
+                  </div>
+                )}
                 <ClientLinkChips links={c.links} max={4} />
               </li>
             )

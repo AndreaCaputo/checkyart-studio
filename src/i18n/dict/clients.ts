@@ -10,8 +10,9 @@ export const it = {
   'clients.list.noneFoundQuery': 'Prova con un altro termine di ricerca.',
   'clients.list.noneArchived': 'Nessun cliente archiviato.',
   'clients.list.noneActive': 'Nessun cliente attivo.',
-  'clients.list.orders_one': 'ordini',
+  'clients.list.orders_one': 'ordine',
   'clients.list.orders_other': 'ordini',
+  'clients.list.palette': 'Palette',
   'clients.list.last': 'Ultimo: {date}',
 
   'clients.status.active': 'Active',
@@ -105,6 +106,7 @@ export const en: Record<keyof typeof it, string> = {
   'clients.list.noneActive': 'No active clients.',
   'clients.list.orders_one': 'order',
   'clients.list.orders_other': 'orders',
+  'clients.list.palette': 'Palette',
   'clients.list.last': 'Last: {date}',
 
   'clients.status.active': 'Active',

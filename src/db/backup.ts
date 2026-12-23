@@ -10,7 +10,7 @@ export const BACKUP_FORMAT = 'checkyart-backup'
  * the bump makes 2.x apps refuse a file they would not fully understand.
  */
 export const BACKUP_FORMAT_VERSION = 3
-export const APP_VERSION = '3.0.0'
+export const APP_VERSION = '3.0.1'
 
 export interface BackupFileEntry extends Omit<StoredFile, 'blob'> {
   data: string // base64

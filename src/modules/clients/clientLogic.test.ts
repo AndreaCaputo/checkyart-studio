@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Client } from '@/db/types'
 import {
-  clientLinkList, detectLinkKind, filterClients, initials, linkLabel, matchesQuery, normalizePlatformUrl,
+  clientLinkList, clientPalettes, detectLinkKind, filterClients, initials, linkLabel, matchesQuery, normalizePlatformUrl,
   normalizeUrl, orderStats, toClientData, validateClient, type ClientFormValues,
 } from './clientLogic'
 
@@ -116,6 +116,28 @@ describe('orderStats', () => {
     ])
     expect(m.get('a')).toEqual({ count: 2, last: '2026-03-01' })
     expect(m.get('b')?.count).toBe(1)
+  })
+})
+
+describe('clientPalettes', () => {
+  const col = (hex: string) => ({ id: hex, hex, name: '', notes: '' })
+  it('takes the newest commission with colors, then the saved palette', () => {
+    const m = clientPalettes(
+      [
+        { clientId: 'a', createdAt: '2026-01-01', palette: [col('#111111')] },
+        { clientId: 'a', createdAt: '2026-02-01', palette: [col('#AAAAAA'), col('#aaaaaa'), col('#BBBBBB')] },
+        { clientId: 'a', createdAt: '2026-03-01', palette: [] },
+        { clientId: 'b', createdAt: '2026-03-01', palette: [] },
+      ],
+      [
+        { clientId: 'a', createdAt: '2026-09-01', colors: [col('#222222')] },
+        { clientId: 'b', createdAt: '2026-01-01', colors: [col('#333333')] },
+        { createdAt: '2026-01-01', colors: [col('#444444')] },
+      ],
+    )
+    expect(m.get('a')?.map((c) => c.hex)).toEqual(['#AAAAAA', '#BBBBBB'])
+    expect(m.get('b')?.map((c) => c.hex)).toEqual(['#333333'])
+    expect(m.size).toBe(2)
   })
 })
 
