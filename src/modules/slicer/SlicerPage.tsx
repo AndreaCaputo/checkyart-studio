@@ -27,6 +27,7 @@ import {
   defaultGrid,
   detectOptions,
   exportableCells,
+  canvasMismatch,
   isNativeOrder,
   linkableLines,
   linkToLine,
@@ -154,6 +155,14 @@ export function SlicerPage() {
   const cellsRef = useRef(cells)
   cellsRef.current = cells
   const useGrid = manual || !template
+
+  // The order has a template, but the upload is the finished artwork and not its board: keep it whole.
+  useEffect(() => {
+    if (!source || !template || orderLoading || origin === 'picker' || !isNativeOrder(order)) return
+    setManual(canvasMismatch(source, template) > 0.005)
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [source, template?.id, order?.id, orderLoading])
+
   const typeOf = useCallback((c: CellState) => cellAssetType(c.itemId, template, order), [template, order])
   const nativeOf = useCallback((c: CellState) => isNativeType(typeOf(c)), [typeOf])
   const allNative = cells.length > 0 && cells.every(nativeOf)
@@ -328,7 +337,7 @@ export function SlicerPage() {
 
   const aspectWarning = useMemo(() => {
     if (!source || !template || useGrid) return null
-    const e = Math.abs(source.width / source.height / (template.settings.canvasWidth / template.settings.canvasHeight) - 1)
+    const e = canvasMismatch(source, template)
     return e > 0.005 ? tr('slicer.page.aspectWarning', { pct: (e * 100).toFixed(1) }) : null
   }, [source, template, useGrid, tr])
 

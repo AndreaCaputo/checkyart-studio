@@ -104,6 +104,10 @@ export function cellsFromGrid(rects: Rect[], prev: CellState[] = [], order?: Ord
   })
 }
 
+/** Relative difference between the proportions of an image and of a template's canvas (0 = same). */
+export const canvasMismatch = (img: { width: number; height: number }, t: Template) =>
+  Math.abs(img.width / img.height / (t.settings.canvasWidth / t.settings.canvasHeight) - 1)
+
 /** `whole`: one cell as large as the image. */
 export function defaultGrid(imgW: number, imgH: number, whole = false): GridSpec {
   if (whole) return { rows: 1, cols: 1, marginLeft: 0, marginRight: 0, marginTop: 0, marginBottom: 0, gap: 0 }

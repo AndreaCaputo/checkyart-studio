@@ -34,7 +34,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         {
           title: 'Commissioni',
           items: [
-            'Pagamenti: registri acconti e saldo, vedi quanto manca e filtri le commissioni “Da incassare”. Quelle già concluse prima di questa versione restano “non registrate”.',
+            'Pagamenti: registri acconti e saldo, vedi quanto manca e filtri le commissioni “Da incassare”. Quelle ancora aperte partono come “Non pagata”: registra gli acconti già ricevuti. Quelle già concluse restano “non registrate”.',
             'Fasi Sketch, Color e Final, con il conteggio delle revisioni usate e un avviso quando superano quelle incluse.',
             'Messaggi pronti per il cliente in italiano o inglese: riepilogo, bozza pronta, pagamento e consegna. Li modifichi prima di copiarli.',
             'Se il cliente ha già una palette, la riusi nella nuova commissione con un tocco.',
@@ -65,7 +65,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         {
           title: 'Commissions',
           items: [
-            'Payments: record deposits and balance, see what is left and filter the commissions “To collect”. Those finished before this version stay “not recorded”.',
+            'Payments: record deposits and balance, see what is left and filter the commissions “To collect”. Commissions still open start as “Unpaid”: record the deposits you already received. Those already finished stay “not recorded”.',
             'Sketch, Color and Final phases, with a count of the revisions used and a warning when they exceed the included ones.',
             'Ready-made messages for the client in Italian or English: recap, draft ready, payment and delivery. Edit them before copying.',
             'If the client already has a palette, reuse it in the new commission with one tap.',

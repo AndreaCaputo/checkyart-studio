@@ -2,7 +2,7 @@
  * Ready-made messages for the client. Written in the client's language, which may differ
  * from the UI one, and never containing the artist's internal notes.
  */
-import { LICENSE_LABEL, PLATFORM_LABEL, type Order, type OrderItem, type OrderPhase } from '@/db/types'
+import { LICENSE_LABEL, PLATFORM_LABEL, RUSH_LABEL, type Order, type OrderItem, type OrderPhase } from '@/db/types'
 import { locale, tIn, type Lang, type Params, type TKey } from '@/i18n'
 import { paymentSummary } from './payments'
 import { formatEUR } from './pricing'
@@ -15,7 +15,7 @@ export const MESSAGE_KINDS: MessageKind[] = ['recap', 'draft', 'payment', 'deliv
 
 type MessageOrder = Pick<
   Order,
-  'code' | 'status' | 'items' | 'platforms' | 'deadline' | 'serviceSelections' | 'totalPrice' | 'payments' | 'phase' | 'revisions' | 'revisionsIncluded'
+  'code' | 'status' | 'items' | 'platforms' | 'deadline' | 'rush' | 'serviceSelections' | 'totalPrice' | 'payments' | 'phase' | 'revisions' | 'revisionsIncluded'
 >
 
 /** The message most likely needed now. */
@@ -26,20 +26,17 @@ export function suggestedMessage(o: MessageOrder): MessageKind {
   return s === 'unpaid' || s === 'deposit' ? 'payment' : 'delivery'
 }
 
-/** One line per design; the same design with the same choices becomes "×2". */
+/** One line per design; the same design with the same tier and choices becomes "×2". */
 function itemLines(items: OrderItem[]): string[] {
-  const rows = new Map<string, { text: string; n: number }>()
+  const rows = new Map<string, { name: string; choices: string; n: number }>()
   for (const i of items) {
-    const key = `${i.catalogItemId ?? i.id}|${i.name}|${itemChoicesKey(i)}`
+    const name = [i.name || i.code, i.tier, i.variant].filter(Boolean).join(' · ')
+    const key = JSON.stringify([i.catalogItemId ?? i.id, name, itemChoicesKey(i)])
     const row = rows.get(key)
     if (row) row.n++
-    else rows.set(key, { text: i.name || i.code, n: 1 })
-    if (!row && itemChoicesText(i)) rows.get(key)!.text += `|${itemChoicesText(i)}`
+    else rows.set(key, { name, choices: itemChoicesText(i), n: 1 })
   }
-  return [...rows.values()].map(({ text, n }) => {
-    const [name, ...choices] = text.split('|')
-    return `• ${name}${n > 1 ? ` ×${n}` : ''}${choices.length ? ` (${choices.join('|')})` : ''}`
-  })
+  return [...rows.values()].map(({ name, choices, n }) => `• ${name}${n > 1 ? ` ×${n}` : ''}${choices ? ` (${choices})` : ''}`)
 }
 
 const DRAFT_KEY: Record<OrderPhase, TKey> = {
@@ -71,12 +68,14 @@ export function buildMessage(kind: MessageKind, o: MessageOrder, clientName: str
       licenses.length > 0 && m('commissions.msg.license', { list: licenses.join(', ') }),
       o.platforms.length > 0 && m('commissions.msg.platforms', { list: o.platforms.map((p) => PLATFORM_LABEL[p]).join(', ') }),
       !!o.deadline && m('commissions.msg.deadline', { date: formatDateLong(o.deadline.date, locale(lang)) }),
+      o.rush !== 'standard' && m('commissions.msg.rush', { level: RUSH_LABEL[o.rush] }),
       rev.included !== undefined && m('commissions.msg.revisions', { n: rev.included }),
     ])
     blocks.push([m('commissions.msg.total', { amount: eur(pay.total) }), ...balance], m('commissions.msg.recapEnd'))
   } else if (kind === 'draft') {
     blocks.push(m(DRAFT_KEY[o.phase ?? 'sketch'], { code }), m('commissions.msg.draftAsk'))
-    if (rev.included !== undefined) blocks.push(rev.left ? m('commissions.msg.revisionsLeft', { left: rev.left, n: rev.included }) : m('commissions.msg.revisionsOver'))
+    // None included from the start: nothing has "run out", so nothing to say.
+    if (rev.included) blocks.push(rev.left ? m('commissions.msg.revisionsLeft', { left: rev.left, n: rev.included }) : m('commissions.msg.revisionsOver'))
   } else if (kind === 'payment') {
     blocks.push(
       pay.state === 'paid' ? m('commissions.msg.paymentDone', { code }) : m('commissions.msg.payment', { code }),
