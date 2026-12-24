@@ -6,50 +6,51 @@ import { useT } from '@/i18n'
 import { db } from '@/db/db'
 import { PREFIX_RE, peekAssetCode, validatePrefix } from '@/db/codes'
 import { planPrefixRecode, type RecodePlan } from '@/db/recode'
-import { getPricingRules } from '@/db/settings'
+import { getArtistProfile, getPricingRules } from '@/db/settings'
 import {
   ASSET_TYPE_LABEL,
   ASSET_TYPES,
   DELIVERY_TIMES,
-  SERVICE_STATUS_LABEL,
+  CATEGORY_KIND_LABEL,
   type AddonGroup,
   type AssetType,
   type CatalogItem,
+  type CategoryKind,
   type Customizable,
   type DeliveryTime,
   type Order,
   type QuantityDiscount,
   type Service,
-  type ServiceCategory,
   type ServiceLicense,
   type ServiceStatus,
+  type ServiceTimer,
+  type SlotMode,
 } from '@/db/types'
-import { effectiveStatus, queueByService } from '@/lib/queue'
+import { foldTimer, localTimeIn, queueByService } from '@/lib/queue'
+import { useNow } from '@/lib/useNow'
 import { licensesOf, remapOptionAssets } from '@/lib/serviceOptions'
 import { Button } from '@/ui/Button'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { Field, Input, Select, Textarea } from '@/ui/Field'
 import { EmptyState, Tag } from '@/ui/misc'
 import { useToast } from '@/ui/Toast'
-import { AddonsStep } from './AddonsStep'
+import { AddonsStep, addonIncomplete } from './AddonsStep'
 import { membership, resolveCategoryParam } from './assets'
 import { ImageField } from './CoverField'
 import { CustomizablesStep } from './CustomizablesStep'
 import { DiscountsEditor } from './DiscountsEditor'
-import { LicensesStep } from './LicensesStep'
+import { LicensesStep, licenseInvalid } from './LicensesStep'
 import { isPending, LinkedDesigns, relinkEntries, type Entry } from './LinkedDesigns'
 import { fromPrice, isPriceInput, parsePrice, parseSlots, previewCodes, sanitizePrefix, suggestPrefix } from './naming'
 import { StepIntro, type OptionAsset } from './optionParts'
-import { PackagesStep } from './PackagesStep'
-import { STATUS_TONE } from './parts'
+import { PackagesStep, packageIncomplete } from './PackagesStep'
+import { ServiceSettings, type SettingsValue } from './ServiceSettings'
 import { saveServiceWithDesigns, type PackageInput } from './serviceSave'
 import { pendingBlocker, preparePending, type PendingAsset } from './uploads'
 import { useSortable } from './useSortable'
 
 const STEPS = ['details', 'designs', 'addons', 'customizables', 'packages', 'licenses'] as const
 type Step = (typeof STEPS)[number]
-
-const STATUSES: ServiceStatus[] = ['open', 'waitlist', 'closed', 'draft', 'archived']
 
 /**
  * New service (/catalog/services/new) and an existing one (/catalog/services/:id).
@@ -68,6 +69,8 @@ export function ServiceEditor() {
   // undefined = loading, null = not found
   const orders = useLiveQuery(() => db.orders.toArray(), [], [] as Order[])
   const rules = useLiveQuery(() => getPricingRules(), [])
+  const profile = useLiveQuery(() => getArtistProfile(), [])
+  const now = useNow()
   const service = useLiveQuery(async () => (id ? ((await db.services.get(id)) ?? null) : null), [id])
 
   const [name, setName] = useState('')
@@ -75,6 +78,11 @@ export function ServiceEditor() {
   const [assetType, setAssetType] = useState<AssetType>('emote')
   const [price, setPrice] = useState('')
   const [slots, setSlots] = useState('')
+  const [slotMode, setSlotMode] = useState<SlotMode>('proposal')
+  const [timer, setTimer] = useState<ServiceTimer>()
+  /** Undefined = same as the folder. */
+  const [kind, setKind] = useState<CategoryKind>()
+  const [attempt, setAttempt] = useState(0)
   const [status, setStatus] = useState<ServiceStatus>('open')
   const [whenFull, setWhenFull] = useState<'waitlist' | 'closed'>('waitlist')
   const [delivery, setDelivery] = useState<DeliveryTime | ''>('')
@@ -108,7 +116,12 @@ export function ServiceEditor() {
       setAssetType(service.assetType)
       setPrice(service.price !== undefined ? String(service.price) : '')
       setSlots(service.slots !== undefined ? String(service.slots) : '')
-      setStatus(service.status)
+      // Timer moments already passed become the starting point, so the form shows what is true now.
+      const f = foldTimer(service)
+      setStatus(f.status)
+      setTimer(f.timer)
+      setSlotMode(service.slotMode ?? 'proposal')
+      setKind(service.kind)
       setDescription(service.description)
       setPrefix(service.prefix)
       setPrefixTouched(true)
@@ -166,6 +179,8 @@ export function ServiceEditor() {
     }
   }, [service, prefix, linkedIdsKey, items.length])
 
+  const folderKind = categories?.find((c) => c.id === categoryId)?.kind
+
   const byId = useMemo(() => new Map(items.map((i) => [i.id, i])), [items])
   const member = useMemo(() => membership(allServices, categories ?? []), [allServices, categories])
   const pendings = linked.filter(isPending)
@@ -183,6 +198,15 @@ export function ServiceEditor() {
   const changeName = (v: string) => {
     setName(v)
     if (!prefixTouched && !id) setPrefix(sanitizePrefix(suggestPrefix(v)))
+  }
+
+  const changeSettings = (p: Partial<SettingsValue>) => {
+    if (p.categoryId !== undefined) setCategoryId(p.categoryId)
+    if (p.status) setStatus(p.status)
+    if (p.slots !== undefined) setSlots(p.slots)
+    if (p.slotMode) setSlotMode(p.slotMode)
+    if (p.whenFull) setWhenFull(p.whenFull)
+    if ('timer' in p) setTimer(p.timer)
   }
 
   /* ---------- linked designs ---------- */
@@ -231,20 +255,28 @@ export function ServiceEditor() {
     if (!categoryId) errs.category = t('catalog.editor.pickCategory')
     if (!price.trim()) errs.price = t('catalog.svc.priceRequired')
     else if (!isPriceInput(price)) errs.price = t('catalog.editor.badPrice')
-    if (Number.isNaN(parseSlots(slots))) errs.slots = t('catalog.editor.badSlots')
+    if (slots && !parseSlots(slots)) errs.slots = t('catalog.editor.badSlots')
     if (!/^\d{0,2}$/.test(revisions.trim())) errs.revisions = t('catalog.svc.badRevisions')
+    const timerOn = timer && (timer.start || timer.end) ? timer : undefined
+    if (timerOn) {
+      const { start, end, tz } = timerOn
+      const at = localTimeIn(tz)
+      if (start && end && end <= start) errs.timer = t('catalog.svc.badTimerOrder')
+      else if ((start && start <= at) || (end && end <= at)) errs.timer = t('catalog.svc.badTimerPast')
+    }
     const pErr = await validatePrefix(prefix, { serviceId: id })
     if (pErr) errs.prefix = pErr
     const blocked = pendings.find((e) => pendingBlocker(e.pending))
     if (blocked) errs.linked = `${blocked.pending.name || t('catalog.editor.newAssetName')}: ${pendingBlocker(blocked.pending)}`
     const okAmount = (n: number) => Number.isFinite(n) && n >= 0
     if (discounts.some((d) => d.minQty < 2 || !okAmount(d.value) || (d.type === 'pct' && d.value > 100))) errs.discounts = t('catalog.svc.badDiscount')
-    if (groups.some((g) => g.options.some((o) => !o.name.trim() || !okAmount(o.price)))) errs.addons = t('catalog.svc.badAddon')
+    if (groups.some((g) => g.options.some(addonIncomplete))) errs.addons = t('catalog.svc.badAddon')
     if (customs.some((c) => !c.name.trim())) errs.customizables = t('catalog.svc.badCustom')
-    if (packages.some((p) => !p.name.trim() || !okAmount(p.price))) errs.packages = t('catalog.svc.badPackage')
-    if (licenses.some((l) => l.enabled && !okAmount(l.pct))) errs.licenses = t('catalog.svc.badLicense')
+    if (packages.some(packageIncomplete)) errs.packages = t('catalog.svc.badPackage')
+    if (licenses.some(licenseInvalid)) errs.licenses = t('catalog.svc.badLicense')
     setErrors(errs)
     if (Object.keys(errs).length) {
+      setAttempt((n) => n + 1)
       toast(Object.values(errs)[0], 'error')
       const at = STEPS.find((x) => stepError(x, errs))
       if (at && !stepError(step, errs)) setStep(at)
@@ -271,6 +303,9 @@ export function ServiceEditor() {
           description: description.trim(),
           price: parsePrice(price),
           slots: parseSlots(slots),
+          slotMode,
+          timer: timerOn,
+          kind: kind === folderKind ? undefined : kind,
           status,
           whenFull,
           deliveryTime: delivery || undefined,
@@ -308,7 +343,7 @@ export function ServiceEditor() {
         }
       />
     )
-  if (!categories || !rules || (id && !service)) return <p className="text-sm text-ink-soft">{t('common.loading')}</p>
+  if (!categories || !rules || !profile || (id && !service)) return <p className="text-sm text-ink-soft">{t('common.loading')}</p>
 
   const catOptions = categories.filter((c) => !c.archived || c.id === categoryId)
   const prefixChanged = !!service && prefix !== service.prefix
@@ -318,8 +353,7 @@ export function ServiceEditor() {
     const item = byId.get(e.existingId)
     return { id: e.key, code: item?.code, name: item?.name ?? '', fileId: item?.imageFileId }
   })
-  const queue = service && queueByService([{ ...service, slots: parseSlots(slots) || undefined }], orders).get(service.id)
-  const auto = effectiveStatus({ status, whenFull }, queue ?? undefined)
+  const queue = (service && queueByService([{ ...service, slotMode, slots: parseSlots(slots) || undefined }], orders).get(service.id)) || undefined
   const stepAt = STEPS.indexOf(step)
   const count: Partial<Record<Step, number>> = {
     designs: linked.length,
@@ -384,9 +418,26 @@ export function ServiceEditor() {
                   <Field label={`${t('catalog.editor.serviceName')} *`} error={errors.name}>
                     <Input value={name} onChange={(e) => changeName(e.target.value)} placeholder={t('catalog.editor.serviceNamePlaceholder')} autoFocus={!id} required />
                   </Field>
-                  <div className="grid items-start gap-4 sm:grid-cols-2">
-                    <Field label={`${t('catalog.svc.basePrice')} *`} hint={t('catalog.svc.basePriceHint')} error={errors.price}>
-                      <Input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="10.00" required />
+                  <div className="grid gap-4 @3xl:grid-cols-2">
+                    <Field group label={t('catalog.svc.kind')}>
+                      <div role="radiogroup" aria-label={t('catalog.svc.kind')} className="grid grid-cols-2 gap-2">
+                        {(['custom', 'ych'] as const).map((k) => {
+                          const on = (kind ?? folderKind) === k
+                          return (
+                            <button
+                              key={k}
+                              type="button"
+                              role="radio"
+                              aria-checked={on}
+                              onClick={() => setKind(k)}
+                              className={`min-h-14 rounded-xl border-2 px-3 py-1.5 text-left transition-colors ${on ? 'border-deep-purple bg-lavender-light' : 'border-line hover:border-soft-purple'}`}
+                            >
+                              <span className="block font-semibold">{CATEGORY_KIND_LABEL[k]}</span>
+                              <span className="block text-xs text-ink-soft">{t(`catalog.svc.kindHint.${k}`)}</span>
+                            </button>
+                          )
+                        })}
+                      </div>
                     </Field>
                     <Field label={t('catalog.editor.assetType')} hint={t('catalog.editor.assetTypeHint')}>
                       <Select value={assetType} onChange={(e) => setAssetType(e.target.value as AssetType)}>
@@ -396,6 +447,24 @@ export function ServiceEditor() {
                           </option>
                         ))}
                       </Select>
+                    </Field>
+                  </div>
+                  <div className="grid gap-4 @3xl:grid-cols-3">
+                    <Field label={`${t('catalog.svc.basePrice')} *`} hint={t('catalog.svc.basePriceHint')} error={errors.price}>
+                      <Input inputMode="decimal" value={price} onChange={(e) => setPrice(e.target.value)} placeholder="10.00" required />
+                    </Field>
+                    <Field label={t('catalog.svc.delivery')}>
+                      <Select value={delivery} onChange={(e) => setDelivery(e.target.value as DeliveryTime | '')}>
+                        <option value="">{t('catalog.svc.deliveryNone')}</option>
+                        {DELIVERY_TIMES.map((d) => (
+                          <option key={d} value={d}>
+                            {tp(d.endsWith('w') ? 'catalog.svc.weeks' : 'catalog.svc.months', Number(d[0]))}
+                          </option>
+                        ))}
+                      </Select>
+                    </Field>
+                    <Field label={t('catalog.svc.revisions')} hint={t('catalog.svc.revisionsHint')} error={errors.revisions}>
+                      <Input inputMode="numeric" value={revisions} onChange={(e) => setRevisions(e.target.value)} placeholder="—" />
                     </Field>
                   </div>
                   <Field label={t('catalog.asset.description')}>
@@ -487,69 +556,22 @@ export function ServiceEditor() {
                   />
                 </>
               )}
-              {step === 'addons' && <AddonsStep groups={groups} onChange={setGroups} assets={optionAssets} />}
-              {step === 'customizables' && <CustomizablesStep list={customs} onChange={setCustoms} assets={optionAssets} />}
-              {step === 'packages' && <PackagesStep list={packages} onChange={setPackages} />}
+              {step === 'addons' && <AddonsStep groups={groups} onChange={setGroups} assets={optionAssets} attempt={attempt} />}
+              {step === 'customizables' && <CustomizablesStep list={customs} onChange={setCustoms} assets={optionAssets} attempt={attempt} />}
+              {step === 'packages' && <PackagesStep list={packages} onChange={setPackages} catalog={{ items, member, services: allServices }} attempt={attempt} />}
               {step === 'licenses' && <LicensesStep list={licenses} onChange={setLicenses} />}
             </div>
           </section>
 
-          {/* ---- Service settings ---- */}
-          <aside className="grid gap-5 rounded-3xl border border-soft-purple/50 bg-lavender-light/60 p-4 @2xl:sticky @2xl:top-4 @4xl:p-5">
-            <h2 className="text-lg font-semibold">{t('catalog.svc.settings')}</h2>
-            <Field label={t('catalog.svc.folder')} error={errors.category}>
-              <Select value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
-                {catOptions.map((c: ServiceCategory) => (
-                  <option key={c.id} value={c.id}>
-                    {c.name}
-                    {c.archived ? ` (${t('catalog.services.categoryArchived')})` : ''}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label={t('catalog.page.status')}>
-              <Select value={status} onChange={(e) => setStatus(e.target.value as ServiceStatus)}>
-                {STATUSES.map((s) => (
-                  <option key={s} value={s}>
-                    {SERVICE_STATUS_LABEL[s]}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label={t('catalog.svc.slots')} hint={t('catalog.svc.slotsHint')} error={errors.slots}>
-              <Input inputMode="numeric" value={slots} onChange={(e) => setSlots(e.target.value)} placeholder={t('catalog.editor.unlimited')} />
-            </Field>
-            {!!slots.trim() && (
-              <Field label={t('catalog.svc.whenFull')}>
-                <Select value={whenFull} onChange={(e) => setWhenFull(e.target.value as 'waitlist' | 'closed')}>
-                  <option value="waitlist">{SERVICE_STATUS_LABEL.waitlist}</option>
-                  <option value="closed">{SERVICE_STATUS_LABEL.closed}</option>
-                </Select>
-              </Field>
-            )}
-            {queue?.slots !== undefined && (
-              <div className="grid gap-1.5 rounded-2xl bg-surface p-3 text-xs">
-                <span className="flex items-center justify-between gap-2">
-                  <span className="font-semibold">{t('catalog.svc.slotsTaken', { active: queue.active, slots: queue.slots })}</span>
-                  <span className={`rounded-full px-2 py-0.5 font-semibold ${STATUS_TONE[auto.status]}`}>{SERVICE_STATUS_LABEL[auto.status]}</span>
-                </span>
-                {auto.auto && <span className="text-ink-soft">{t('catalog.svc.autoNote')}</span>}
-              </div>
-            )}
-            <Field label={t('catalog.svc.delivery')}>
-              <Select value={delivery} onChange={(e) => setDelivery(e.target.value as DeliveryTime | '')}>
-                <option value="">{t('catalog.svc.deliveryNone')}</option>
-                {DELIVERY_TIMES.map((d) => (
-                  <option key={d} value={d}>
-                    {tp(d.endsWith('w') ? 'catalog.svc.weeks' : 'catalog.svc.months', Number(d[0]))}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-            <Field label={t('catalog.svc.revisions')} hint={t('catalog.svc.revisionsHint')} error={errors.revisions}>
-              <Input inputMode="numeric" value={revisions} onChange={(e) => setRevisions(e.target.value)} placeholder="—" />
-            </Field>
-          </aside>
+          <ServiceSettings
+            value={{ categoryId, status, slots, slotMode, whenFull, timer }}
+            onChange={changeSettings}
+            categories={catOptions}
+            queue={queue}
+            now={now}
+            tz={profile.timezone}
+            errors={errors}
+          />
         </div>
       </div>
 
@@ -587,7 +609,7 @@ export function ServiceEditor() {
 
 /** First error that belongs to a step (settings errors show next to their field). */
 function stepError(step: Step, e: Record<string, string>): string | undefined {
-  if (step === 'details') return e.name ?? e.price ?? e.discounts
+  if (step === 'details') return e.name ?? e.price ?? e.revisions ?? e.discounts
   if (step === 'designs') return e.prefix ?? e.linked
   return e[step]
 }

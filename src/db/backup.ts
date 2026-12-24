@@ -12,7 +12,7 @@ export const BACKUP_FORMAT = 'checkyart-backup'
  * v4 = app 3.1 (schema v5): payments, phases and revisions, all optional too.
  */
 export const BACKUP_FORMAT_VERSION = 4
-export const APP_VERSION = '3.1.0'
+export const APP_VERSION = '3.2.0'
 
 export interface BackupFileEntry extends Omit<StoredFile, 'blob'> {
   data: string // base64

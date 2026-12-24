@@ -1,7 +1,7 @@
 /** Step 2: what the client chose for the selected service (per asset, whole service, deliverables). */
 import { useState } from 'react'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { ChevronDown, Minus, Plus, X } from 'lucide-react'
+import { Check, ChevronDown, Minus, Plus, X } from 'lucide-react'
 import { useT } from '@/i18n'
 import { db } from '@/db/db'
 import type {
@@ -16,6 +16,7 @@ import type {
 } from '@/db/types'
 import { formatEUR, reachedDiscount } from '@/lib/pricing'
 import {
+  addonPrice,
   addonText,
   addonsForAsset,
   addonsForService,
@@ -25,10 +26,12 @@ import {
   setAddonQty,
   setCustomization,
   toggleAddon,
+  toggleCustomization,
   togglePackage,
 } from '@/lib/serviceOptions'
 import { Input } from '@/ui/Field'
 import { Tag, Thumb } from '@/ui/misc'
+import { DoneButton, useOpenCard } from '@/ui/useOpenCard'
 import { ColorChips } from './ChoiceViews'
 import { nextDiscount, patchLine } from './logic'
 import type { StepProps } from './wizardTypes'
@@ -111,6 +114,7 @@ export function ServiceChoices({ form, update, service }: StepProps & { service:
             >
               <AddonPicker
                 groups={groups}
+                base={line.unitPrice}
                 chosen={line.addons ?? []}
                 onChange={(fn) => editLine(line.id, (it) => ({ addons: fn(it.addons ?? []) }))}
               />
@@ -127,7 +131,7 @@ export function ServiceChoices({ form, update, service }: StepProps & { service:
       {showServiceAddons && (
         <div className="grid gap-3">
           <h4 className="text-sm font-semibold">{t('commissions.choices.serviceAddons')}</h4>
-          <AddonPicker groups={serviceGroups} chosen={selection.addons} onChange={(fn) => editSelection((s) => ({ addons: fn(s.addons) }))} />
+          <AddonPicker groups={serviceGroups} base={service.price ?? 0} chosen={selection.addons} onChange={(fn) => editSelection((s) => ({ addons: fn(s.addons) }))} />
         </div>
       )}
 
@@ -213,7 +217,7 @@ function AssetCard({
 }
 
 /** Add-on groups as tappable rows; chosen ones that are no longer offered can still be removed. */
-function AddonPicker({ groups, chosen, onChange }: { groups: AddonGroup[]; chosen: ChosenAddon[]; onChange: AddonEdit }) {
+function AddonPicker({ groups, base, chosen, onChange }: { groups: AddonGroup[]; base: number; chosen: ChosenAddon[]; onChange: AddonEdit }) {
   const { t } = useT()
   const orphans = orphanAddons(chosen, groups)
   return (
@@ -225,12 +229,13 @@ function AddonPicker({ groups, chosen, onChange }: { groups: AddonGroup[]; chose
           <ul className="mt-1.5 grid gap-1.5">
             {g.options.map((o) => {
               const sel = chosen.find((a) => a.optionId === o.id)
+              const price = sel ? sel.price : addonPrice(o, base)
               return (
                 <li key={o.id} className="flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     aria-pressed={!!sel}
-                    onClick={() => onChange((list) => toggleAddon(list, g, o))}
+                    onClick={() => onChange((list) => toggleAddon(list, g, o, base))}
                     className={`min-h-11 flex-1 min-w-40 flex items-center justify-between gap-3 rounded-xl border-2 px-3 py-1.5 text-left transition-colors ${
                       sel ? 'border-deep-purple bg-lavender-light' : 'border-line hover:border-soft-purple'
                     }`}
@@ -239,7 +244,7 @@ function AddonPicker({ groups, chosen, onChange }: { groups: AddonGroup[]; chose
                       <span className="block text-sm font-medium">{o.name}</span>
                       {o.subtitle && <span className="block text-xs text-ink-soft">{o.subtitle}</span>}
                     </span>
-                    <span className="shrink-0 text-sm font-semibold tabular-nums text-deep-purple">+{formatEUR(sel ? sel.price : o.price)}</span>
+                    <span className="shrink-0 text-sm font-semibold tabular-nums text-deep-purple">{price ? `+${formatEUR(price)}` : t('commissions.choices.free')}</span>
                   </button>
                   {sel && (g.choice === 'multiple' || sel.qty > 1) && (
                     <span className="flex items-center rounded-full border border-line bg-surface">
@@ -274,21 +279,58 @@ function AddonPicker({ groups, chosen, onChange }: { groups: AddonGroup[]; chose
   )
 }
 
+/**
+ * Compact rows, one per change the service allows. Picking one opens its details; a click
+ * outside goes back to the list, where the picked rows show what the client chose.
+ */
 function Customizations({ list, chosen, onChange }: { list: Customizable[]; chosen: ChosenCustomization[]; onChange: CustomEdit }) {
   const { t } = useT()
   const orphans = orphanCustomizations(chosen, list)
+  const { open, toggle, cardRef } = useOpenCard()
   return (
     <>
+      {list.length > 0 && <p className="-mb-2 text-sm font-semibold">{t('commissions.choices.customTitle')}</p>}
+      {list.length > 0 && (
+      <ul className="grid gap-1.5">
       {list.map((c) => {
         const cur = chosen.find((x) => x.customizableId === c.id)
         const colors = cur?.colors ?? []
         const setColors = (fn: (old: string[]) => string[]) =>
           onChange((all) => setCustomization(all, c, { colors: fn(all.find((x) => x.customizableId === c.id)?.colors ?? []) }))
+        if (open !== c.id || !cur) {
+          const details = cur?.value.trim()
+          return (
+            <li key={c.id}>
+              <button
+                type="button"
+                aria-pressed={!!cur}
+                onClick={() => {
+                  if (!cur) onChange((all) => toggleCustomization(all, c))
+                  toggle(c.id)
+                }}
+                className={`flex min-h-11 w-full items-center gap-3 rounded-xl border-2 px-3 py-1.5 text-left transition-colors ${
+                  cur ? 'border-deep-purple bg-lavender-light' : 'border-line hover:border-soft-purple'
+                }`}
+              >
+                <span className="min-w-0 flex-1">
+                  <span className="block text-sm font-medium">{c.name}</span>
+                  {cur && (
+                    <span className="block break-words text-xs text-ink-soft">
+                      {details || (!colors.length && t('commissions.choices.customNoDetails'))} <ColorChips colors={colors} />
+                    </span>
+                  )}
+                </span>
+                {cur ? <Check className="size-4 shrink-0 text-deep-purple" /> : <Plus className="size-4 shrink-0 text-ink-soft" />}
+              </button>
+            </li>
+          )
+        }
         return (
-          <div key={c.id} className="grid gap-1.5 min-w-0">
+          <li key={c.id} ref={cardRef(c.id)} className="grid gap-1.5 min-w-0 rounded-xl border-2 border-deep-purple p-3">
             <p className="text-sm font-semibold">{c.name}</p>
             {c.note && <p className="text-xs text-ink-soft">{c.note}</p>}
             <Input
+              autoFocus
               aria-label={t('commissions.choices.customValueAria', { name: c.name })}
               placeholder={t('commissions.choices.customPlaceholder')}
               value={cur?.value ?? ''}
@@ -333,9 +375,24 @@ function Customizations({ list, chosen, onChange }: { list: Customizable[]; chos
                 )}
               </div>
             )}
-          </div>
+            <div className="flex items-center justify-between">
+              <button
+                type="button"
+                onClick={() => {
+                  onChange((all) => all.filter((x) => x.customizableId !== c.id))
+                  toggle(null)
+                }}
+                className="min-h-11 rounded-full px-3 text-sm font-semibold text-rose-ink hover:bg-rose/50"
+              >
+                {t('commissions.remove')}
+              </button>
+              <DoneButton onClick={() => toggle(null)} />
+            </div>
+          </li>
         )
       })}
+      </ul>
+      )}
       {orphans.length > 0 && (
         <ul className="grid gap-1.5">
           {orphans.map((c) => (

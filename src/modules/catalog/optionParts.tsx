@@ -122,6 +122,34 @@ export function AssetLinks({ assets, value, onChange, wholeLabel }: { assets: Op
   )
 }
 
+/** The first designs an option is tied to; nothing for service-wide options. */
+export function AssetLinksPreview({ ids, assets }: { ids: string[]; assets: OptionAsset[] }) {
+  if (!ids.length) return null
+  return (
+    <span className="flex shrink-0 items-center gap-1 text-xs font-semibold text-ink-soft">
+      {ids.slice(0, 3).map((id) => (
+        <AssetIcon key={id} asset={assets.find((a) => a.id === id)} className="size-8" />
+      ))}
+      {ids.length > 3 && `+${ids.length - 3}`}
+    </span>
+  )
+}
+
+/** Closed card: its summary is a button that opens it. */
+export function SummaryButton({ label, onClick, children }: { label: string; onClick: () => void; children: ReactNode }) {
+  return (
+    <button
+      type="button"
+      aria-label={label}
+      aria-expanded={false}
+      onClick={onClick}
+      className="flex min-h-12 min-w-0 flex-1 flex-wrap items-center gap-x-3 gap-y-1 rounded-2xl px-3 py-1.5 text-left hover:bg-lavender-light"
+    >
+      {children}
+    </button>
+  )
+}
+
 /** Number typed with comma or dot. Invalid or missing text is reported as NaN and blocks saving. */
 export function AmountInput({
   value,

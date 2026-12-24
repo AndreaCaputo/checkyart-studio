@@ -5,12 +5,19 @@ import type { QuantityDiscount } from '@/db/types'
 import { formatEUR, reachedDiscount } from '@/lib/pricing'
 import { Button } from '@/ui/Button'
 import { Input, Select } from '@/ui/Field'
-import { AmountInput, RowActions } from './optionParts'
+import { DoneButton, useOpenCard } from '@/ui/useOpenCard'
+import { AmountInput, RowActions, SummaryButton } from './optionParts'
 
 /** "From N assets, −X% / −X €", with the resulting price per quantity as a check. */
 export function DiscountsEditor({ list, onChange, price }: { list: QuantityDiscount[]; onChange: (d: QuantityDiscount[]) => void; price: number | undefined }) {
   const { t } = useT()
   const patch = (id: string, p: Partial<QuantityDiscount>) => onChange(list.map((d) => (d.id === id ? { ...d, ...p } : d)))
+  const { open, toggle, cardRef } = useOpenCard()
+  const add = () => {
+    const d: QuantityDiscount = { id: uuid(), minQty: (list.at(-1)?.minQty ?? 3) + 1, type: 'pct', value: 10 }
+    onChange([...list, d])
+    toggle(d.id)
+  }
   const top = Math.min(12, Math.max(4, ...list.map((d) => d.minQty || 0)))
   const totalFor = (n: number) => {
     const full = (price ?? 0) * n
@@ -23,8 +30,18 @@ export function DiscountsEditor({ list, onChange, price }: { list: QuantityDisco
         <h4 className="text-sm font-semibold">{t('catalog.svc.discounts')}</h4>
         <p className="text-xs text-ink-soft">{t('catalog.svc.discountsHint')}</p>
       </div>
-      {list.map((d) => (
-        <div key={d.id} className="flex flex-wrap items-center gap-2 text-sm">
+      {list.map((d) => open !== d.id ? (
+        <div key={d.id} className="flex items-center rounded-2xl border border-line pr-1">
+          <SummaryButton onClick={() => toggle(d.id)} label={t('catalog.svc.editAria', { name: t('catalog.svc.discounts') })}>
+            <span className="text-sm">
+              {t('catalog.svc.fromQty')} <strong>{d.minQty}</strong> {t('catalog.svc.assetsTake')}{' '}
+              <strong>−{Number.isFinite(d.value) ? (d.type === 'pct' ? `${d.value}%` : formatEUR(d.value)) : '—'}</strong>
+            </span>
+          </SummaryButton>
+          <RowActions name={t('catalog.svc.discounts')} onDuplicate={() => onChange([...list, { ...d, id: uuid(), minQty: d.minQty + 1 }])} onDelete={() => onChange(list.filter((x) => x.id !== d.id))} />
+        </div>
+      ) : (
+        <div key={d.id} ref={cardRef(d.id)} className="flex flex-wrap items-center gap-2 text-sm">
           <span>{t('catalog.svc.fromQty')}</span>
           <Input
             type="number"
@@ -41,9 +58,10 @@ export function DiscountsEditor({ list, onChange, price }: { list: QuantityDisco
             <option value="amount">€</option>
           </Select>
           <RowActions name={t('catalog.svc.discounts')} onDuplicate={() => onChange([...list, { ...d, id: uuid(), minQty: d.minQty + 1 }])} onDelete={() => onChange(list.filter((x) => x.id !== d.id))} />
+          <DoneButton onClick={() => toggle(null)} />
         </div>
       ))}
-      <Button variant="ghost" className="justify-self-start" icon={<Plus className="size-4" />} onClick={() => onChange([...list, { id: uuid(), minQty: (list.at(-1)?.minQty ?? 3) + 1, type: 'pct', value: 10 }])}>
+      <Button variant="ghost" className="justify-self-start" icon={<Plus className="size-4" />} onClick={add}>
         {t('catalog.svc.addDiscount')}
       </Button>
       {!!price && (

@@ -168,9 +168,9 @@ describe('slots', () => {
       const s = (await servicesRepo.get(service.id))!
       return effectiveStatus(s, queueByService([s], await db.orders.toArray()).get(s.id))
     }
-    expect(await status()).toEqual({ status: 'waitlist', auto: true })
+    expect(await status()).toEqual({ status: 'waitlist', auto: true, reason: 'slots' })
     await servicesRepo.update(service.id, { whenFull: 'closed' })
-    expect(await status()).toEqual({ status: 'closed', auto: true })
+    expect(await status()).toEqual({ status: 'closed', auto: true, reason: 'slots' })
     await ordersRepo.setStatus(o.id, 'completed')
     expect(await status()).toEqual({ status: 'open', auto: false })
   })

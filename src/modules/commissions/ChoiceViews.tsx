@@ -2,7 +2,7 @@
 import { useT } from '@/i18n'
 import { LICENSE_LABEL, type ChosenAddon, type ChosenCustomization, type OrderItem, type ServiceSelection } from '@/db/types'
 import { formatEUR } from '@/lib/pricing'
-import { addonText } from '@/lib/serviceOptions'
+import { addonText, licenseExtra } from '@/lib/serviceOptions'
 import { serviceLabel } from '@/lib/serviceName'
 import { Swatch } from '@/ui/misc'
 
@@ -29,7 +29,8 @@ export function ItemChoices({ addons = [], customizations = [] }: { addons?: Cho
       ))}
       {customizations.map((c) => (
         <span key={c.customizableId} className="block">
-          {c.name}: {c.value.trim()} <ColorChips colors={c.colors} />
+          {c.name}
+          {(c.value.trim() || c.colors.length > 0) && ':'} {c.value.trim()} <ColorChips colors={c.colors} />
         </span>
       ))}
     </span>
@@ -49,7 +50,7 @@ export function SelectionSummary({ items, selections }: { items: OrderItem[]; se
             <p className="font-semibold">{serviceLabel(line.serviceName)}</p>
             <p>
               {LICENSE_LABEL[sel.license.key]}
-              {sel.license.pct > 0 && <span className="text-ink-soft"> · +{sel.license.pct}%</span>}
+              {licenseExtra(sel.license, formatEUR) && <span className="text-ink-soft"> · {licenseExtra(sel.license, formatEUR)}</span>}
             </p>
             {sel.addons.map((a) => (
               <p key={a.optionId} className="flex justify-between gap-2 text-ink-soft">

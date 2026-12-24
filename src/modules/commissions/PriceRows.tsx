@@ -16,7 +16,7 @@ export function PriceRows({ price, rush, count }: { price: PriceBreakdown; rush:
     ['addons', t('commissions.price.addons'), price.addons],
     ['packages', t('commissions.price.packages'), price.packages],
     ...price.services.map((s): [string, string, number] => {
-      const label = `+ ${LICENSE_LABEL[s.licenseKey]} (${s.licensePct}%)`
+      const label = `+ ${LICENSE_LABEL[s.licenseKey]}${s.licenseFee === undefined ? ` (${s.licensePct}%)` : ''}`
       return [`license:${s.serviceId}`, several ? `${label} · ${serviceLabel(s.serviceName)}` : label, s.license]
     }),
     ['privacy', t('commissions.privacyFeeNda'), price.privacy],

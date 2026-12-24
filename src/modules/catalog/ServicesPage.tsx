@@ -6,8 +6,10 @@ import { useT } from '@/i18n'
 import { db } from '@/db/db'
 import { validatePrefix } from '@/db/codes'
 import { servicesRepo } from '@/db/repos'
-import { ASSET_TYPE_LABEL, FINISHED_STATUSES, SERVICE_STATUS_LABEL, type CatalogItem, type Order, type Service, type ServiceCategory, type ServiceStatus } from '@/db/types'
-import { effectiveStatus, queueByService, type ServiceQueue } from '@/lib/queue'
+import { ASSET_TYPE_LABEL, FINISHED_STATUSES, SERVICE_STATUS_LABEL, type CatalogItem, type Order, type Service, type ServiceCategory, type ServiceStatus, type ServiceTimer } from '@/db/types'
+import { formatLocalTime } from '@/lib/time'
+import { effectiveStatus, foldTimer, queueByService, type ServiceQueue } from '@/lib/queue'
+import { useNow } from '@/lib/useNow'
 import { Button } from '@/ui/Button'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { Select } from '@/ui/Field'
@@ -111,7 +113,8 @@ export function ServicesPage() {
     fallbackFileId: imgOf.get(s.catalogItemIds.find((id) => imgOf.get(id)) ?? ''),
     categories: activeCats,
     categoryName: categories.find((c) => c.id === s.categoryId)?.name,
-    onStatus: (st: ServiceStatus) => run(() => servicesRepo.setStatus(s.id, st), `${s.name}: ${SERVICE_STATUS_LABEL[st]}`),
+    onStatus: (st: ServiceStatus) =>
+      run(() => servicesRepo.setStatus(s.id, st), `${s.name}: ${SERVICE_STATUS_LABEL[st]}${foldTimer(s).timer ? ` · ${t('catalog.svc.timerCleared')}` : ''}`),
     onDuplicate: () => run(() => servicesRepo.duplicate(s.id), t('catalog.services.duplicated', { name: s.name })),
     onMove: (c: ServiceCategory) => run(() => servicesRepo.moveToCategory(s.id, c.id), t('catalog.services.movedTo', { name: c.name })),
     onArchive: () => run(() => servicesRepo.setStatus(s.id, 'archived'), t('catalog.services.archivedToast', { name: s.name })),
@@ -288,7 +291,9 @@ function ServiceRow({
 }) {
   const { t, tp } = useT()
   const isArchived = s.status === 'archived'
-  const auto = effectiveStatus(s, queue)
+  const now = useNow()
+  const auto = effectiveStatus(s, queue, now)
+  const base = foldTimer(s, now)
   const moveTargets = categories.filter((c) => c.id !== s.categoryId)
   return (
     <article
@@ -309,12 +314,13 @@ function ServiceRow({
           <span>{ASSET_TYPE_LABEL[s.assetType]}</span>
           <span>· {tp('catalog.page.designs', s.catalogItemIds.length)}</span>
         </div>
+        {!isArchived && base.timer && base.status !== 'draft' && <TimerLine timer={base.timer} />}
         <p className="mt-1 text-sm font-semibold text-ink">{fromPrice(s.price) ?? t('catalog.services.freePrice')}</p>
       </div>
 
       {auto.auto && (
-        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_TONE[auto.status]}`} title={t('catalog.svc.autoNote')}>
-          {SERVICE_STATUS_LABEL[auto.status]} · auto
+        <span className={`rounded-full px-2.5 py-1 text-xs font-semibold ${STATUS_TONE[auto.status]}`} title={t(auto.reason === 'timer' ? 'catalog.svc.timerNote' : 'catalog.svc.autoNote')}>
+          {SERVICE_STATUS_LABEL[auto.status]} · {auto.reason === 'timer' ? 'timer' : 'auto'}
         </span>
       )}
       <QueueBadge queue={queue} />
@@ -328,8 +334,8 @@ function ServiceRow({
         ) : (
           <>
             <Select
-              className={`!w-auto !h-11 !rounded-full !border-transparent font-semibold ${STATUS_SELECT_TONE[s.status]}`}
-              value={s.status}
+              className={`!w-auto !h-11 !rounded-full !border-transparent font-semibold ${STATUS_SELECT_TONE[base.status]}`}
+              value={base.status}
               aria-label={t('catalog.page.status')}
               onChange={(e) => onStatus(e.target.value as ServiceStatus)}
             >
@@ -361,6 +367,21 @@ function ServiceRow({
         {handle}
       </div>
     </article>
+  )
+}
+
+/** Next automatic changes: "Opens 7 Jan, 18:00 · Closes 9 Jan, 18:00". */
+function TimerLine({ timer }: { timer: ServiceTimer }) {
+  const { t } = useT()
+  return (
+    <p className="mt-1 text-xs text-ink-soft">
+      {[
+        timer.start && t('catalog.svc.timerFrom', { status: SERVICE_STATUS_LABEL[timer.startStatus], when: formatLocalTime(timer.start) }),
+        timer.end && t('catalog.svc.timerFrom', { status: SERVICE_STATUS_LABEL[timer.endStatus], when: formatLocalTime(timer.end) }),
+      ]
+        .filter(Boolean)
+        .join(' · ')}
+    </p>
   )
 }
 

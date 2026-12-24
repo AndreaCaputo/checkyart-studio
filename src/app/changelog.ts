@@ -26,6 +26,52 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '3.2.0',
+    date: '2026-12-24',
+    it: {
+      headline: 'Servizi più rapidi da compilare, slot su misura e timer',
+      sections: [
+        {
+          title: 'Servizi',
+          items: [
+            'Add-ons, Customizables, Deliverables e sconti si chiudono quando clicchi fuori: resta l’elenco di quello che hai compilato.',
+            'Slot: scegli se si occupano con la richiesta, quando accetti la commissione o quando il cliente paga.',
+            'Timer: il servizio apre e chiude da solo nel giorno e all’ora che scegli, con lo status che preferisci. Se cambi lo status a mano dalla lista, il timer viene rimosso.',
+            'Details riordinati: tipo di servizio Custom o YCH, tempi di consegna e revisioni insieme al prezzo. Le note stanno sotto i titoli.',
+            'Add-ons anche in percentuale sul prezzo base.',
+            'Licenze: interruttore per il costo extra, in percentuale o fisso in euro.',
+            'Deliverables: aggiungi i design direttamente dal catalogo.',
+          ],
+        },
+        {
+          title: 'Commissioni',
+          items: ['Le personalizzazioni sono un elenco compatto: ne tocchi una, scrivi i dettagli e, cliccando fuori, torni all’elenco con il riepilogo.'],
+        },
+      ],
+    },
+    en: {
+      headline: 'Services are quicker to fill in, with flexible slots and timers',
+      sections: [
+        {
+          title: 'Services',
+          items: [
+            'Add-ons, Customizables, Deliverables and discounts close when you click outside, leaving the list of what you filled in.',
+            'Slots: choose whether they are taken by the request, when you accept the commission or when the client pays.',
+            'Timer: the service opens and closes by itself on the day and time you choose, with the status you prefer. Changing the status by hand from the list removes the timer.',
+            'Tidier Details: Custom or YCH service type, with delivery time and revisions next to the price. Notes sit under the titles.',
+            'Add-ons can also be a percentage of the base price.',
+            'Licenses: a switch for the extra cost, as a percentage or a fixed amount in euros.',
+            'Deliverables: add designs straight from the catalog.',
+          ],
+        },
+        {
+          title: 'Commissions',
+          items: ['Customizations are a compact list: tap one, write the details, then click outside to return to the list with a summary.'],
+        },
+      ],
+    },
+  },
+  {
     version: '3.1.0',
     date: '2026-12-23',
     it: {

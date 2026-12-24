@@ -3,16 +3,33 @@
  * an order counts for every service it has at least one cart line from.
  *   active  = in_progress + ready_for_review
  *   waiting = pending (drafts are not requests yet)
- *   free    = slots − active (only when slots are configured)
+ *   taken   = orders holding a slot, by the service's `slotMode`:
+ *             request  = waiting + active
+ *             proposal = active (default)
+ *             paid     = waiting + active with at least one payment recorded (a deposit is
+ *                        enough); a commission with nothing to pay counts once in progress
+ *   free    = slots − taken (only when slots are configured)
+ * Finished commissions hold no slot, so completing one frees it.
  */
-import { ACTIVE_STATUSES, type Order, type Service, type ServiceStatus, type UUID } from '@/db/types'
+import { ACTIVE_STATUSES, type Order, type Service, type ServiceStatus, type ServiceTimer, type SlotMode, type UUID } from '@/db/types'
+import { paymentSummary } from './payments'
 
 export interface ServiceQueue {
   active: number
   waiting: number
+  taken: number
   slots?: number
   free?: number
   full: boolean
+}
+
+function takesSlot(o: Order, mode: SlotMode): boolean {
+  const active = ACTIVE_STATUSES.includes(o.status)
+  if (!active && o.status !== 'pending') return false
+  if (mode === 'request') return true
+  if (mode === 'proposal') return active
+  const { paid, state } = paymentSummary(o)
+  return paid > 0 || (active && state === 'none')
 }
 
 export function queueByService(services: Service[], orders: Order[]): Map<UUID, ServiceQueue> {
@@ -20,25 +37,64 @@ export function queueByService(services: Service[], orders: Order[]): Map<UUID, 
   for (const s of services) {
     let active = 0
     let waiting = 0
+    let taken = 0
     for (const o of orders) {
       if (!o.items.some((i) => i.serviceId === s.id)) continue
       if (ACTIVE_STATUSES.includes(o.status)) active++
       else if (o.status === 'pending') waiting++
+      if (takesSlot(o, s.slotMode ?? 'proposal')) taken++
     }
-    const free = s.slots !== undefined ? Math.max(0, s.slots - active) : undefined
-    out.set(s.id, { active, waiting, slots: s.slots, free, full: free === 0 })
+    const free = s.slots !== undefined ? Math.max(0, s.slots - taken) : undefined
+    out.set(s.id, { active, waiting, taken, slots: s.slots, free, full: free === 0 })
   }
   return out
 }
 
+/** Wall-clock time of `now` in `tz` as "YYYY-MM-DDTHH:mm": sorts and compares as text. */
+export function localTimeIn(tz: string, now: Date = new Date()): string {
+  const read = (timeZone?: string) => {
+    const p = Object.fromEntries(
+      new Intl.DateTimeFormat('en-CA', {
+        timeZone, year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+      }).formatToParts(now).map((x) => [x.type, x.value]),
+    )
+    return `${p.year}-${p.month}-${p.day}T${p.hour}:${p.minute}`
+  }
+  try {
+    return read(tz)
+  } catch {
+    return read()
+  }
+}
+
+type Timed = Pick<Service, 'status' | 'timer'>
+
 /**
- * Status to show: an open service whose slots are all taken becomes Waitlist (or Closed)
- * by itself. Derived, never stored, so it reopens as soon as a commission is completed.
+ * Status and timer once the moments already passed are applied. Draft and archived services
+ * ignore the timer. Saving this result changes nothing the artist sees.
+ */
+export function foldTimer(s: Timed, now: Date = new Date()): { status: ServiceStatus; timer?: ServiceTimer } {
+  const { status, timer } = s
+  if (!timer || status === 'draft' || status === 'archived') return { status, timer }
+  const at = localTimeIn(timer.tz, now)
+  if (timer.end && at >= timer.end) return { status: timer.endStatus }
+  if (timer.start && at >= timer.start) return { status: timer.startStatus, timer: timer.end ? { ...timer, start: undefined } : undefined }
+  return { status, timer }
+}
+
+/**
+ * Status to show. Derived, never stored:
+ * - a timer opens and closes the service at its times (an "open" service waits closed for its start);
+ * - an open service whose slots are all taken becomes Waitlist (or Closed) by itself, and
+ *   reopens as soon as a commission is completed.
  */
 export function effectiveStatus(
-  s: Pick<Service, 'status' | 'whenFull'>,
+  s: Timed & Pick<Service, 'whenFull'>,
   q: Pick<ServiceQueue, 'full'> | undefined,
-): { status: ServiceStatus; auto: boolean } {
-  if (s.status === 'open' && q?.full) return { status: s.whenFull ?? 'waitlist', auto: true }
-  return { status: s.status, auto: false }
+  now: Date = new Date(),
+): { status: ServiceStatus; auto: boolean; reason?: 'slots' | 'timer' } {
+  const f = foldTimer(s, now)
+  const status = f.status === 'open' && f.timer?.start ? 'closed' : f.status
+  if (status === 'open' && q?.full) return { status: s.whenFull ?? 'waitlist', auto: true, reason: 'slots' }
+  return status !== s.status ? { status, auto: true, reason: 'timer' } : { status, auto: false }
 }

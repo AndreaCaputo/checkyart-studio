@@ -7,7 +7,7 @@
  *   addons    = add-ons of the single assets + add-ons of the whole service
  *   packages  = paid deliverables (free ones add 0)
  *   subtotal  = assets − discount + addons + packages
- *   license   = subtotal × license surcharge       (Commercial Merchandising: +100% by default)
+ *   license   = subtotal × license surcharge, or its fixed fee once per service (3.2)
  *
  * Whole order:
  *   base      = Σ assets        commercial = Σ license
@@ -36,6 +36,8 @@ export interface ServicePrice {
   subtotal: number
   licenseKey: LicenseKey
   licensePct: number
+  /** Fixed fee instead of a percentage. */
+  licenseFee?: number
   license: number
 }
 
@@ -93,6 +95,7 @@ function servicePrices(o: PricedOrder): ServicePrice[] {
     const legacy = !o.serviceSelections
     const licenseKey: LicenseKey = legacy ? (o.commercial ? 'merch' : 'personal') : (sel?.license.key ?? 'personal')
     const licensePct = legacy ? (o.commercial ? o.pricingRules.commercialPct : 0) : num(sel?.license.pct)
+    const licenseFee = legacy ? undefined : sel?.license.fee
     return {
       serviceId,
       serviceName: items[0].serviceName,
@@ -104,7 +107,8 @@ function servicePrices(o: PricedOrder): ServicePrice[] {
       subtotal,
       licenseKey,
       licensePct,
-      license: (subtotal * licensePct) / 100, // rounded once, on the order total
+      licenseFee,
+      license: licenseFee !== undefined ? num(licenseFee) : (subtotal * licensePct) / 100, // rounded once, on the order total
     }
   })
 }

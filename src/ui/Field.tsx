@@ -23,14 +23,14 @@ export function Field({
 }) {
   const Tag = group ? 'div' : 'label'
   return (
-    <Tag role={group ? 'group' : undefined} aria-label={group ? label : undefined} className={`grid gap-1.5 text-sm ${className}`}>
-      <span className="font-semibold text-ink">{label}</span>
+    <Tag role={group ? 'group' : undefined} aria-label={group ? label : undefined} className={`grid content-end gap-1.5 text-sm ${className}`}>
+      {/* The note sits under the title; content-end keeps side-by-side inputs aligned. */}
+      <span className="grid gap-0.5">
+        <span className="font-semibold text-ink">{label}</span>
+        {hint && <span className="text-xs text-ink-soft">{hint}</span>}
+      </span>
       {children}
-      {error ? (
-        <span className="text-xs text-rose-ink">{error}</span>
-      ) : (
-        hint && <span className="text-xs text-ink-soft">{hint}</span>
-      )}
+      {error && <span className="text-xs text-rose-ink">{error}</span>}
     </Tag>
   )
 }

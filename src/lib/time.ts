@@ -61,6 +61,13 @@ export function formatDateLong(date: string, loc: string = locale()): string {
   )
 }
 
+/** "7 gen, 18:00" from a local date-time ("YYYY-MM-DDTHH:mm"), whatever the device timezone. */
+export function formatLocalTime(at: string, loc: string = locale()): string {
+  const d = new Date(`${at}:00Z`)
+  if (Number.isNaN(d.getTime())) return at
+  return new Intl.DateTimeFormat(loc, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'UTC' }).format(d)
+}
+
 export function formatClock(tz: string, now: Date = new Date(), loc: string = locale()) {
   try {
     return new Intl.DateTimeFormat(loc, { hour: '2-digit', minute: '2-digit', timeZone: tz }).format(now)

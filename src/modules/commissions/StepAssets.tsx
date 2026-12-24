@@ -12,6 +12,7 @@ import {
   type Service,
 } from '@/db/types'
 import { effectiveStatus, queueByService, type ServiceQueue } from '@/lib/queue'
+import { serviceKind } from '@/lib/serviceOptions'
 import { formatEUR } from '@/lib/pricing'
 import { Input } from '@/ui/Field'
 import { EmptyState, Tag, Thumb } from '@/ui/misc'
@@ -39,7 +40,8 @@ export function StepAssets({ form, update }: StepProps) {
   // A service already in the cart stays listed even if it is now a draft or archived.
   const cartServiceIds = [...new Set(form.items.flatMap((i) => (i.serviceId ? [i.serviceId] : [])))].join(',')
   const visible = useMemo(() => {
-    const cats = (categories ?? []).filter((c) => c.kind === mode)
+    const cats = categories ?? []
+    const catOf = new Map(cats.map((c) => [c.id, c]))
     const order = new Map(cats.map((c, i) => [c.id, i]))
     const archived = new Set(cats.filter((c) => c.archived).map((c) => c.id))
     const cart = new Set(cartServiceIds.split(','))
@@ -47,6 +49,7 @@ export function StepAssets({ form, update }: StepProps) {
       .filter(
         (s) =>
           order.has(s.categoryId) &&
+          serviceKind(s, catOf.get(s.categoryId)) === mode &&
           (cart.has(s.id) || (!archived.has(s.categoryId) && (s.status === 'open' || s.status === 'waitlist' || s.status === 'closed'))),
       )
       .sort((a, b) => order.get(a.categoryId)! - order.get(b.categoryId)! || a.sortOrder - b.sortOrder)
@@ -170,7 +173,7 @@ function ServiceRow({
     async () => (s.coverFileId ? undefined : (await db.catalogItems.bulkGet(s.catalogItemIds)).find((a) => a?.imageFileId)?.imageFileId),
     [s.id, s.coverFileId, s.catalogItemIds.join(',')],
   )
-  const { status, auto } = effectiveStatus(s, queue)
+  const { status, auto, reason } = effectiveStatus(s, queue)
   return (
     <li>
       <button
@@ -189,7 +192,7 @@ function ServiceRow({
           </span>
           <span className="mt-1 flex flex-wrap gap-1">
             {status !== 'open' && (
-              <span title={auto ? t('commissions.assets.autoStatus') : undefined}>
+              <span title={reason ? t(reason === 'timer' ? 'commissions.assets.timerStatus' : 'commissions.assets.autoStatus') : undefined}>
                 <Tag tone="butter">
                   {SERVICE_STATUS_LABEL[status]}
                   {auto && ` · ${t('commissions.assets.auto')}`}

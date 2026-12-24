@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowRight, Plus, X, Zap } from 'lucide-react'
@@ -7,7 +7,8 @@ import { t, tp, useT } from '@/i18n'
 import { defaultArtistProfile, getArtistProfile } from '@/db/settings'
 import { RUSH_LABEL, type Client, type Order } from '@/db/types'
 import { dateIn, formatDateLong } from '@/lib/time'
-import { queueByService } from '@/lib/queue'
+import { effectiveStatus, queueByService } from '@/lib/queue'
+import { useNow } from '@/lib/useNow'
 import { deadlinesByDay, prioritizeOrders, priorityCounts, type PrioritizedOrder, type PriorityTier } from '@/lib/priority'
 import { ORDER_PHASE_LABEL, revisionSummary, visiblePhase } from '@/lib/progress'
 import { StatusPill, Tag } from '@/ui/misc'
@@ -17,16 +18,6 @@ import { UpdateNotice } from '@/app/UpdateNotice'
 
 const LIST_SIZE = 8
 const CALENDAR_DAYS = 7
-
-/** Current time, refreshed every 20s ("today" for deadlines). */
-function useNow(intervalMs = 20_000) {
-  const [now, setNow] = useState(() => new Date())
-  useEffect(() => {
-    const id = setInterval(() => setNow(new Date()), intervalMs)
-    return () => clearInterval(id)
-  }, [intervalMs])
-  return now
-}
 
 /* ---------------- Header: title + one line of counters ---------------- */
 
@@ -247,9 +238,11 @@ function WeekStrip({
   )
 }
 
-function QueueCard({ orders }: { orders: Order[] }) {
+function QueueCard({ orders, now }: { orders: Order[]; now: Date }) {
   const { t } = useT()
-  const services = useLiveQuery(() => db.services.where('status').anyOf('open', 'waitlist').sortBy('sortOrder'), [])
+  const all = useLiveQuery(() => db.services.orderBy('sortOrder').toArray(), [])
+  // Timers included: a service closed until Monday shows up on Monday.
+  const services = useMemo(() => all?.filter((s) => ['open', 'waitlist'].includes(effectiveStatus(s, undefined, now).status)), [all, now])
   const queue = useMemo(() => (services ? queueByService(services, orders) : undefined), [services, orders])
   if (!services || services.length === 0 || !queue) return null
   return (
@@ -272,7 +265,7 @@ function QueueCard({ orders }: { orders: Order[] }) {
                     q.full ? (
                       <strong className="text-rose-ink">{t('dashboard.queue.full')}</strong>
                     ) : (
-                      `${q.active}/${q.slots}`
+                      `${q.taken}/${q.slots}`
                     )
                   ) : (
                     t('dashboard.queue.active', { n: q.active })
@@ -283,7 +276,7 @@ function QueueCard({ orders }: { orders: Order[] }) {
               {q.slots !== undefined && q.slots > 0 && (
                 <div className="mt-1 flex gap-0.5" aria-hidden>
                   {Array.from({ length: Math.min(q.slots, 12) }, (_, i) => (
-                    <span key={i} className={`h-1 flex-1 rounded-full ${i < q.active ? 'bg-deep-purple' : 'bg-lavender-light'}`} />
+                    <span key={i} className={`h-1 flex-1 rounded-full ${i < q.taken ? 'bg-deep-purple' : 'bg-lavender-light'}`} />
                   ))}
                 </div>
               )}
@@ -336,7 +329,7 @@ export function DashboardPage() {
               selected={day?.index}
               onSelect={(i, label) => setDay(i === undefined ? undefined : { index: i, label })}
             />
-            <QueueCard orders={orders} />
+            <QueueCard orders={orders} now={now} />
           </aside>
         </div>
       )}

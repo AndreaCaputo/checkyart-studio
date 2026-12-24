@@ -15,7 +15,7 @@ import {
   type Service,
 } from '@/db/types'
 import { formatEUR, priceOrder, rushPctFor } from '@/lib/pricing'
-import { licensesOf, patchSelection } from '@/lib/serviceOptions'
+import { licenseExtra, licensesOf, patchSelection } from '@/lib/serviceOptions'
 import { serviceLabel } from '@/lib/serviceName'
 import { dateIn, daysRemaining, dueLabel, formatDateLong, rushMismatch, tzOffsetLabel } from '@/lib/time'
 import { Field, Input, Textarea } from '@/ui/Field'
@@ -244,7 +244,7 @@ function Licenses({ form, update, services }: StepProps & { services: Service[] 
             <div role="radiogroup" aria-label={name} className="grid sm:grid-cols-3 gap-2">
               {options.map((l) => {
                 const on = sel.license.key === l.key
-                const pct = on ? sel.license.pct : l.pct
+                const extra = licenseExtra(on ? sel.license : l, formatEUR)
                 return (
                   <button
                     key={l.key}
@@ -253,7 +253,7 @@ function Licenses({ form, update, services }: StepProps & { services: Service[] 
                     aria-checked={on}
                     onClick={() =>
                       update((f) => ({
-                        serviceSelections: patchSelection(f.serviceSelections ?? [], sel.serviceId, { license: { key: l.key, pct: l.pct } }),
+                        serviceSelections: patchSelection(f.serviceSelections ?? [], sel.serviceId, { license: { key: l.key, pct: l.pct, ...(l.fee !== undefined ? { fee: l.fee } : {}) } }),
                       }))
                     }
                     className={`flex min-h-14 flex-col gap-1 rounded-2xl border-2 px-3 py-2.5 text-left transition-colors ${
@@ -262,7 +262,7 @@ function Licenses({ form, update, services }: StepProps & { services: Service[] 
                   >
                     <span className="text-sm font-semibold">{LICENSE_LABEL[l.key]}</span>
                     <span className="text-xs text-ink-soft flex-1">{t(LICENSE_DESC[l.key])}</span>
-                    <span className="text-xs font-semibold text-deep-purple">{pct ? `+${pct}%` : t('commissions.license.included')}</span>
+                    <span className="text-xs font-semibold text-deep-purple">{extra ?? t('commissions.license.included')}</span>
                   </button>
                 )
               })}

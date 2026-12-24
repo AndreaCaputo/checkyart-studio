@@ -64,7 +64,7 @@ describe('2.5 → 3.0 on an existing device', () => {
 
     const db = new CheckyartDB(name)
     await db.open()
-    expect(db.verno).toBe(5)
+    expect(db.verno).toBe(6)
     for (const [t, r] of Object.entries(rows)) expect(await db.table(t).toArray(), t).toEqual(r)
     const blob = (await db.files.get('f1'))!.blob
     expect([...new Uint8Array(await blob.arrayBuffer())]).toEqual([7, 8, 9])

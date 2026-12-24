@@ -232,6 +232,9 @@ export type NewServiceData = Pick<Service, 'name' | 'categoryId' | 'assetType' |
       | 'coverFileId'
       | 'status'
       | 'slots'
+      | 'slotMode'
+      | 'timer'
+      | 'kind'
       | 'whenFull'
       | 'deliveryTime'
       | 'revisionsIncluded'
@@ -281,10 +284,11 @@ export const servicesRepo = {
     }
     return db.services.update(id, touch(patch))
   },
-  setStatus: (id: UUID, status: Service['status']) => db.services.update(id, touch({ status })),
+  /** A status picked by hand replaces the timer, which would otherwise override it. */
+  setStatus: (id: UUID, status: Service['status']) => db.services.update(id, touch({ status, timer: undefined })),
   /** Kept for v1 callers: archive ↔ open. */
   setArchived: (id: UUID, archived: boolean) =>
-    db.services.update(id, touch({ status: archived ? 'archived' : 'open' } as const)),
+    db.services.update(id, touch({ status: archived ? ('archived' as const) : ('open' as const), timer: undefined })),
   get: (id: UUID) => db.services.get(id),
   /** Persist the artist's order inside one category. */
   async reorder(orderedIds: UUID[]) {
@@ -309,7 +313,9 @@ export const servicesRepo = {
       price: s.price,
       catalogItemIds: [...s.catalogItemIds],
       coverFileId: s.coverFileId,
+      kind: s.kind,
       slots: s.slots,
+      slotMode: s.slotMode, // the timer is not copied: its dates belong to the original
       whenFull: s.whenFull,
       deliveryTime: s.deliveryTime,
       revisionsIncluded: s.revisionsIncluded,

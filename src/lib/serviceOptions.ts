@@ -7,6 +7,7 @@ import {
   LICENSE_KEYS,
   type AddonGroup,
   type AddonOption,
+  type CategoryKind,
   type ChosenAddon,
   type ChosenCustomization,
   type ChosenPackage,
@@ -17,6 +18,7 @@ import {
   type PackageFile,
   type PricingRules,
   type Service,
+  type ServiceCategory,
   type ServiceLicense,
   type ServicePackage,
   type ServiceSelection,
@@ -45,6 +47,14 @@ export function licensesOf(s: Pick<Service, 'licenses'> | undefined, rules?: Rul
     return k === 'personal' ? { ...own, enabled: true } : own
   })
 }
+
+/** Extra cost of a license, "+50%" or "+€30.00" (formatted by the caller); undefined = included. */
+export const licenseExtra = (l: { pct: number; fee?: number }, euro: (n: number) => string): string | undefined =>
+  l.fee !== undefined ? (l.fee > 0 ? `+${euro(l.fee)}` : undefined) : l.pct > 0 ? `+${l.pct}%` : undefined
+
+/** YCH or Custom: the service's own choice, else its folder's. */
+export const serviceKind = (s: Pick<Service, 'kind'>, category: Pick<ServiceCategory, 'kind'> | undefined): CategoryKind =>
+  s.kind ?? category?.kind ?? 'custom'
 
 /* ---------------- Which options concern an asset ---------------- */
 
@@ -88,25 +98,35 @@ export function remapOptionAssets<T extends Options>(o: T, map: (id: UUID) => UU
 
 /* ---------------- Choices (snapshots) ---------------- */
 
-export const chooseAddon = (g: AddonGroup, o: AddonOption, qty = 1): ChosenAddon => ({
+/** Euros of an add-on; `base` = price of the asset (or of one asset, for service-wide add-ons). */
+export const addonPrice = (o: Pick<AddonOption, 'price' | 'pct'>, base: number): number =>
+  o.pct !== undefined ? Math.round(base * o.pct) / 100 : o.price
+
+export const chooseAddon = (g: AddonGroup, o: AddonOption, base = 0, qty = 1): ChosenAddon => ({
   groupId: g.id,
   optionId: o.id,
   name: o.name,
-  price: o.price,
+  price: addonPrice(o, base),
   qty,
 })
 
 /** Toggle an option, honouring the group's single/multiple choice. */
-export function toggleAddon(list: ChosenAddon[] | undefined, g: AddonGroup, o: AddonOption): ChosenAddon[] {
+export function toggleAddon(list: ChosenAddon[] | undefined, g: AddonGroup, o: AddonOption, base = 0): ChosenAddon[] {
   const cur = list ?? []
   if (cur.some((a) => a.optionId === o.id)) return cur.filter((a) => a.optionId !== o.id)
-  return [...(g.choice === 'single' ? cur.filter((a) => a.groupId !== g.id) : cur), chooseAddon(g, o)]
+  return [...(g.choice === 'single' ? cur.filter((a) => a.groupId !== g.id) : cur), chooseAddon(g, o, base)]
 }
 
 export const setAddonQty = (list: ChosenAddon[] | undefined, optionId: UUID, qty: number): ChosenAddon[] =>
   (list ?? []).flatMap((a) => (a.optionId !== optionId ? [a] : qty > 0 ? [{ ...a, qty }] : []))
 
-/** Write one customization; an empty value with no colors removes it. */
+/** Pick or drop a customization. Picked without details yet, it stays in the order by name. */
+export const toggleCustomization = (list: ChosenCustomization[] | undefined, c: Customizable): ChosenCustomization[] =>
+  (list ?? []).some((x) => x.customizableId === c.id)
+    ? (list ?? []).filter((x) => x.customizableId !== c.id)
+    : [...(list ?? []), { customizableId: c.id, name: c.name, value: '', colors: [] }]
+
+/** Write one customization, adding it when it was not picked yet. */
 export function setCustomization(
   list: ChosenCustomization[] | undefined,
   c: Customizable,
@@ -116,7 +136,6 @@ export function setCustomization(
   const old = cur.find((x) => x.customizableId === c.id)
   const next: ChosenCustomization = { customizableId: c.id, name: c.name, value: old?.value ?? '', colors: old?.colors ?? [], ...patch }
   if (c.maxColors !== undefined) next.colors = next.colors.slice(0, c.maxColors)
-  if (!next.value.trim() && !next.colors.length) return cur.filter((x) => x.customizableId !== c.id)
   return old ? cur.map((x) => (x === old ? next : x)) : [...cur, next]
 }
 
@@ -169,7 +188,10 @@ export function selectionsFromLegacy(o: Pick<Order, 'items' | 'commercial' | 'pr
 
 /* ---------------- Reading the choices back ---------------- */
 
-export const customizationText = (c: ChosenCustomization) => `${c.name}: ${[c.value.trim(), c.colors.join(' ')].filter(Boolean).join(' ')}`
+export const customizationText = (c: ChosenCustomization) => {
+  const details = [c.value.trim(), c.colors.join(' ')].filter(Boolean).join(' ')
+  return details ? `${c.name}: ${details}` : c.name
+}
 export const addonText = (a: ChosenAddon) => (a.qty > 1 ? `${a.name} ×${a.qty}` : a.name)
 
 /** Everything chosen for one asset, as a short line ("Hat change · Watermelon color: #FF0000"). */

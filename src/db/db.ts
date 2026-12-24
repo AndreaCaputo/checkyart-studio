@@ -85,6 +85,8 @@ export class CheckyartDB extends Dexie {
     this.version(4).stores({})
     // v5 (app 3.1): payments, phases, revisions. Additive as well.
     this.version(5).stores({})
+    // v6 (app 3.2): slot rules, timers, fixed license fees, percentage add-ons. Additive as well.
+    this.version(6).stores({})
     // Fresh installs skip upgrades: seed the default categories here.
     this.on('populate', (tx) => {
       tx.table('categories').bulkAdd(seedCategories(new Date().toISOString()))

@@ -1,39 +1,85 @@
-import { useRef, useState } from 'react'
-import { Download, FileArchive, Plus, Upload, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { Download, FileArchive, FolderSearch, Plus, Upload, X } from 'lucide-react'
 import { useT } from '@/i18n'
+import { db } from '@/db/db'
 import { uuid } from '@/db/records'
+import type { CatalogItem, Service } from '@/db/types'
+import { formatEUR } from '@/lib/pricing'
 import { downloadBlob } from '@/lib/download'
 import { buildPackageZip, packageZipName } from '@/lib/packageZip'
 import { Button } from '@/ui/Button'
 import { Checkbox, Input } from '@/ui/Field'
 import { Tag, Thumb } from '@/ui/misc'
 import { useToast } from '@/ui/Toast'
-import { AmountInput, EmptyHint, IconButton, RowActions, StepIntro } from './optionParts'
+import { DoneButton, useOpenCard } from '@/ui/useOpenCard'
+import { CatalogBrowser } from './LinkedDesigns'
+import { AmountInput, EmptyHint, IconButton, RowActions, StepIntro, SummaryButton } from './optionParts'
 import { BlobThumb } from './PendingAssets'
 import type { PackageFileInput, PackageInput } from './serviceSave'
 
+interface CatalogSource {
+  items: CatalogItem[]
+  member: Map<string, Service[]>
+  services: Service[]
+}
+
+export const packageIncomplete = (p: PackageInput) => !p.name.trim() || !(Number.isFinite(p.price) && p.price >= 0)
+
 /** Deliverables: groups of ready files, attached to a commission in one tap. */
-export function PackagesStep({ list, onChange }: { list: PackageInput[]; onChange: (update: (p: PackageInput[]) => PackageInput[]) => void }) {
-  const { t } = useT()
+export function PackagesStep({
+  list,
+  onChange,
+  catalog,
+  attempt,
+}: {
+  list: PackageInput[]
+  onChange: (update: (p: PackageInput[]) => PackageInput[]) => void
+  catalog: CatalogSource
+  attempt: number
+}) {
+  const { t, tp } = useT()
+  const { open, toggle, setOpen, cardRef } = useOpenCard()
+  useEffect(() => {
+    const bad = attempt ? list.find(packageIncomplete) : undefined
+    if (bad) setOpen(bad.id)
+  }, [attempt]) // eslint-disable-line react-hooks/exhaustive-deps
+  const duplicate = (p: PackageInput) => onChange((cur) => [...cur, { ...p, id: uuid(), files: p.files.map((f) => ({ ...f, id: uuid() })) }])
+  const remove = (p: PackageInput) => onChange((cur) => cur.filter((x) => x.id !== p.id))
+  const add = () => {
+    const id = uuid()
+    onChange((cur) => [...cur, { id, name: '', description: '', price: 0, included: true, files: [] }])
+    toggle(id)
+  }
   const patch = (id: string, p: Partial<PackageInput>) => onChange((cur) => cur.map((x) => (x.id === id ? { ...x, ...p } : x)))
   return (
     <div className="grid gap-4">
       <StepIntro title="Deliverables">{t('catalog.svc.packagesIntro')}</StepIntro>
       {!list.length && <EmptyHint>{t('catalog.svc.packagesEmpty')}</EmptyHint>}
-      {list.map((p) => (
-        <PackageCard
-          key={p.id}
-          p={p}
-          onPatch={(x) => patch(p.id, x)}
-          onDuplicate={() => onChange((cur) => [...cur, { ...p, id: uuid(), files: p.files.map((f) => ({ ...f, id: uuid() })) }])}
-          onDelete={() => onChange((cur) => cur.filter((x) => x.id !== p.id))}
-        />
-      ))}
+      {list.map((p) =>
+        open === p.id ? (
+          <div key={p.id} ref={cardRef(p.id)}>
+            <PackageCard p={p} catalog={catalog} onPatch={(x) => patch(p.id, x)} onDuplicate={() => duplicate(p)} onDelete={() => remove(p)} onDone={() => toggle(null)} />
+          </div>
+        ) : (
+          <div key={p.id} className="flex items-center gap-1 rounded-2xl border border-line pr-1">
+            <SummaryButton onClick={() => toggle(p.id)} label={t('catalog.svc.editAria', { name: p.name || t('catalog.svc.unnamed') })}>
+              <span className="min-w-0 flex-1">
+                <span className="block text-sm font-semibold">{p.name.trim() || t('catalog.svc.unnamed')}</span>
+                <span className="block text-xs text-ink-soft">
+                  {[p.description, tp('catalog.svc.files', p.files.length), p.included && t('catalog.svc.included')].filter(Boolean).join(' · ')}
+                </span>
+              </span>
+              {packageIncomplete(p) ? <Tag tone="rose">{t('catalog.svc.incomplete')}</Tag> : <Tag tone={p.price === 0 ? 'mint' : 'peach'}>{p.price === 0 ? t('catalog.svc.free') : `+${formatEUR(p.price)}`}</Tag>}
+            </SummaryButton>
+            <RowActions name={p.name} onDuplicate={() => duplicate(p)} onDelete={() => remove(p)} />
+          </div>
+        ),
+      )}
       <Button
         variant={list.length ? 'secondary' : 'primary'}
         className="justify-self-start"
         icon={<Plus className="size-4" />}
-        onClick={() => onChange((cur) => [...cur, { id: uuid(), name: '', description: '', price: 0, included: true, files: [] }])}
+        onClick={add}
       >
         {t('catalog.svc.addPackage')}
       </Button>
@@ -41,11 +87,42 @@ export function PackagesStep({ list, onChange }: { list: PackageInput[]; onChang
   )
 }
 
-function PackageCard({ p, onPatch, onDuplicate, onDelete }: { p: PackageInput; onPatch: (x: Partial<PackageInput>) => void; onDuplicate: () => void; onDelete: () => void }) {
+function PackageCard({
+  p,
+  catalog,
+  onPatch,
+  onDuplicate,
+  onDelete,
+  onDone,
+}: {
+  p: PackageInput
+  catalog: CatalogSource
+  onPatch: (x: Partial<PackageInput>) => void
+  onDuplicate: () => void
+  onDelete: () => void
+  onDone: () => void
+}) {
   const { t, tp } = useT()
   const toast = useToast()
   const input = useRef<HTMLInputElement>(null)
   const [over, setOver] = useState(false)
+  const [browse, setBrowse] = useState(false)
+  // Only designs with a picture can be handed over. The file is shared with the catalog, not copied.
+  const withImage = useMemo(() => catalog.items.filter((i) => i.imageFileId), [catalog.items])
+  const linkedIds = useMemo(
+    () => new Set(withImage.filter((i) => p.files.some((f) => f.fileId === i.imageFileId)).map((i) => i.id)),
+    [withImage, p.files],
+  )
+  const toggleAsset = async (id: string) => {
+    const item = withImage.find((i) => i.id === id)
+    if (!item) return
+    if (linkedIds.has(id)) return onPatch({ files: p.files.filter((f) => f.fileId !== item.imageFileId) })
+    const stored = await db.files.get(item.imageFileId!)
+    if (!stored) return toast(t('catalog.svc.missingFiles', { files: item.name }), 'error')
+    const ext = /\.\w+$/.exec(stored.name)?.[0] ?? `.${stored.mime.split('/')[1]?.replace('jpeg', 'jpg').replace('svg+xml', 'svg') || 'png'}`
+    const name = `${item.code} ${item.name}`.replace(/[\\/:*?"<>|]/g, '-') + ext
+    onPatch({ files: [...p.files, { id: uuid(), name, fileId: stored.id }] })
+  }
   const add = (files: File[]) => files.length && onPatch({ files: [...p.files, ...files.map((file) => ({ id: uuid(), name: file.name, file }))] })
   const download = async () => {
     try {
@@ -72,7 +149,7 @@ function PackageCard({ p, onPatch, onDuplicate, onDelete }: { p: PackageInput; o
       }}
     >
       <div className="flex flex-wrap items-center gap-2">
-        <Input value={p.name} onChange={(e) => onPatch({ name: e.target.value })} placeholder={t('catalog.svc.packageName')} aria-label={t('catalog.svc.packageName')} className="!w-auto min-w-40 flex-1 font-semibold" />
+        <Input autoFocus value={p.name} onChange={(e) => onPatch({ name: e.target.value })} placeholder={t('catalog.svc.packageName')} aria-label={t('catalog.svc.packageName')} className="!w-auto min-w-40 flex-1 font-semibold" />
         <AmountInput value={p.price} onChange={(price) => onPatch({ price })} suffix="€" label={t('catalog.svc.price')} className="w-28" />
         <Tag tone={p.price === 0 ? 'mint' : 'peach'}>{p.price === 0 ? t('catalog.svc.free') : t('catalog.svc.paid')}</Tag>
         <RowActions name={p.name} onDuplicate={onDuplicate} onDelete={onDelete} />
@@ -90,6 +167,9 @@ function PackageCard({ p, onPatch, onDuplicate, onDelete }: { p: PackageInput; o
         <Button variant="secondary" icon={<Upload className="size-4" />} onClick={() => input.current?.click()}>
           {t('catalog.svc.addFiles')}
         </Button>
+        <Button variant={browse ? 'primary' : 'secondary'} icon={<FolderSearch className="size-4" />} onClick={() => setBrowse((v) => !v)}>
+          {t('catalog.editor.browse')}
+        </Button>
         <Button variant="ghost" icon={<Download className="size-4" />} disabled={!p.files.length} onClick={() => void download()}>
           {t('catalog.svc.downloadZip')}
         </Button>
@@ -105,7 +185,10 @@ function PackageCard({ p, onPatch, onDuplicate, onDelete }: { p: PackageInput; o
             e.target.value = ''
           }}
         />
+        <span className="flex-1" />
+        <DoneButton onClick={onDone} />
       </div>
+      {browse && <CatalogBrowser {...catalog} items={withImage} linkedIds={linkedIds} onToggle={(id) => void toggleAsset(id)} />}
     </section>
   )
 }

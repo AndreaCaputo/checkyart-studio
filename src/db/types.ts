@@ -4,7 +4,7 @@
  * Binaries live only in `files` and are referenced by id.
  */
 
-export const SCHEMA_VERSION = 5
+export const SCHEMA_VERSION = 6
 
 export type ISODate = string
 export type UUID = string
@@ -139,6 +139,8 @@ export interface AddonOption {
   name: string
   subtitle: string
   price: number
+  /** Price as a percentage of the asset price (3.2); when set, `price` is ignored. */
+  pct?: number
   assetIds: UUID[]
 }
 
@@ -190,6 +192,24 @@ export interface ServiceLicense {
   enabled: boolean
   /** Surcharge on this service's subtotal; 100 = +100%. */
   pct: number
+  /** Fixed surcharge in euros, once per service (3.2); when set, `pct` is 0. */
+  fee?: number
+}
+
+/** What makes a commission take a slot: its request, accepting it, or its first payment. */
+export type SlotMode = 'request' | 'proposal' | 'paid'
+export const SLOT_MODES: SlotMode[] = ['request', 'proposal', 'paid']
+
+/**
+ * Automatic opening and closing (3.2). Times are local ("YYYY-MM-DDTHH:mm") in `tz`, like
+ * `Deadline`. The resulting status is derived, never stored: see lib/queue.
+ */
+export interface ServiceTimer {
+  tz: string
+  start?: string
+  startStatus: 'open' | 'waitlist'
+  end?: string
+  endStatus: 'waitlist' | 'closed'
 }
 
 /** A sellable service / collection, e.g. "Summer YCH", grouping assets. */
@@ -209,6 +229,11 @@ export interface Service extends BaseRecord {
   sortOrder: number
   /** Max concurrent commissions; undefined = unlimited. */
   slots?: number
+  /** Missing = 'proposal', the only behaviour before 3.2. */
+  slotMode?: SlotMode
+  timer?: ServiceTimer
+  /** YCH or Custom, only when it differs from its folder (3.2): see `serviceKind`. */
+  kind?: CategoryKind
   /** What an open service shows by itself while all slots are taken (default: waitlist). */
   whenFull?: 'waitlist' | 'closed'
   deliveryTime?: DeliveryTime
@@ -299,7 +324,7 @@ export interface ChosenPackage {
 export interface ServiceSelection {
   /** Absent for lines without a service. */
   serviceId?: UUID
-  license: { key: LicenseKey; pct: number }
+  license: { key: LicenseKey; pct: number; fee?: number }
   discounts: QuantityDiscount[]
   addons: ChosenAddon[]
   packages: ChosenPackage[]

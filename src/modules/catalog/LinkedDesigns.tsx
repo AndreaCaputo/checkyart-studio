@@ -217,7 +217,8 @@ export function LinkedDesigns({
   )
 }
 
-function CatalogBrowser({
+/** Searchable grid of the catalog; a tap adds or removes a design. */
+export function CatalogBrowser({
   items,
   member,
   services,
