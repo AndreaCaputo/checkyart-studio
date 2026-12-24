@@ -178,4 +178,4 @@ export function ServiceSettings({
 }
 
 const selectClass =
-  'h-11 w-full min-w-0 rounded-xl border border-line bg-surface px-3 text-sm text-ink outline-none focus:border-deep-purple focus:ring-2 focus:ring-lavender'
+  'h-11 w-full min-w-0 rounded-xl border border-line bg-surface px-2 text-sm text-ink outline-none focus:border-deep-purple focus:ring-2 focus:ring-lavender'

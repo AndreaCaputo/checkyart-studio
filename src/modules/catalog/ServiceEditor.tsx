@@ -306,7 +306,7 @@ export function ServiceEditor() {
           slotMode,
           timer: timerOn,
           kind: kind === folderKind ? undefined : kind,
-          status,
+          status: foldTimer({ status, timer: timerOn }).status,
           whenFull,
           deliveryTime: delivery || undefined,
           revisionsIncluded: revisions.trim() ? Number(revisions) : undefined,

@@ -11,6 +11,9 @@ const HINT: Record<LicenseKey, string> = {
   merch: 'catalog.svc.licMerch',
 }
 
+const SWITCH =
+  'relative shrink-0 cursor-pointer appearance-none rounded-full bg-soft-purple/50 transition-colors before:absolute before:left-0.5 before:top-0.5 before:size-5 before:rounded-full before:bg-surface before:shadow-sm before:transition-transform checked:bg-deep-purple checked:before:translate-x-5 disabled:cursor-default disabled:opacity-50 h-6 w-11'
+
 const costOf = (l: ServiceLicense) => l.fee ?? l.pct
 export const licenseInvalid = (l: ServiceLicense) => l.enabled && !(Number.isFinite(costOf(l)) && costOf(l) >= 0)
 
@@ -33,7 +36,7 @@ export function LicensesStep({ list, onChange }: { list: ServiceLicense[]; onCha
                 <input
                   type="checkbox"
                   role="switch"
-                  className="mt-0.5 size-6 shrink-0 accent-deep-purple"
+                  className={SWITCH}
                   checked={l.enabled}
                   disabled={l.key === 'personal'}
                   onChange={(e) => patch(l.key, { enabled: e.target.checked })}
@@ -48,12 +51,12 @@ export function LicensesStep({ list, onChange }: { list: ServiceLicense[]; onCha
                 </span>
               </label>
               {l.key !== 'personal' && l.enabled && (
-                <div className="flex min-h-11 flex-wrap items-center gap-2 pl-9 text-sm">
+                <div className="flex min-h-11 flex-wrap items-center gap-2 pl-14 text-sm">
                   <label className="flex cursor-pointer items-center gap-2 font-medium">
                     <input
                       type="checkbox"
                       role="switch"
-                      className="size-5 accent-deep-purple"
+                      className={SWITCH}
                       aria-label={`${t('catalog.svc.extraCost')} ${LICENSE_LABEL[l.key]}`}
                       checked={hasCost}
                       onChange={(e) => {

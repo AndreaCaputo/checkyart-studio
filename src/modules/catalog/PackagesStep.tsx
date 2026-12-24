@@ -17,6 +17,8 @@ import { AmountInput, EmptyHint, IconButton, RowActions, StepIntro, SummaryButto
 import { BlobThumb } from './PendingAssets'
 import type { PackageFileInput, PackageInput } from './serviceSave'
 
+type PackagePatch = Partial<PackageInput> | ((p: PackageInput) => Partial<PackageInput>)
+
 interface CatalogSource {
   items: CatalogItem[]
   member: Map<string, Service[]>
@@ -50,7 +52,7 @@ export function PackagesStep({
     onChange((cur) => [...cur, { id, name: '', description: '', price: 0, included: true, files: [] }])
     toggle(id)
   }
-  const patch = (id: string, p: Partial<PackageInput>) => onChange((cur) => cur.map((x) => (x.id === id ? { ...x, ...p } : x)))
+  const patch = (id: string, p: PackagePatch) => onChange((cur) => cur.map((x) => (x.id === id ? { ...x, ...(typeof p === 'function' ? p(x) : p) } : x)))
   return (
     <div className="grid gap-4">
       <StepIntro title="Deliverables">{t('catalog.svc.packagesIntro')}</StepIntro>
@@ -97,7 +99,7 @@ function PackageCard({
 }: {
   p: PackageInput
   catalog: CatalogSource
-  onPatch: (x: Partial<PackageInput>) => void
+  onPatch: (x: PackagePatch) => void
   onDuplicate: () => void
   onDelete: () => void
   onDone: () => void
@@ -116,12 +118,13 @@ function PackageCard({
   const toggleAsset = async (id: string) => {
     const item = withImage.find((i) => i.id === id)
     if (!item) return
-    if (linkedIds.has(id)) return onPatch({ files: p.files.filter((f) => f.fileId !== item.imageFileId) })
+    if (linkedIds.has(id)) return onPatch((cur) => ({ files: cur.files.filter((f) => f.fileId !== item.imageFileId) }))
     const stored = await db.files.get(item.imageFileId!)
     if (!stored) return toast(t('catalog.svc.missingFiles', { files: item.name }), 'error')
     const ext = /\.\w+$/.exec(stored.name)?.[0] ?? `.${stored.mime.split('/')[1]?.replace('jpeg', 'jpg').replace('svg+xml', 'svg') || 'png'}`
     const name = `${item.code} ${item.name}`.replace(/[\\/:*?"<>|]/g, '-') + ext
-    onPatch({ files: [...p.files, { id: uuid(), name, fileId: stored.id }] })
+    // Two quick taps: each one adds to the latest list, never to the one it was drawn with.
+    onPatch((cur) => (cur.files.some((f) => f.fileId === stored.id) ? {} : { files: [...cur.files, { id: uuid(), name, fileId: stored.id }] }))
   }
   const add = (files: File[]) => files.length && onPatch({ files: [...p.files, ...files.map((file) => ({ id: uuid(), name: file.name, file }))] })
   const download = async () => {

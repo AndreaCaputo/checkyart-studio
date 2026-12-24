@@ -71,7 +71,7 @@ type Timed = Pick<Service, 'status' | 'timer'>
 
 /**
  * Status and timer once the moments already passed are applied. Draft and archived services
- * ignore the timer. Saving this result changes nothing the artist sees.
+ * ignore the timer; an open one still waiting for its start is closed. Saving this result changes nothing the artist sees.
  */
 export function foldTimer(s: Timed, now: Date = new Date()): { status: ServiceStatus; timer?: ServiceTimer } {
   const { status, timer } = s
@@ -79,12 +79,12 @@ export function foldTimer(s: Timed, now: Date = new Date()): { status: ServiceSt
   const at = localTimeIn(timer.tz, now)
   if (timer.end && at >= timer.end) return { status: timer.endStatus }
   if (timer.start && at >= timer.start) return { status: timer.startStatus, timer: timer.end ? { ...timer, start: undefined } : undefined }
-  return { status, timer }
+  return { status: status === 'open' && timer.start ? 'closed' : status, timer }
 }
 
 /**
  * Status to show. Derived, never stored:
- * - a timer opens and closes the service at its times (an "open" service waits closed for its start);
+ * - a timer opens and closes the service at its times;
  * - an open service whose slots are all taken becomes Waitlist (or Closed) by itself, and
  *   reopens as soon as a commission is completed.
  */
@@ -93,8 +93,7 @@ export function effectiveStatus(
   q: Pick<ServiceQueue, 'full'> | undefined,
   now: Date = new Date(),
 ): { status: ServiceStatus; auto: boolean; reason?: 'slots' | 'timer' } {
-  const f = foldTimer(s, now)
-  const status = f.status === 'open' && f.timer?.start ? 'closed' : f.status
+  const { status } = foldTimer(s, now)
   if (status === 'open' && q?.full) return { status: s.whenFull ?? 'waitlist', auto: true, reason: 'slots' }
   return status !== s.status ? { status, auto: true, reason: 'timer' } : { status, auto: false }
 }
