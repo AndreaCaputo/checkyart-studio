@@ -8,6 +8,7 @@ import { db } from './db'
 import { getCodePrefixes, nextAssetCode, nextCode, validatePrefix, PREFIX_RE } from './codes'
 import { newRecord, nowISO, touch, uuid } from './records'
 import { deleteFiles } from './files'
+import { localTimeIn } from '@/lib/queue'
 import { paymentsOnStatus } from '@/lib/payments'
 import {
   DEFAULT_CODE_PREFIXES,
@@ -257,6 +258,12 @@ async function freePrefix(base: string): Promise<string> {
   throw new Error(t('data.repos.noFreePrefix'))
 }
 
+export const keepsTimer = (s: Pick<Service, 'status' | 'timer'>, next: Service['status'], now = new Date()): boolean => {
+  if (s.status !== 'draft' || next === 'archived' || !s.timer) return false
+  const at = localTimeIn(s.timer.tz, now)
+  return [s.timer.start, s.timer.end].every((x) => !x || x > at)
+}
+
 export const servicesRepo = {
   async create(data: NewServiceData) {
     const err = await validatePrefix(data.prefix)
@@ -284,8 +291,16 @@ export const servicesRepo = {
     }
     return db.services.update(id, touch(patch))
   },
-  /** A status picked by hand replaces the timer, which would otherwise override it. */
-  setStatus: (id: UUID, status: Service['status']) => db.services.update(id, touch({ status, timer: undefined })),
+  /**
+   * A status picked by hand replaces the timer, which would otherwise override it. A draft
+   * being published keeps a timer that is still entirely ahead: that is what it was waiting for.
+   */
+  async setStatus(id: UUID, status: Service['status']) {
+    await db.transaction('rw', db.services, async () => {
+      const s = await db.services.get(id)
+      if (s) await db.services.update(id, touch({ status, timer: keepsTimer(s, status) ? s.timer : undefined }))
+    })
+  },
   /** Kept for v1 callers: archive ↔ open. */
   setArchived: (id: UUID, archived: boolean) =>
     db.services.update(id, touch({ status: archived ? ('archived' as const) : ('open' as const), timer: undefined })),

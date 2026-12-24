@@ -97,3 +97,6 @@ export function effectiveStatus(
   if (status === 'open' && q?.full) return { status: s.whenFull ?? 'waitlist', auto: true, reason: 'slots' }
   return status !== s.status ? { status, auto: true, reason: 'timer' } : { status, auto: false }
 }
+
+/** Status where slots are not known or not relevant (pickers, filters): timer included. */
+export const timedStatus = (s: Timed, now?: Date): ServiceStatus => effectiveStatus(s, undefined, now).status

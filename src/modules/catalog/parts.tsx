@@ -2,6 +2,7 @@ import { useEffect, useMemo, useRef, useState, type ComponentProps, type ReactNo
 import { Check, MoreHorizontal, X } from 'lucide-react'
 import { useT } from '@/i18n'
 import { SERVICE_STATUS_LABEL, type Service, type ServiceCategory, type ServiceStatus } from '@/db/types'
+import { timedStatus } from '@/lib/queue'
 import { inputClass } from '@/ui/Field'
 import { Thumb } from '@/ui/misc'
 
@@ -289,7 +290,7 @@ export function ServicePicker({
                 <span className="flex-1">{s.name}</span>
                 <span className="text-xs text-ink-soft">
                   {catName.get(s.categoryId) ?? '—'} · {s.prefix}
-                  {s.status !== 'open' && ` · ${SERVICE_STATUS_LABEL[s.status]}`}
+                  {timedStatus(s) !== 'open' && ` · ${SERVICE_STATUS_LABEL[timedStatus(s)]}`}
                 </span>
               </li>
             )

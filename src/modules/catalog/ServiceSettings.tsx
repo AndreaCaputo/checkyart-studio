@@ -77,7 +77,7 @@ export function ServiceSettings({
   const auto = effectiveStatus(v, queue, now)
   const setTimer = (p: Partial<ServiceTimer>) => onChange({ timer: { ...v.timer!, ...p } })
   return (
-    <aside aria-label={t('catalog.svc.settings')} className="grid gap-3 rounded-3xl border border-soft-purple/50 bg-lavender-light/60 p-4 @2xl:sticky @2xl:top-4 @4xl:p-5">
+    <aside aria-label={t('catalog.svc.settings')} className="grid gap-3 rounded-3xl border border-soft-purple/50 bg-lavender-light/60 p-4 @2xl:sticky @2xl:top-20 @2xl:max-h-[calc(100dvh-12rem)] @2xl:overflow-y-auto @4xl:p-5">
       <BoxSelect label="Folder" value={v.categoryId} onChange={(e) => onChange({ categoryId: e.target.value })}>
         {categories.map((c) => (
           <option key={c.id} value={c.id}>

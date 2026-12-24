@@ -6,7 +6,7 @@ import { effectiveStatus, foldTimer, localTimeIn, queueByService } from '@/lib/q
 import { addonPrice, chooseAddon, itemChoicesText, licenseExtra, serviceKind, setCustomization, toggleCustomization } from '@/lib/serviceOptions'
 import { exportBackup, parseBackupFile, restoreBackup } from './backup'
 import { db } from './db'
-import { clientsRepo, emptyOrderData, ordersRepo, servicesRepo } from './repos'
+import { clientsRepo, emptyOrderData, keepsTimer, ordersRepo, servicesRepo } from './repos'
 import { DEFAULT_PRICING_RULES, type AddonGroup, type AddonOption, type Order, type OrderItem, type Service, type ServiceTimer, type SlotMode } from './types'
 
 beforeEach(async () => {
@@ -66,6 +66,12 @@ describe('timer', () => {
     const copy = await servicesRepo.duplicate(x.id)
     expect(copy).toMatchObject({ slotMode: 'paid', kind: 'custom' })
     expect(copy.timer).toBeUndefined()
+    await servicesRepo.setStatus(x.id, 'draft')
+    await servicesRepo.update(x.id, { timer })
+    expect(keepsTimer({ status: 'draft', timer }, 'open', before)).toBe(true) // publishing a draft
+    expect(keepsTimer({ status: 'draft', timer }, 'open', during)).toBe(false)
+    expect(keepsTimer({ status: 'draft', timer }, 'archived', before)).toBe(false)
+    await servicesRepo.update(x.id, { status: 'waitlist' })
     await servicesRepo.setStatus(x.id, 'closed')
     expect((await servicesRepo.get(x.id))!.timer).toBeUndefined()
   })

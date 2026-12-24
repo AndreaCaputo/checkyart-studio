@@ -5,6 +5,7 @@ import { Images, Pencil, Plus, Upload } from 'lucide-react'
 import { useT } from '@/i18n'
 import { db } from '@/db/db'
 import { ASSET_TYPE_LABEL, ASSET_TYPES, SERVICE_STATUS_LABEL, type AssetType, type CatalogItem, type Service, type ServiceCategory } from '@/db/types'
+import { timedStatus } from '@/lib/queue'
 import { Button } from '@/ui/Button'
 import { SearchInput, Select } from '@/ui/Field'
 import { EmptyState, Tabs, Tag, Thumb } from '@/ui/misc'
@@ -138,7 +139,7 @@ export function CatalogPage() {
           {sortedServices.map((s) => (
             <option key={s.id} value={s.id}>
               {s.name}
-              {s.status !== 'open' ? ` (${SERVICE_STATUS_LABEL[s.status]})` : ''}
+              {timedStatus(s) !== 'open' ? ` (${SERVICE_STATUS_LABEL[timedStatus(s)]})` : ''}
             </option>
           ))}
         </Select>
@@ -184,7 +185,7 @@ export function CatalogPage() {
                     <div className="flex-1 min-w-48">
                       <p className="font-display text-xl font-semibold leading-tight">{s.name}</p>
                       <p className="mt-0.5 flex flex-wrap items-center gap-2 text-xs text-ink-soft">
-                        <span className={`rounded-full px-2 py-0.5 font-semibold ${STATUS_TONE[s.status]}`}>{SERVICE_STATUS_LABEL[s.status]}</span>
+                        <span className={`rounded-full px-2 py-0.5 font-semibold ${STATUS_TONE[timedStatus(s)]}`}>{SERVICE_STATUS_LABEL[timedStatus(s)]}</span>
                         <span className="font-bold text-deep-purple tracking-wider">{s.prefix}</span>
                         <span>
                           {list.length !== s.catalogItemIds.length

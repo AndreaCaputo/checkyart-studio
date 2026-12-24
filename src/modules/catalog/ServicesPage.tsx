@@ -5,7 +5,7 @@ import { Archive, ArchiveRestore, Copy, FolderInput, Layers, Plus, Settings2, Tr
 import { useT } from '@/i18n'
 import { db } from '@/db/db'
 import { validatePrefix } from '@/db/codes'
-import { servicesRepo } from '@/db/repos'
+import { keepsTimer, servicesRepo } from '@/db/repos'
 import { ASSET_TYPE_LABEL, FINISHED_STATUSES, SERVICE_STATUS_LABEL, type CatalogItem, type Order, type Service, type ServiceCategory, type ServiceStatus, type ServiceTimer } from '@/db/types'
 import { formatLocalTime } from '@/lib/time'
 import { effectiveStatus, foldTimer, queueByService, type ServiceQueue } from '@/lib/queue'
@@ -114,7 +114,7 @@ export function ServicesPage() {
     categories: activeCats,
     categoryName: categories.find((c) => c.id === s.categoryId)?.name,
     onStatus: (st: ServiceStatus) =>
-      run(() => servicesRepo.setStatus(s.id, st), `${s.name}: ${SERVICE_STATUS_LABEL[st]}${foldTimer(s).timer ? ` · ${t('catalog.svc.timerCleared')}` : ''}`),
+      run(() => servicesRepo.setStatus(s.id, st), `${s.name}: ${SERVICE_STATUS_LABEL[st]}${foldTimer(s).timer && !keepsTimer(s, st) ? ` · ${t('catalog.svc.timerCleared')}` : ''}`),
     onDuplicate: () => run(() => servicesRepo.duplicate(s.id), t('catalog.services.duplicated', { name: s.name })),
     onMove: (c: ServiceCategory) => run(() => servicesRepo.moveToCategory(s.id, c.id), t('catalog.services.movedTo', { name: c.name })),
     onArchive: () => run(() => servicesRepo.setStatus(s.id, 'archived'), t('catalog.services.archivedToast', { name: s.name })),

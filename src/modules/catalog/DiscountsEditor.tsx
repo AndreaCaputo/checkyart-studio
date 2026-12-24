@@ -5,8 +5,11 @@ import type { QuantityDiscount } from '@/db/types'
 import { formatEUR, reachedDiscount } from '@/lib/pricing'
 import { Button } from '@/ui/Button'
 import { Input, Select } from '@/ui/Field'
+import { Tag } from '@/ui/misc'
 import { DoneButton, useOpenCard } from '@/ui/useOpenCard'
 import { AmountInput, RowActions, SummaryButton } from './optionParts'
+
+export const discountIncomplete = (d: QuantityDiscount) => d.minQty < 2 || !(Number.isFinite(d.value) && d.value >= 0) || (d.type === 'pct' && d.value > 100)
 
 /** "From N assets, −X% / −X €", with the resulting price per quantity as a check. */
 export function DiscountsEditor({ list, onChange, price }: { list: QuantityDiscount[]; onChange: (d: QuantityDiscount[]) => void; price: number | undefined }) {
@@ -37,6 +40,7 @@ export function DiscountsEditor({ list, onChange, price }: { list: QuantityDisco
               {t('catalog.svc.fromQty')} <strong>{d.minQty}</strong> {t('catalog.svc.assetsTake')}{' '}
               <strong>−{Number.isFinite(d.value) ? (d.type === 'pct' ? `${d.value}%` : formatEUR(d.value)) : '—'}</strong>
             </span>
+            {discountIncomplete(d) && <Tag tone="rose">{t('catalog.svc.incomplete')}</Tag>}
           </SummaryButton>
           <RowActions name={t('catalog.svc.discounts')} onDuplicate={() => onChange([...list, { ...d, id: uuid(), minQty: d.minQty + 1 }])} onDelete={() => onChange(list.filter((x) => x.id !== d.id))} />
         </div>

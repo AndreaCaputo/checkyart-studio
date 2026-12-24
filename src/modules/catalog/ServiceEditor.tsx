@@ -38,7 +38,7 @@ import { AddonsStep, addonIncomplete } from './AddonsStep'
 import { membership, resolveCategoryParam } from './assets'
 import { ImageField } from './CoverField'
 import { CustomizablesStep } from './CustomizablesStep'
-import { DiscountsEditor } from './DiscountsEditor'
+import { DiscountsEditor, discountIncomplete } from './DiscountsEditor'
 import { LicensesStep, licenseInvalid } from './LicensesStep'
 import { isPending, LinkedDesigns, relinkEntries, type Entry } from './LinkedDesigns'
 import { fromPrice, isPriceInput, parsePrice, parseSlots, previewCodes, sanitizePrefix, suggestPrefix } from './naming'
@@ -262,14 +262,13 @@ export function ServiceEditor() {
       const { start, end, tz } = timerOn
       const at = localTimeIn(tz)
       if (start && end && end <= start) errs.timer = t('catalog.svc.badTimerOrder')
-      else if ((start && start <= at) || (end && end <= at)) errs.timer = t('catalog.svc.badTimerPast')
+      else if (status !== 'draft' && status !== 'archived' && ((start && start <= at) || (end && end <= at))) errs.timer = t('catalog.svc.badTimerPast')
     }
     const pErr = await validatePrefix(prefix, { serviceId: id })
     if (pErr) errs.prefix = pErr
     const blocked = pendings.find((e) => pendingBlocker(e.pending))
     if (blocked) errs.linked = `${blocked.pending.name || t('catalog.editor.newAssetName')}: ${pendingBlocker(blocked.pending)}`
-    const okAmount = (n: number) => Number.isFinite(n) && n >= 0
-    if (discounts.some((d) => d.minQty < 2 || !okAmount(d.value) || (d.type === 'pct' && d.value > 100))) errs.discounts = t('catalog.svc.badDiscount')
+    if (discounts.some(discountIncomplete)) errs.discounts = t('catalog.svc.badDiscount')
     if (groups.some((g) => g.options.some(addonIncomplete))) errs.addons = t('catalog.svc.badAddon')
     if (customs.some((c) => !c.name.trim())) errs.customizables = t('catalog.svc.badCustom')
     if (packages.some(packageIncomplete)) errs.packages = t('catalog.svc.badPackage')
