@@ -6,6 +6,9 @@ import { SettingsPage } from '@/modules/settings/SettingsPage'
 import { ClientsModule } from '@/modules/clients'
 import { CatalogModule } from '@/modules/catalog'
 import { CommissionsModule } from '@/modules/commissions'
+import { PortfolioPage } from '@/modules/portfolio/PortfolioPage'
+import { ClientPreviewPage } from '@/modules/portfolio/ClientPreview'
+import { PageErrorBoundary } from './PageErrorBoundary'
 import { AnalysisPage } from '@/modules/analysis/AnalysisPage'
 import { WhatsNewPage } from './WhatsNewPage'
 import { ToolboxPage } from '@/modules/toolbox/ToolboxPage'
@@ -22,6 +25,7 @@ import { useThemeSync } from './theme'
  *   /commissions/*                 Commissions (list, /new, /:id)
  *   /clients/*                     Clients (list, /:id)
  *   /catalog/*                     Catalog + Services
+ *   /portfolio                     Portfolio (/portfolio/preview = client view, outside the studio layout)
  *   /analysis                      Analysis (business overview)
  *   /toolbox                       Toolbox hub
  *   /toolbox/template?order=ID     Template Generator (manual without ?order, ?template=ID to reopen)
@@ -39,11 +43,13 @@ export function App() {
       <UpdatePrompt />
       <HashRouter key={lang}>
         <Routes>
+          <Route path="portfolio/preview" element={<PageErrorBoundary><ClientPreviewPage /></PageErrorBoundary>} />
           <Route element={<Layout />}>
             <Route index element={<DashboardPage />} />
             <Route path="commissions/*" element={<CommissionsModule />} />
             <Route path="clients/*" element={<ClientsModule />} />
             <Route path="catalog/*" element={<CatalogModule />} />
+            <Route path="portfolio" element={<PortfolioPage />} />
             <Route path="analysis" element={<AnalysisPage />} />
             <Route path="novita" element={<WhatsNewPage />} />
             <Route path="toolbox" element={<ToolboxPage />} />

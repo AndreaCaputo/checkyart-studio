@@ -11,6 +11,7 @@ import { it as slicer } from './dict/slicer'
 import { it as exportDict } from './dict/export'
 import { it as preview } from './dict/preview'
 import { it as toolbox } from './dict/toolbox'
+import { it as portfolio } from './dict/portfolio'
 import { it as settings } from './dict/settings'
 import { it as data } from './dict/data'
 
@@ -27,6 +28,7 @@ export const it = {
   ...exportDict,
   ...preview,
   ...toolbox,
+  ...portfolio,
   ...settings,
   ...data,
 }

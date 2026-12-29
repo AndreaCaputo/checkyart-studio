@@ -26,6 +26,40 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '3.3.0',
+    date: '2026-12-29',
+    it: {
+      headline: 'Arriva il Portfolio',
+      sections: [
+        {
+          title: 'Portfolio',
+          items: [
+            'Nuova sezione per raccogliere i tuoi disegni: ne carichi anche tanti insieme o li copi dal catalogo.',
+            'Titolo, descrizione, tag e data per ogni lavoro, con filtro per tag e ordine a tua scelta.',
+            'Decidi quali lavori sono visibili ai clienti e quali restano solo tuoi.',
+            '“Vedi come cliente” mostra un’anteprima della futura pagina cliente. Per ora la vedi solo tu.',
+            'Il portfolio è incluso nel backup. Salva copie per lo schermo: tieni sempre i file originali.',
+          ],
+        },
+      ],
+    },
+    en: {
+      headline: 'Say hello to the Portfolio',
+      sections: [
+        {
+          title: 'Portfolio',
+          items: [
+            'A new section to collect your artwork: upload many at once or copy them from the catalog.',
+            'Title, description, tags and date for each work, with a tag filter and the order you choose.',
+            'Decide which works clients can see and which stay yours only.',
+            '“View as client” shows a preview of the future client page. For now only you can see it.',
+            'The portfolio is included in the backup. It saves copies for the screen: always keep your original files.',
+          ],
+        },
+      ],
+    },
+  },
+  {
     version: '3.2.0',
     date: '2026-12-24',
     it: {

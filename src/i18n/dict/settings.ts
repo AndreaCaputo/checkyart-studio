@@ -68,6 +68,7 @@ export const it = {
   'settings.count.counters': 'Contatori codici',
   'settings.count.sliceSets': 'Sessioni di ritaglio',
   'settings.count.palettes': 'Palette in libreria',
+  'settings.count.portfolio': 'Lavori nel portfolio',
 
   'settings.storage.title': 'Archiviazione locale',
   'settings.storage.description': "Su Safari/iPad il browser può liberare spazio dei siti poco usati: installa l'app sulla Home e fai backup regolari.",
@@ -219,6 +220,7 @@ export const en: Record<keyof typeof it, string> = {
   'settings.count.counters': 'Code counters',
   'settings.count.sliceSets': 'Slicing sessions',
   'settings.count.palettes': 'Palettes in library',
+  'settings.count.portfolio': 'Portfolio works',
 
   'settings.storage.title': 'Local storage',
   'settings.storage.description': 'On Safari/iPad the browser may free up space from rarely used sites: add the app to your Home Screen and back up regularly.',

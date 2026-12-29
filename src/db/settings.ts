@@ -62,7 +62,7 @@ export const snoozeBackup = (until: string, database: CheckyartDB = db) => datab
 
 /** Everything the reminder needs; `changed` is the newest edit to the artist's own data. */
 export async function getBackupState(database: CheckyartDB = db): Promise<BackupState> {
-  const tables = ['clients', 'catalogItems', 'services', 'orders', 'templates', 'sliceSets', 'palettes'] as const
+  const tables = ['clients', 'catalogItems', 'services', 'orders', 'templates', 'sliceSets', 'palettes', 'portfolio'] as const
   let changed: string | undefined
   for (const name of tables)
     await database.table(name).each((r: { updatedAt?: string }) => {

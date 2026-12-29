@@ -77,7 +77,7 @@ export function Sidebar() {
   )
 }
 
-/** <768px: bottom tab bar with the 6 main sections (Settings lives in the avatar menu). */
+/** <768px: bottom tab bar with the 6 main sections (Portfolio and Settings live in the avatar menu). */
 export function MobileTabBar() {
   const { t } = useT()
   return (
@@ -86,7 +86,7 @@ export function MobileTabBar() {
       aria-label={t('app.nav.aria')}
     >
       <div className="grid grid-cols-6">
-        {NAV.map(({ to, labelKey, icon: Icon }) => (
+        {NAV.filter((n) => !n.menuOnMobile).map(({ to, labelKey, icon: Icon }) => (
           <NavLink
             key={to}
             to={to}

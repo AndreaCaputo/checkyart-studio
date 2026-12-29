@@ -12,6 +12,7 @@ import { en as slicer } from './dict/slicer'
 import { en as exportDict } from './dict/export'
 import { en as preview } from './dict/preview'
 import { en as toolbox } from './dict/toolbox'
+import { en as portfolio } from './dict/portfolio'
 import { en as settings } from './dict/settings'
 import { en as data } from './dict/data'
 
@@ -28,6 +29,7 @@ export const en: Record<keyof typeof it, string> = {
   ...exportDict,
   ...preview,
   ...toolbox,
+  ...portfolio,
   ...settings,
   ...data,
 }

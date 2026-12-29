@@ -4,7 +4,7 @@
  * Binaries live only in `files` and are referenced by id.
  */
 
-export const SCHEMA_VERSION = 6
+export const SCHEMA_VERSION = 7
 
 export type ISODate = string
 export type UUID = string
@@ -529,7 +529,7 @@ export interface Preset extends BaseRecord {
   data: TemplateSettings | ExportFormatPreset
 }
 
-export type FileKind = 'catalog' | 'reference' | 'package' | 'template' | 'slice' | 'export' | 'preview' | 'other'
+export type FileKind = 'catalog' | 'reference' | 'package' | 'template' | 'slice' | 'export' | 'preview' | 'portfolio' | 'other'
 
 export interface StoredFile extends BaseRecord {
   kind: FileKind
@@ -541,6 +541,23 @@ export interface StoredFile extends BaseRecord {
   width?: number
   height?: number
   blob: Blob
+}
+
+/**
+ * A work shown in the portfolio. Everything here may be seen by clients when `visible`:
+ * never add internal notes or client data (see lib/publicPortfolio.ts).
+ */
+export interface PortfolioWork extends BaseRecord {
+  title: string
+  description: string
+  tags: string[]
+  /** YYYY-MM-DD */
+  date?: string
+  visible: boolean
+  sortOrder: number
+  /** Copy for the screen (not the original artwork) and its small version for grids. */
+  fileId: UUID
+  thumbFileId: UUID
 }
 
 export interface Setting {

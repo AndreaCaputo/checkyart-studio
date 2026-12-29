@@ -27,10 +27,12 @@ import type {
   OrderPhase,
   PaletteColor,
   Payment,
+  PortfolioWork,
   Preset,
   SavedPalette,
   Service,
   SliceSet,
+  StoredFile,
   Template,
   UUID,
 } from './types'
@@ -57,6 +59,7 @@ export async function isFileReferenced(fileId: UUID, ignore: { catalogItemId?: U
       .count()
   )
     return true
+  if (await db.portfolio.filter((w) => w.fileId === fileId || w.thumbFileId === fileId).count()) return true
   if (await db.sliceSets.filter((x) => x.sourceFileId === fileId || x.items.some((i) => i.fileId === fileId)).count())
     return true
   return false
@@ -111,6 +114,73 @@ export const clientsRepo = {
   async paletteHistory(clientId: UUID): Promise<{ order: Order; colors: PaletteColor[] }[]> {
     const orders = await db.orders.where('clientId').equals(clientId).reverse().sortBy('createdAt')
     return orders.filter((o) => o.palette.length).map((o) => ({ order: o, colors: o.palette }))
+  },
+}
+
+/* ---------------- Portfolio ---------------- */
+
+/** Images ready to store: a copy for the screen and a small one for grids. */
+export interface PortfolioImages {
+  name: string
+  display: { blob: Blob; width: number; height: number }
+  thumb: { blob: Blob; width: number; height: number }
+}
+const portfolioFile = (name: string, x: PortfolioImages['display']): StoredFile =>
+  newRecord({ kind: 'portfolio' as const, name, mime: x.blob.type, size: x.blob.size, width: x.width, height: x.height, blob: x.blob })
+
+export const portfolioRepo = {
+  /** First free position before the current works, leaving room for `n` new ones in order. */
+  async frontPosition(n = 1): Promise<number> {
+    return ((await db.portfolio.orderBy('sortOrder').first())?.sortOrder ?? n) - n
+  },
+  /** Record and images are saved together: a full disk leaves nothing behind. */
+  async create(
+    data: Pick<PortfolioWork, 'title'> & Partial<Pick<PortfolioWork, 'description' | 'tags' | 'date' | 'visible' | 'sortOrder'>>,
+    images: PortfolioImages,
+  ): Promise<PortfolioWork> {
+    const files = [portfolioFile(images.name, images.display), portfolioFile(images.name, images.thumb)]
+    const sortOrder = data.sortOrder ?? (await portfolioRepo.frontPosition())
+    const rec: PortfolioWork = newRecord({
+      title: data.title,
+      description: data.description ?? '',
+      tags: data.tags ?? [],
+      date: data.date,
+      visible: data.visible ?? true,
+      sortOrder,
+      fileId: files[0].id,
+      thumbFileId: files[1].id,
+    })
+    await db.transaction('rw', db.portfolio, db.files, async () => {
+      await db.files.bulkAdd(files)
+      await db.portfolio.add(rec)
+    })
+    return rec
+  },
+  /** Save the details and, when given, swap the image in the same step. */
+  async update(id: UUID, patch: Partial<Pick<PortfolioWork, 'title' | 'description' | 'tags' | 'date' | 'visible'>>, images?: PortfolioImages) {
+    const old = await db.portfolio.get(id)
+    if (!old) return
+    if (!images) {
+      await db.portfolio.update(id, touch(patch))
+      return
+    }
+    const files = [portfolioFile(images.name, images.display), portfolioFile(images.name, images.thumb)]
+    await db.transaction('rw', db.portfolio, db.files, async () => {
+      await db.files.bulkAdd(files)
+      await db.portfolio.update(id, touch({ ...patch, fileId: files[0].id, thumbFileId: files[1].id }))
+    })
+    for (const f of [old.fileId, old.thumbFileId]) await deleteIfUnreferenced(f)
+  },
+  async reorder(orderedIds: UUID[]) {
+    await db.transaction('rw', db.portfolio, async () => {
+      for (const [i, id] of orderedIds.entries()) await db.portfolio.update(id, touch({ sortOrder: i }))
+    })
+  },
+  async remove(id: UUID) {
+    const w = await db.portfolio.get(id)
+    if (!w) return
+    await db.portfolio.delete(id)
+    for (const f of [w.fileId, w.thumbFileId]) await deleteIfUnreferenced(f)
   },
 }
 

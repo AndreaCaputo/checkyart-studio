@@ -107,7 +107,7 @@ describe('backup reminder', () => {
     await ordersRepo.addPayment(o.id, { amount: 5, date: '2026-12-01', note: 'PayPal' })
     await setLastBackup('2020-01-01T00:00:00Z')
     const doc = await parseBackupFile(await exportBackup())
-    expect(doc.formatVersion).toBe(4)
+    expect(doc.formatVersion).toBe(5)
     await restoreBackup(doc)
     const s = await getBackupState()
     expect(s.last).toBe(doc.exportedAt)

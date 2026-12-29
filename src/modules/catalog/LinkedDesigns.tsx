@@ -224,8 +224,11 @@ export function CatalogBrowser({
   services,
   linkedIds,
   onToggle,
+  hint,
 }: {
   items: CatalogItem[]
+  /** Replaces the "tap to link" line when picking for something else. */
+  hint?: string
   member: Map<string, Service[]>
   services: Service[]
   linkedIds: Set<string>
@@ -288,7 +291,7 @@ export function CatalogBrowser({
           })}
         </div>
       )}
-      <p className="text-xs text-ink-soft">{t('catalog.editor.tapToToggle')}</p>
+      <p className="text-xs text-ink-soft">{hint ?? t('catalog.editor.tapToToggle')}</p>
     </div>
   )
 }

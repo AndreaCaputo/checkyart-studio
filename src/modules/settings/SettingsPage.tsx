@@ -44,6 +44,7 @@ const COUNT_KEYS: Record<string, TKey> = {
   counters: 'settings.count.counters',
   sliceSets: 'settings.count.sliceSets',
   palettes: 'settings.count.palettes',
+  portfolio: 'settings.count.portfolio',
 }
 
 /** Label for a backup count; read at call time so it follows the language. */

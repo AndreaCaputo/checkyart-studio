@@ -5,6 +5,7 @@ import type {
   Client,
   Counter,
   Order,
+  PortfolioWork,
   Preset,
   SavedPalette,
   Service,
@@ -28,6 +29,7 @@ export class CheckyartDB extends Dexie {
   sliceSets!: EntityTable<SliceSet, 'id'>
   palettes!: EntityTable<SavedPalette, 'id'>
   categories!: EntityTable<ServiceCategory, 'id'>
+  portfolio!: EntityTable<PortfolioWork, 'id'>
 
   constructor(name = 'checkyart-studio') {
     super(name)
@@ -87,6 +89,8 @@ export class CheckyartDB extends Dexie {
     this.version(5).stores({})
     // v6 (app 3.2): slot rules, timers, fixed license fees, percentage add-ons. Additive as well.
     this.version(6).stores({})
+    // v7 (app 3.3): portfolio works, a new table. Nothing existing is touched.
+    this.version(7).stores({ portfolio: 'id, sortOrder' })
     // Fresh installs skip upgrades: seed the default categories here.
     this.on('populate', (tx) => {
       tx.table('categories').bulkAdd(seedCategories(new Date().toISOString()))
@@ -117,6 +121,7 @@ export const TABLE_NAMES = [
   'presets',
   'sliceSets',
   'palettes',
+  'portfolio',
   'settings',
   'counters',
 ] as const

@@ -10,9 +10,10 @@ export const BACKUP_FORMAT = 'checkyart-backup'
  * v3 = app 3.0 (schema v4): only optional fields were added, so v2 files import as they are;
  * the bump makes 2.x apps refuse a file they would not fully understand.
  * v4 = app 3.1 (schema v5): payments, phases and revisions, all optional too.
+ * v5 = app 3.3 (schema v7): portfolio table. Older files simply have no works.
  */
-export const BACKUP_FORMAT_VERSION = 4
-export const APP_VERSION = '3.2.0'
+export const BACKUP_FORMAT_VERSION = 5
+export const APP_VERSION = '3.3.0'
 
 export interface BackupFileEntry extends Omit<StoredFile, 'blob'> {
   data: string // base64
