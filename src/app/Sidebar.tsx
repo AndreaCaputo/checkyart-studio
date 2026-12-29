@@ -13,15 +13,11 @@ export function Logo({ compact = false }: { compact?: boolean }) {
     >
       <img src="./favicon.svg" alt="" className="size-9" />
       {!compact && (
-        <span className="hidden min-[1440px]:grid gap-1 leading-none" aria-hidden>
+        <span className="hidden min-[1440px]:grid leading-none" aria-hidden>
           <span className="font-display text-[1.45rem] font-semibold tracking-tight text-ink">
             Checky<em className="text-[1.65rem] font-medium text-deep-purple">art</em>
           </span>
-          <span className="flex items-center gap-1.5 text-soft-purple">
-            <span className="text-[10px] font-semibold lowercase tracking-[0.28em] text-ink-soft">studio</span>
-            <span className="h-px flex-1 bg-current" />
-            <span className="text-[10px]">✦</span>
-          </span>
+          <span className="text-[10px] font-bold uppercase tracking-[0.3em] text-deep-purple">Studio</span>
         </span>
       )}
     </NavLink>
