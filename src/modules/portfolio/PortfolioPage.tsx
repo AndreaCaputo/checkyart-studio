@@ -17,14 +17,18 @@ import { PageHeader } from '@/ui/PageHeader'
 import { useToast } from '@/ui/Toast'
 import { CatalogPickerModal } from './CatalogPickerModal'
 import { TagFilter } from './TagFilter'
-import { usePortfolioImport } from './usePortfolioImport'
+import { usePortfolioImport, type ImportSource } from './usePortfolioImport'
 import { WorkModal } from './WorkModal'
 
 export function PortfolioPage() {
   const { t, tp } = useT()
   const works = useLiveQuery(() => db.portfolio.orderBy('sortOrder').toArray(), [])
-  const { run, progress } = usePortfolioImport()
+  const { run: importWorks, progress } = usePortfolioImport()
   const [tag, setTag] = useState<string>()
+  const run = (sources: ImportSource[]) => {
+    setTag(undefined) // new works must not end up behind an active filter
+    void importWorks(sources)
+  }
   const [editId, setEditId] = useState<string>()
   const [picking, setPicking] = useState(false)
   const [ordering, setOrdering] = useState(false)
@@ -61,7 +65,7 @@ export function PortfolioPage() {
             compact={!!works?.length}
             label={t('portfolio.drop')}
             hint={t('portfolio.dropHint')}
-            onFiles={(files) => void run(files.map((f) => ({ name: f.name, title: cleanFilename(f.name) || t('portfolio.untitled'), blob: async () => f })))}
+            onFiles={(files) => run(files.map((f) => ({ name: f.name, title: cleanFilename(f.name) || t('portfolio.untitled'), blob: async () => f })))}
           />
           <p className="text-xs text-ink-soft">{t('portfolio.copyNote')}</p>
         </div>
@@ -121,7 +125,7 @@ export function PortfolioPage() {
         </>
       )}
       {editing && <WorkModal key={editing.id} work={editing} knownTags={tags} onClose={() => setEditId(undefined)} />}
-      {picking && <CatalogPickerModal onClose={() => setPicking(false)} onPick={(s) => void run(s)} />}
+      {picking && <CatalogPickerModal onClose={() => setPicking(false)} onPick={run} />}
     </div>
   )
 }

@@ -3,6 +3,9 @@ import { bitmapSize, canvasToBlob, createCanvas, loadBitmap } from './image'
 
 export const DISPLAY_SIDE = 2400
 export const THUMB_SIDE = 600
+/** Transparent copies where WebP is missing (Safari): over this weight they are redrawn smaller. */
+export const MAX_PNG_BYTES = 2 * 1024 * 1024
+const PNG_SIDES = [1400, 1000]
 /** Animated files are stored untouched, so they need a limit. */
 export const MAX_ANIMATED_BYTES = 15 * 1024 * 1024
 
@@ -40,14 +43,19 @@ export function isAnimated(head: Uint8Array): boolean {
 
 type Drawable = Awaited<ReturnType<typeof loadBitmap>>
 
-function draw(src: Drawable, side: number) {
+/** Draws at most `side` px, runs `use`, then frees the canvas: Safari has little memory for them. */
+async function withCanvas<T>(src: Drawable, side: number, use: (c: HTMLCanvasElement, ctx: CanvasRenderingContext2D) => Promise<T>): Promise<T> {
   const s = bitmapSize(src)
   const size = fitWithin(s.width, s.height, side)
   const canvas = createCanvas(size.width, size.height)
-  const ctx = canvas.getContext('2d', { willReadFrequently: side === THUMB_SIDE })!
-  ctx.imageSmoothingQuality = 'high'
-  ctx.drawImage(src, 0, 0, size.width, size.height)
-  return { canvas, ctx, ...size }
+  try {
+    const ctx = canvas.getContext('2d', { willReadFrequently: side === THUMB_SIDE })!
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(src, 0, 0, size.width, size.height)
+    return await use(canvas, ctx)
+  } finally {
+    canvas.width = canvas.height = 0
+  }
 }
 
 function isTransparent(ctx: CanvasRenderingContext2D, w: number, h: number) {
@@ -58,8 +66,10 @@ function isTransparent(ctx: CanvasRenderingContext2D, w: number, h: number) {
 
 /** WebP where supported; Safari answers with PNG, so opaque images fall back to JPEG there. */
 async function encode(canvas: HTMLCanvasElement, transparent: boolean) {
-  const blob = await canvasToBlob(canvas, 'image/webp', 0.9)
-  return blob.type === 'image/webp' || transparent ? blob : canvasToBlob(canvas, 'image/jpeg', 0.9)
+  const { width, height } = canvas
+  const webp = await canvasToBlob(canvas, 'image/webp', 0.9)
+  const blob = webp.type === 'image/webp' || transparent ? webp : await canvasToBlob(canvas, 'image/jpeg', 0.9)
+  return { blob, width, height }
 }
 
 /**
@@ -78,12 +88,19 @@ export async function preparePortfolioImage(file: Blob, name: string): Promise<P
   try {
     const full = bitmapSize(src)
     if (!full.width || !full.height) throw new PortfolioImageError('unreadable')
-    const small = draw(src, THUMB_SIDE)
-    const transparent = isTransparent(small.ctx, small.width, small.height)
-    const thumb = { blob: await encode(small.canvas, transparent), width: small.width, height: small.height }
+    const { transparent, thumb } = await withCanvas(src, THUMB_SIDE, async (c, ctx) => {
+      const transparent = isTransparent(ctx, c.width, c.height)
+      return { transparent, thumb: await encode(c, transparent) }
+    })
     if (animated) return { name, thumb, display: { blob: file, ...full } }
-    const big = draw(src, DISPLAY_SIDE)
-    return { name, thumb, display: { blob: await encode(big.canvas, transparent), width: big.width, height: big.height } }
+    const at = (side: number) => withCanvas(src, side, (c) => encode(c, transparent))
+    let display = await at(DISPLAY_SIDE)
+    // Only PNG (transparent, no WebP) gets this heavy: a smaller copy keeps the backup light.
+    for (const side of PNG_SIDES) {
+      if (display.blob.type !== 'image/png' || display.blob.size <= MAX_PNG_BYTES) break
+      if (side < Math.max(display.width, display.height)) display = await at(side)
+    }
+    return { name, thumb, display }
   } finally {
     if ('close' in src) src.close()
   }

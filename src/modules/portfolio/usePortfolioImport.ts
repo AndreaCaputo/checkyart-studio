@@ -21,8 +21,10 @@ export function useImageErrorText() {
   }
 }
 const isFull = (e: unknown) => {
-  const x = e as { name?: string; inner?: { name?: string } }
-  return x?.name === 'QuotaExceededError' || x?.inner?.name === 'QuotaExceededError'
+  // Dexie wraps the cause in `inner`, and in `failures` for bulk writes.
+  type Err = { name?: string; inner?: Err; failures?: Err[] | Record<number, Err> }
+  const x = e as Err | undefined
+  return [x, x?.inner, ...Object.values(x?.failures ?? {})].some((y) => y?.name === 'QuotaExceededError' || y?.inner?.name === 'QuotaExceededError')
 }
 
 /** Adds works one image at a time (large drawings decoded together can crash Safari). */
