@@ -17,7 +17,8 @@ export function Logo({ compact = false }: { compact?: boolean }) {
           <span className="font-display text-[1.45rem] font-semibold tracking-tight text-ink">
             Checky<em className="text-[1.65rem] font-medium text-deep-purple">art</em>
           </span>
-          <span className="text-[10px] font-bold uppercase tracking-[0.3em] text-deep-purple">Studio</span>
+          {/* 1px: optical alignment of the S under the curve of the C */}
+          <span className="ml-px text-[10px] font-bold uppercase tracking-[0.3em] text-deep-purple">Studio</span>
         </span>
       )}
     </NavLink>
