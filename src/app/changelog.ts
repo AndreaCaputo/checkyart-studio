@@ -26,6 +26,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '3.3.1',
+    date: '2026-12-29',
+    it: {
+      headline: 'Un logo più curato',
+      sections: [{ title: 'Aspetto', items: ['Nuova scritta Checkyart Studio in alto a sinistra: “art” è in corsivo e prende il colore del tema.'] }],
+    },
+    en: {
+      headline: 'A nicer logo',
+      sections: [{ title: 'Look', items: ['New Checkyart Studio lettering at the top left: “art” is in italics and takes the theme colour.'] }],
+    },
+  },
+  {
     version: '3.3.0',
     date: '2026-12-29',
     it: {

@@ -2,6 +2,16 @@
 @import '@fontsource-variable/fraunces';
 @import '@fontsource-variable/plus-jakarta-sans';
 
+/* Real Fraunces italic (Latin only, 45 KB) for the "art" in the logo. */
+@font-face {
+  font-family: 'Fraunces Variable';
+  font-style: italic;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('../node_modules/@fontsource-variable/fraunces/files/fraunces-latin-wght-italic.woff2') format('woff2-variations');
+  unicode-range: U+0000-00FF;
+}
+
 /*
  * Colour themes. Every colour the UI uses is a --color-* token below; a theme is
  * just another set of values, applied with data-theme on <html> (see src/app/theme.ts).
