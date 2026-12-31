@@ -4,6 +4,7 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowLeft } from 'lucide-react'
 import { useT } from '@/i18n'
 import type { ShowcaseImage, Watermark } from '@/lib/showcase'
+import { DEFAULT_THEME, type ThemeId } from '@/lib/themes'
 import { useBlobUrl } from '@/ui/useFileUrl'
 import { Showcase, type SiteImage, type SiteRoute } from '@/vetrina/Showcase'
 import type { SiteLang } from '@/vetrina/text'
@@ -41,6 +42,7 @@ const Img: SiteImage = ({ path, alt, className }) => {
 export function ShowcasePreviewPage() {
   const { t, lang: studioLang } = useT()
   const [lang, setLang] = useState<SiteLang>(studioLang)
+  const [theme, setTheme] = useState<ThemeId>(DEFAULT_THEME)
   const [route, setRoute] = useState<SiteRoute>({ page: 'portfolio' })
   const built = useLiveQuery(async () => ({ ...(await buildFromDb()), mark: (await getChoices()).watermark }), [])
   return (
@@ -53,13 +55,15 @@ export function ShowcasePreviewPage() {
       </div>
       {built && (
         <Source value={built}>
-          {/* The site has its own fixed colours, whatever theme the studio uses. */}
-          <div data-theme="lavanda" className="bg-canvas text-ink">
+          {/* The site has its own theme, whatever the studio uses; here the choice is only a try. */}
+          <div data-theme={theme} className="bg-canvas text-ink">
             <Showcase
               data={built.data}
               Img={Img}
               lang={lang}
               onLang={setLang}
+              theme={theme}
+              onTheme={setTheme}
               route={route}
               go={(r) => {
                 setRoute(r)

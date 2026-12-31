@@ -1,17 +1,19 @@
 /**
  * The public site, used both by the site itself and by the preview inside the studio.
  * It knows only `ShowcaseData`: no database, no studio texts, no way to reach private data.
- * Same look as the studio (top bar, cards, eyebrow titles), always in the Lavanda colours.
+ * Same look as the studio (top bar, cards, eyebrow titles) and the same themes, chosen by the visitor.
  */
 import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
-import { ArrowLeft, ArrowRight, Brush, CalendarClock, ExternalLink, Mail, Palette, RefreshCw, Users, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Brush, CalendarClock, Check, ExternalLink, Mail, Palette, RefreshCw, Settings, Users, X } from 'lucide-react'
 import type { StudioStatus } from '@/db/types'
 import { tagsOf } from '@/lib/publicPortfolio'
 import { publicStatus, splitEmails, type ShowcaseData, type ShowcaseService, type ShowcaseWork } from '@/lib/showcase'
 import { foldTimer } from '@/lib/serviceStatus'
+import { THEMES, type ThemeId } from '@/lib/themes'
 import { Button } from '@/ui/Button'
 import { PageHeader } from '@/ui/PageHeader'
 import { EmptyState, Tag } from '@/ui/plain'
+import { ThemeSwatch } from '@/ui/ThemeSwatch'
 import { siteText, type SiteLang, type SiteText } from './text'
 
 export type SiteRoute = { page: 'portfolio' } | { page: 'services'; id?: string }
@@ -66,17 +68,21 @@ function Segments<T extends string>({ value, options, onChange, current, classNa
   )
 }
 
-export function Showcase({ data, Img, lang, onLang, route, go }: {
+export function Showcase({ data, Img, lang, onLang, theme, onTheme, route, go }: {
   data: ShowcaseData
   Img: SiteImage
   lang: SiteLang
   onLang: (lang: SiteLang) => void
+  /** The caller puts it on the page (data-theme) and remembers it. */
+  theme: ThemeId
+  onTheme: (theme: ThemeId) => void
   route: SiteRoute
   go: (route: SiteRoute) => void
 }) {
   const text = useMemo(() => siteText(lang), [lang])
   const { t } = text
   const { artist } = data
+  const [settings, setSettings] = useState(false)
   const service = route.page === 'services' ? data.services.find((s) => s.id === route.id) : undefined
   return (
     <div className="flex min-h-dvh flex-col" lang={lang}>
@@ -89,8 +95,13 @@ export function Showcase({ data, Img, lang, onLang, route, go }: {
           <nav aria-label={t('site.nav.aria')} className="order-last w-full sm:order-none sm:ml-auto sm:w-auto">
             <Segments current="page" value={route.page} onChange={(page) => go({ page })} options={(['portfolio', 'services'] as const).map((p) => ({ value: p, label: t(`site.nav.${p}`) }))} />
           </nav>
-          <div role="group" aria-label={t('site.language')}>
-            <Segments current="pressed" value={lang} onChange={onLang} options={[{ value: 'it', label: 'IT' }, { value: 'en', label: 'EN' }]} />
+          <div className="flex items-center gap-1 sm:gap-2">
+            <div role="group" aria-label={t('site.language')}>
+              <Segments current="pressed" value={lang} onChange={onLang} options={[{ value: 'it', label: 'IT' }, { value: 'en', label: 'EN' }]} />
+            </div>
+            <button type="button" onClick={() => setSettings(true)} aria-label={t('site.settings')} title={t('site.settings')} className={`grid size-11 shrink-0 place-items-center rounded-full transition-colors ${SOFT}`}>
+              <Settings className="size-5" />
+            </button>
           </div>
         </div>
       </header>
@@ -113,6 +124,7 @@ export function Showcase({ data, Img, lang, onLang, route, go }: {
         )}
         {service && <ServiceView key={service.id} service={service} data={data} Img={Img} text={text} onBack={() => go({ page: 'services' })} />}
       </main>
+      {settings && <SettingsDialog theme={theme} onTheme={onTheme} lang={lang} onLang={onLang} t={t} onClose={() => setSettings(false)} />}
       <footer className="border-t border-line bg-surface">
         <div className={`${WIDTH} grid gap-1 py-6 text-xs text-ink-soft`}>
           <p>{t('site.rights', { year: data.updatedAt.slice(0, 4), name: artist.name })}</p>
@@ -168,15 +180,13 @@ function Works({ works, Img, text: { t, day } }: { works: ShowcaseWork[]; Img: S
   const shown = works.filter((w) => !tag || w.tags.includes(tag))
   const index = shown.findIndex((w) => w.id === openId)
   if (!works.length) return <EmptyState icon={Palette} title={t('site.works.empty')} />
-  // One tag shared by every work filters nothing.
-  const useful = tags.some((x) => works.some((w) => !w.tags.includes(x)))
   return (
     <section>
       <div className="mb-4 flex items-baseline justify-between gap-4">
         <h2 className="text-2xl font-semibold">{t('site.nav.portfolio')}</h2>
         <p className="text-sm text-ink-soft">{t(shown.length === 1 ? 'site.works_one' : 'site.works_other', { n: shown.length })}</p>
       </div>
-      {useful && (
+      {tags.length > 0 && (
         <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label={t('site.filter')}>
           {[undefined, ...tags].map((x) => (
             <button key={x ?? ''} type="button" aria-pressed={tag === x} onClick={() => setTag(x)} className={`${PILL} ${tag === x ? STRONG : SOFT}`}>
@@ -205,7 +215,8 @@ function Works({ works, Img, text: { t, day } }: { works: ShowcaseWork[]; Img: S
   )
 }
 
-function Viewer({ work, Img, t, day, onClose, onPrev, onNext }: { work: ShowcaseWork; Img: SiteImage; t: SiteText['t']; day: SiteText['day']; onClose: () => void; onPrev?: () => void; onNext?: () => void }) {
+/** A window over the page; Esc, the X and a tap outside close it. */
+function SiteDialog({ title, wide, t, onClose, onKey, children }: { title: string; wide?: boolean; t: SiteText['t']; onClose: () => void; onKey?: (key: string) => void; children: ReactNode }) {
   const ref = useRef<HTMLDialogElement>(null)
   useEffect(() => {
     const d = ref.current
@@ -214,39 +225,81 @@ function Viewer({ work, Img, t, day, onClose, onPrev, onNext }: { work: Showcase
   return (
     <dialog
       ref={ref}
-      aria-label={work.title}
+      aria-label={title}
       onCancel={(e) => {
         e.preventDefault()
         onClose()
       }}
       onClick={(e) => e.target === e.currentTarget && onClose()}
-      onKeyDown={(e) => {
-        if (e.key === 'ArrowLeft') onPrev?.()
-        if (e.key === 'ArrowRight') onNext?.()
-      }}
-      className="card m-auto max-h-[calc(100dvh-1.5rem)] w-[min(64rem,calc(100vw-1.5rem))] overflow-y-auto p-0 backdrop:bg-scrim/60"
+      onKeyDown={(e) => onKey?.(e.key)}
+      className={`card m-auto max-h-[calc(100dvh-1.5rem)] overflow-y-auto p-0 text-ink backdrop:bg-scrim/60 ${wide ? 'w-[min(64rem,calc(100vw-1.5rem))]' : 'w-[min(40rem,calc(100vw-1.5rem))]'}`}
     >
-      <div className="grid gap-4 p-4 sm:p-6">
+      <div className="grid grid-cols-1 gap-4 p-4 sm:p-6">
         <div className="flex items-center justify-between gap-4">
-          <h2 className="min-w-0 wrap-anywhere text-2xl font-semibold">{work.title}</h2>
+          <h2 className="min-w-0 wrap-anywhere text-2xl font-semibold">{title}</h2>
           <button type="button" onClick={onClose} aria-label={t('site.close')} className="grid size-11 shrink-0 place-items-center rounded-full text-ink-soft hover:bg-lavender-light">
             <X className="size-5" />
           </button>
         </div>
-        <div className="grid max-h-[58dvh] w-full place-items-center sm:h-[58dvh] overflow-hidden rounded-xl bg-lavender-light">
-          <Img key={work.image} path={work.image} alt={work.title} className="max-h-[58dvh] max-w-full object-contain" />
-        </div>
-        {work.description && <p className="whitespace-pre-line text-sm">{work.description}</p>}
-        <div className="flex flex-wrap items-center gap-2">
-          {work.tags.map((x) => <Tag key={x}>{x}</Tag>)}
-          {work.date && <span className="text-xs text-ink-soft">{day(work.date)}</span>}
-        </div>
-        <div className="flex justify-between gap-2">
-          <Button variant="secondary" icon={<ArrowLeft className="size-4" />} disabled={!onPrev} onClick={onPrev}>{t('site.work.prev')}</Button>
-          <Button variant="secondary" disabled={!onNext} onClick={onNext}>{t('site.work.next')} <ArrowRight className="size-4" /></Button>
-        </div>
+        {children}
       </div>
     </dialog>
+  )
+}
+
+/** What a visitor can set for their own device: the studio's themes and the language. */
+function SettingsDialog({ theme, onTheme, lang, onLang, t, onClose }: { theme: ThemeId; onTheme: (v: ThemeId) => void; lang: SiteLang; onLang: (v: SiteLang) => void; t: SiteText['t']; onClose: () => void }) {
+  return (
+    <SiteDialog title={t('site.settings')} t={t} onClose={onClose}>
+      <h3 className={`${EYEBROW} font-sans`}>{t('site.theme')}</h3>
+      <div role="group" aria-label={t('site.theme')} className="grid grid-cols-2 gap-3 sm:grid-cols-3">
+        {THEMES.map((x) => {
+          const on = x.id === theme
+          return (
+            <button key={x.id} type="button" aria-pressed={on} onClick={() => onTheme(x.id)} className={`rounded-2xl border-2 p-2 text-left transition-colors ${on ? 'border-deep-purple bg-lavender-light' : 'border-line hover:border-soft-purple'}`}>
+              <ThemeSwatch theme={x} />
+              <span className="mt-2 flex min-h-5 items-center justify-between gap-2 px-1 text-sm font-semibold">
+                {t(`site.theme.${x.id}`)}
+                {on && <span className="grid size-5 place-items-center rounded-full bg-deep-purple text-on-accent"><Check className="size-3.5" aria-hidden /></span>}
+              </span>
+            </button>
+          )
+        })}
+      </div>
+      <h3 className={`${EYEBROW} mt-2 font-sans`}>{t('site.language')}</h3>
+      <div role="group" aria-label={t('site.language')}>
+        <Segments current="pressed" value={lang} onChange={onLang} options={[{ value: 'it', label: 'Italiano' }, { value: 'en', label: 'English' }]} />
+      </div>
+      <p className="text-xs text-ink-soft">{t('site.settings.note')}</p>
+    </SiteDialog>
+  )
+}
+
+function Viewer({ work, Img, t, day, onClose, onPrev, onNext }: { work: ShowcaseWork; Img: SiteImage; t: SiteText['t']; day: SiteText['day']; onClose: () => void; onPrev?: () => void; onNext?: () => void }) {
+  return (
+    <SiteDialog
+      wide
+      title={work.title}
+      t={t}
+      onClose={onClose}
+      onKey={(key) => {
+        if (key === 'ArrowLeft') onPrev?.()
+        if (key === 'ArrowRight') onNext?.()
+      }}
+    >
+      <div className="grid max-h-[58dvh] w-full place-items-center overflow-hidden rounded-xl bg-lavender-light sm:h-[58dvh]">
+        <Img key={work.image} path={work.image} alt={work.title} className="max-h-[58dvh] max-w-full object-contain" />
+      </div>
+      {work.description && <p className="whitespace-pre-line text-sm">{work.description}</p>}
+      <div className="flex flex-wrap items-center gap-2">
+        {work.tags.map((x) => <Tag key={x}>{x}</Tag>)}
+        {work.date && <span className="text-xs text-ink-soft">{day(work.date)}</span>}
+      </div>
+      <div className="flex justify-between gap-2">
+        <Button variant="secondary" icon={<ArrowLeft className="size-4" />} disabled={!onPrev} onClick={onPrev}>{t('site.work.prev')}</Button>
+        <Button variant="secondary" disabled={!onNext} onClick={onNext}>{t('site.work.next')} <ArrowRight className="size-4" /></Button>
+      </div>
+    </SiteDialog>
   )
 }
 

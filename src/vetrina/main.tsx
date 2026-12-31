@@ -3,6 +3,7 @@ import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ImageOff } from 'lucide-react'
 import type { ShowcaseData } from '@/lib/showcase'
+import { DEFAULT_THEME, isThemeId, themeInfo, type ThemeId } from '@/lib/themes'
 import { Button } from '@/ui/Button'
 import { EmptyState } from '@/ui/plain'
 import { Showcase, type SiteImage, type SiteRoute } from './Showcase'
@@ -21,6 +22,18 @@ function firstLang(): SiteLang {
   return navigator.language.toLowerCase().startsWith('it') ? 'it' : 'en'
 }
 
+/** Must match public-vetrina/theme.js, which applies it before the first paint. */
+const THEME_KEY = 'checkyart.site.theme'
+function firstTheme(): ThemeId {
+  try {
+    const saved = localStorage.getItem(THEME_KEY)
+    if (isThemeId(saved)) return saved
+  } catch {
+    /* private mode */
+  }
+  return DEFAULT_THEME
+}
+
 /** "#/services/ID" */
 function readRoute(): SiteRoute {
   const [page, id] = location.hash.replace(/^#\/?/, '').split('/')
@@ -36,6 +49,7 @@ const Img: SiteImage = ({ path, alt, className }) => (
 
 function Site() {
   const [lang, setLang] = useState(firstLang)
+  const [theme, setTheme] = useState(firstTheme)
   const [route, setRoute] = useState(readRoute)
   const [data, setData] = useState<ShowcaseData | null>()
   useEffect(() => {
@@ -57,6 +71,10 @@ function Site() {
   useEffect(() => {
     document.documentElement.lang = lang
   }, [lang])
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme
+    document.querySelector('meta[name="theme-color"]')?.setAttribute('content', themeInfo(theme).metaColor)
+  }, [theme])
   if (data === undefined) return null
   if (data === null) {
     const { t } = siteText(lang)
@@ -79,9 +97,17 @@ function Site() {
       /* private mode */
     }
   }
+  const changeTheme = (v: ThemeId) => {
+    setTheme(v)
+    try {
+      localStorage.setItem(THEME_KEY, v)
+    } catch {
+      /* private mode */
+    }
+  }
   return (
     <>
-      <Showcase data={data} Img={Img} lang={lang} onLang={changeLang} route={route} go={go} />
+      <Showcase data={data} Img={Img} lang={lang} onLang={changeLang} theme={theme} onTheme={changeTheme} route={route} go={go} />
       <UpdateNotice updatedAt={data.updatedAt} t={siteText(lang).t} />
     </>
   )

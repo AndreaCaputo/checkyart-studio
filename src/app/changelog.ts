@@ -26,6 +26,34 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '3.7.0',
+    date: '2026-12-31',
+    it: {
+      headline: 'Temi e sezioni nella vetrina',
+      sections: [
+        {
+          title: 'Sito clienti',
+          items: [
+            'Nuove impostazioni per chi visita il sito: può scegliere uno dei cinque temi dello studio e la lingua.',
+            'Il portfolio mostra sempre le sezioni: “Tutti” e una per ogni etichetta che usi sui lavori.',
+          ],
+        },
+      ],
+    },
+    en: {
+      headline: 'Themes and sections in the showcase',
+      sections: [
+        {
+          title: 'Client site',
+          items: [
+            'New settings for visitors: they can choose one of the five studio themes and the language.',
+            'The portfolio always shows its sections: “All” and one for each tag you use on your works.',
+          ],
+        },
+      ],
+    },
+  },
+  {
     version: '3.6.0',
     date: '2026-12-31',
     it: {
