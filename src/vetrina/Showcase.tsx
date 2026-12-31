@@ -233,7 +233,7 @@ function Viewer({ work, Img, t, day, onClose, onPrev, onNext }: { work: Showcase
             <X className="size-5" />
           </button>
         </div>
-        <div className="grid max-h-[58dvh] w-full place-items-center max-sm:aspect-square sm:h-[58dvh] overflow-hidden rounded-xl bg-lavender-light">
+        <div className="grid max-h-[58dvh] w-full place-items-center sm:h-[58dvh] overflow-hidden rounded-xl bg-lavender-light">
           <Img key={work.image} path={work.image} alt={work.title} className="max-h-[58dvh] max-w-full object-contain" />
         </div>
         {work.description && <p className="whitespace-pre-line text-sm">{work.description}</p>}
