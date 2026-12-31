@@ -88,8 +88,8 @@ function fakeGithub(files: Record<string, string>) {
     if (method === 'GET' && path === '') return json({ private: true, permissions: { push: true } })
     if (method === 'GET' && path === '/git/ref/heads/main') return json({ object: { sha: st.head } })
     if (method === 'GET' && path.startsWith('/git/commits/')) return json({ tree: { sha: commits.get(path.slice(13))!.tree } })
-    if (method === 'GET' && path.startsWith('/git/trees/')) return json({ tree: Object.keys(trees.get(path.slice(11).split('?')[0])!).map((p) => ({ path: p, type: 'blob' })) })
-    const sha = `x${++n}`
+    if (method === 'GET' && path.startsWith('/git/trees/')) return json({ tree: Object.keys(trees.get(path.slice(11).split('?')[0])!).map((p) => ({ path: p, type: 'blob', sha: `s:${trees.get(path.slice(11).split('?')[0])![p]}` })) })
+    const sha = path === '/git/blobs' ? `s:${body.content}` : `x${++n}`
     if (path === '/git/blobs') blobs.set(sha, body.content)
     if (path === '/git/trees') {
       const next = { ...trees.get(body.base_tree)! }
@@ -113,7 +113,7 @@ const site = { [MARKER]: 'm', 'index.html': 'page' }
 describe('publishing to GitHub', () => {
   it('uploads only new images, removes old ones and leaves the pages alone, in one commit', async () => {
     const g = fakeGithub({ ...site, 'data/img/old.jpg': 'o', 'data/img/keep.jpg': 'k' })
-    expect(await publishToGithub(target, input(['data/img/keep.jpg', 'data/img/new.jpg']), g.deps)).toEqual({ uploaded: 1, removed: 1 })
+    expect(await publishToGithub(target, input(['data/img/keep.jpg', 'data/img/new.jpg']), g.deps)).toEqual({ uploaded: 1, removed: 1, sha: 's:{}' })
     expect(g.now()).toEqual({ ...site, 'data/img/keep.jpg': 'k', 'data/img/new.jpg': 'img:data/img/new.jpg', [DATA_FILE]: '{}' })
     expect(g.st.log.filter((l) => l.startsWith('PATCH'))).toHaveLength(1)
   })
@@ -134,6 +134,17 @@ describe('publishing to GitHub', () => {
     const g = fakeGithub(site)
     await expect(publishToGithub(target, input(['data/a.jpg'], { render: async () => { g.st.head = 'other'; return 'x' } }), g.deps)).rejects.toMatchObject({ problem: 'moved' })
     expect(g.st.head).toBe('other')
+  })
+  it('asks before replacing what another device published, even much later', async () => {
+    const g = fakeGithub(site)
+    const pc = await publishToGithub(target, input([], { json: 'pc 1' }), g.deps) // nothing online yet
+    const again = await publishToGithub(target, input([], { json: 'pc 2', lastSha: pc.sha }), g.deps)
+    for (const lastSha of [undefined, pc.sha])
+      await expect(publishToGithub(target, input([], { json: 'ipad', lastSha }), g.deps)).rejects.toMatchObject({ problem: 'otherDevice' })
+    expect(g.now()[DATA_FILE]).toBe('pc 2')
+    await publishToGithub(target, input([], { json: 'ipad', replace: true }), g.deps)
+    expect(g.now()[DATA_FILE]).toBe('ipad')
+    await expect(publishToGithub(target, input([], { lastSha: again.sha }), g.deps)).rejects.toMatchObject({ problem: 'otherDevice' })
   })
   it('waits when GitHub asks to, and names the other problems', async () => {
     const g = fakeGithub(site)

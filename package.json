@@ -7,6 +7,7 @@
     "dev": "vite",
     "build": "tsc --noEmit -p tsconfig.json && vite build",
     "build:vetrina": "tsc --noEmit -p tsconfig.json && vite build --config vite.vetrina.config.ts",
+    "deploy:vetrina": "npm run build:vetrina && node scripts/deploy-vetrina.mjs",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run"

@@ -8,7 +8,7 @@ export interface GithubTarget {
   repo: string
   branch: string
 }
-export type PublishProblem = 'token' | 'forbidden' | 'notFound' | 'empty' | 'notShowcase' | 'moved' | 'limit' | 'network' | 'unknown'
+export type PublishProblem = 'token' | 'forbidden' | 'notFound' | 'empty' | 'notShowcase' | 'otherDevice' | 'moved' | 'limit' | 'network' | 'unknown'
 export class PublishError extends Error {
   problem: PublishProblem
   constructor(problem: PublishProblem, detail = '') {
@@ -35,6 +35,10 @@ export interface PublishInput {
   /** Draws one image. Called only for those not on GitHub yet, one at a time. */
   render: (path: string) => Promise<string> // base64
   onProgress?: (done: number, total: number) => void
+  /** Version of the page data this device published last. */
+  lastSha?: string
+  /** Replace the site even if another device published it last. */
+  replace?: boolean
 }
 
 type Entry = { path: string; mode: '100644'; type: 'blob'; sha: string | null }
@@ -78,14 +82,14 @@ function client(target: GithubTarget, deps: PublishDeps) {
   return { call, wait }
 }
 
-type Tree = { tree: { path: string; type: string }[]; truncated?: boolean }
+type Tree = { tree: { path: string; type: string; sha: string }[]; truncated?: boolean }
 
 async function readSite(call: ReturnType<typeof client>['call'], branch: string) {
   const ref = await call<{ object: { sha: string } }>('GET', `/git/ref/heads/${encodeURIComponent(branch)}`)
   const head = ref.object.sha
   const { tree } = await call<{ tree: { sha: string } }>('GET', `/git/commits/${head}`)
   const all = await call<Tree>('GET', `/git/trees/${tree.sha}?recursive=1`)
-  const files = new Set(all.tree.filter((x) => x.type === 'blob').map((x) => x.path))
+  const files = new Map(all.tree.filter((x) => x.type === 'blob').map((x) => [x.path, x.sha]))
   if (!files.has(MARKER)) throw new PublishError('notShowcase')
   return { head, tree: tree.sha, files }
 }
@@ -99,9 +103,12 @@ export async function checkTarget(target: GithubTarget, deps: PublishDeps = {}):
   return { private: repo.private }
 }
 
-export async function publishToGithub(target: GithubTarget, input: PublishInput, deps: PublishDeps = {}): Promise<{ uploaded: number; removed: number }> {
+export async function publishToGithub(target: GithubTarget, input: PublishInput, deps: PublishDeps = {}): Promise<{ uploaded: number; removed: number; sha: string }> {
   const { call, wait } = client(target, deps)
   let { head, tree, files } = await readSite(call, target.branch)
+  // Each device has its own data: an older copy must not silently take the place of a newer site.
+  const online = files.get(DATA_FILE)
+  if (online && online !== input.lastSha && !input.replace) throw new PublishError('otherDevice')
   const write = async <T,>(method: string, path: string, body: unknown) => {
     const out = await call<T>(method, path, body)
     await wait(PAUSE)
@@ -130,9 +137,10 @@ export async function publishToGithub(target: GithubTarget, input: PublishInput,
     }
   }
   // The page data goes last, together with the clean-up: visitors never see a half-made site.
-  const old = [...files].filter((p) => p.startsWith('data/') && p !== DATA_FILE && !wanted.has(p))
-  entries.push({ path: DATA_FILE, mode: '100644', type: 'blob', sha: await blob(input.json, 'utf-8') })
+  const old = [...files.keys()].filter((p) => p.startsWith('data/') && p !== DATA_FILE && !wanted.has(p))
+  const sha = await blob(input.json, 'utf-8')
+  entries.push({ path: DATA_FILE, mode: '100644', type: 'blob', sha })
   for (const path of old) entries.push({ path, mode: '100644', type: 'blob', sha: null })
   await commit(entries, 'Update showcase')
-  return { uploaded: missing.length, removed: old.length }
+  return { uploaded: missing.length, removed: old.length, sha }
 }

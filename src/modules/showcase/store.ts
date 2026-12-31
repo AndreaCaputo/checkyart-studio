@@ -19,6 +19,8 @@ export interface Choices {
 export interface Published {
   at: string
   key: string
+  /** The page data as GitHub knows it: tells whether another device published after this one. */
+  sha?: string
 }
 
 /** The text is never empty: nothing may be published without a signature. */
@@ -27,12 +29,19 @@ export async function getChoices(): Promise<Choices> {
   const strength = STRENGTHS.find((x) => x === v?.strength) ?? 'medium'
   return { serviceIds: v?.serviceIds ?? [], watermark: { text: v?.text?.trim() || `© ${(await getArtistProfile()).name}`, strength } }
 }
-export async function saveChoices(patch: { serviceIds?: UUID[]; text?: string; strength?: Watermark['strength'] }) {
+export async function saveChoices(patch: { text?: string; strength?: Watermark['strength'] }) {
   await db.transaction('rw', db.settings, async () => {
     const old = (await db.settings.get(CHOICES))?.value as object | undefined
     await db.settings.put({ key: CHOICES, value: { ...old, ...patch } })
   })
 }
+/** Add or remove one service, reading the list inside the write so quick taps never undo each other. */
+export const toggleService = (id: UUID, on: boolean) =>
+  db.transaction('rw', db.settings, async () => {
+    const old = (await db.settings.get(CHOICES))?.value as { serviceIds?: UUID[] } | undefined
+    const rest = (old?.serviceIds ?? []).filter((x) => x !== id)
+    await db.settings.put({ key: CHOICES, value: { ...old, serviceIds: on ? [...rest, id] : rest } })
+  })
 export const getPublished = async () => (await db.settings.get(PUBLISHED))?.value as Published | undefined
 
 export interface Built {
@@ -92,20 +101,22 @@ export const useProgress = () =>
   }, () => progress)
 
 /** Returns false when a publication is already running. */
-export async function publish(target: GithubTarget): Promise<boolean> {
+export async function publish(target: GithubTarget, replace = false): Promise<boolean> {
   if (progress) return false
   setProgress({ done: 0, total: 0 })
   window.addEventListener('beforeunload', warn)
   try {
     const { data, images, key } = await buildFromDb()
     const { watermark } = await getChoices()
-    await publishToGithub(target, {
+    const { sha } = await publishToGithub(target, {
+      lastSha: (await getPublished())?.sha,
+      replace,
       json: JSON.stringify(data),
       paths: [...images.keys()],
       render: async (path) => blobToBase64(await drawImage(images.get(path)!, watermark)),
       onProgress: (done, total) => setProgress({ done, total }),
     })
-    await db.settings.put({ key: PUBLISHED, value: { at: data.updatedAt, key } satisfies Published })
+    await db.settings.put({ key: PUBLISHED, value: { at: data.updatedAt, key, sha } satisfies Published })
     return true
   } finally {
     window.removeEventListener('beforeunload', warn)

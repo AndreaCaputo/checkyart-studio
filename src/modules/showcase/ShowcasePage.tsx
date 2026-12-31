@@ -14,7 +14,7 @@ import { Checkbox, Field, Input } from '@/ui/Field'
 import { Tabs } from '@/ui/misc'
 import { PageHeader } from '@/ui/PageHeader'
 import { useToast } from '@/ui/Toast'
-import { buildFromDb, forgetConnection, getChoices, getConnection, getPublished, ImageProblem, publish, saveChoices, saveConnection, useProgress, type Connection } from './store'
+import { buildFromDb, forgetConnection, getChoices, getConnection, getPublished, ImageProblem, publish, saveChoices, saveConnection, toggleService, useProgress, type Connection } from './store'
 import { useSignedCopy } from './ShowcasePreview'
 
 function useErrorText() {
@@ -34,15 +34,16 @@ export function ShowcasePage() {
   const published = useLiveQuery(getPublished, [], null)
   const progress = useProgress()
   const [connection, setConnection] = useState(getConnection)
-  const [asking, setAsking] = useState(false)
+  const [asking, setAsking] = useState<'publish' | 'replace'>()
 
-  async function run() {
-    setAsking(false)
+  async function run(replace = false) {
+    setAsking(undefined)
     if (!connection) return
     try {
-      if (await publish(connection)) toast(t('showcase.done'))
+      if (await publish(connection, replace)) toast(t('showcase.done'))
     } catch (e) {
-      toast(errorText(e), 'error')
+      if (e instanceof PublishError && e.problem === 'otherDevice') setAsking('replace')
+      else toast(errorText(e), 'error')
     }
   }
   const state = !published ? 'never' : published.key === built?.key ? 'same' : 'changes'
@@ -77,7 +78,7 @@ export function ShowcasePage() {
                 </p>
                 {!connection && <p className="mt-1 text-sm">{t('showcase.state.connect')}</p>}
               </div>
-              <Button icon={<UploadCloud className="size-4" />} disabled={!connection} onClick={() => setAsking(true)}>{t('showcase.publish')}</Button>
+              <Button icon={<UploadCloud className="size-4" />} disabled={!connection} onClick={() => setAsking('publish')}>{t('showcase.publish')}</Button>
             </div>
           )}
         </section>
@@ -87,8 +88,11 @@ export function ShowcasePage() {
         <SignatureCard />
         <GithubCard connection={connection} onChange={setConnection} busy={!!progress} />
       </div>
-      <ConfirmDialog open={asking} title={t('showcase.confirm.title')} confirmLabel={t('showcase.publish')} onConfirm={() => void run()} onCancel={() => setAsking(false)}>
+      <ConfirmDialog open={asking === 'publish'} title={t('showcase.confirm.title')} confirmLabel={t('showcase.publish')} onConfirm={() => void run()} onCancel={() => setAsking(undefined)}>
         {t('showcase.confirm.body')}
+      </ConfirmDialog>
+      <ConfirmDialog open={asking === 'replace'} danger title={t('showcase.replace.title')} confirmLabel={t('showcase.replace.action')} onConfirm={() => void run(true)} onCancel={() => setAsking(undefined)}>
+        {t('showcase.replace.body')}
       </ConfirmDialog>
     </div>
   )
@@ -110,7 +114,7 @@ function ServicesCard() {
             label={s.name}
             description={[tp('showcase.services.designs', s.catalogItemIds.length), s.price !== undefined ? formatEUR(s.price) : ''].filter(Boolean).join(' · ')}
             checked={serviceIds.includes(s.id)}
-            onChange={(on) => void saveChoices({ serviceIds: on ? [...serviceIds, s.id] : serviceIds.filter((id) => id !== s.id) })}
+            onChange={(on) => void toggleService(s.id, on)}
           />
         ))}
         <p className="mt-2 text-xs text-ink-soft">{t('showcase.services.works')}</p>
