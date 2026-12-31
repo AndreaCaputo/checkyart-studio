@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_PRICING_RULES, type CatalogItem, type PortfolioWork, type Service, type ServiceCategory } from '@/db/types'
 import { DATA_FILE, MARKER, parseRepo, publishToGithub, checkTarget, type PublishInput } from './githubPublish'
-import { buildShowcase, contentKey, publicStatus, type ShowcaseSource } from './showcase'
+import { buildShowcase, contentKey, publicStatus, splitEmails, type ShowcaseSource } from './showcase'
 
 const base = { schemaVersion: 7, createdAt: 'SECRET', updatedAt: 'SECRET' }
 const item = (id: string, x: Partial<CatalogItem> = {}): CatalogItem => ({ ...base, id, code: 'SECRET', assetType: 'emote', name: id, description: 'SECRET', notes: 'SECRET', tags: ['SECRET'], status: 'active', imageFileId: `f-${id}`, ...x })
@@ -161,5 +161,12 @@ describe('publishing to GitHub', () => {
   it('reads a repository name or its address', () => {
     expect(['me/site', ' https://github.com/me/site.git ', 'https://github.com/me/site/'].map(parseRepo)).toEqual(['me/site', 'me/site', 'me/site'])
     expect([parseRepo('site'), parseRepo('https://evil.com/me/site')]).toEqual([undefined, undefined])
+  })
+})
+
+describe('emails in the bio', () => {
+  it('finds the addresses and leaves the rest as written', () => {
+    expect(splitEmails('Ciao!\nScrivi a me.art+x@mail.co.uk.')).toEqual(['Ciao!\nScrivi a ', 'me.art+x@mail.co.uk', '.'])
+    expect(splitEmails('su Twitch @me, 3@4')).toEqual(['su Twitch @me, 3@4'])
   })
 })

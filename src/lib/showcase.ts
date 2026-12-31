@@ -165,6 +165,9 @@ export function buildShowcase(src: ShowcaseSource, now: Date = new Date()): { da
   }
 }
 
+/** Splits a text around its email addresses: the odd pieces are the addresses. */
+export const splitEmails = (text: string) => text.split(/([\w.+-]+@[a-z\d-]+(?:\.[a-z\d-]+)+)/i)
+
 /** Same content = same text, whenever it was built. */
 export const contentKey = (d: ShowcaseData) => fingerprint(JSON.stringify({ ...d, updatedAt: '' }))
 

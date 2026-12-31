@@ -6,7 +6,7 @@ import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNod
 import { ArrowLeft, ArrowRight, Brush, CalendarClock, ExternalLink, Palette, RefreshCw, X } from 'lucide-react'
 import type { StudioStatus } from '@/db/types'
 import { tagsOf } from '@/lib/publicPortfolio'
-import { publicStatus, type ShowcaseData, type ShowcaseService, type ShowcaseWork } from '@/lib/showcase'
+import { publicStatus, splitEmails, type ShowcaseData, type ShowcaseService, type ShowcaseWork } from '@/lib/showcase'
 import { foldTimer } from '@/lib/serviceStatus'
 import { EmptyState, Tag } from '@/ui/plain'
 import { siteText, type SiteLang, type SiteText } from './text'
@@ -50,7 +50,7 @@ export function Showcase({ data, Img, lang, onLang, route, go }: {
         {!service && (
           <>
             <div className="mt-4"><Tag tone={TONE[artist.status]}>{t(`site.status.${artist.status}`)}</Tag></div>
-            {artist.bio.trim() && <p className="mt-4 max-w-2xl whitespace-pre-line text-ink-soft sm:text-lg">{artist.bio}</p>}
+            {artist.bio.trim() && <p className="mt-4 max-w-2xl whitespace-pre-line text-ink-soft sm:text-lg"><Bio text={artist.bio} /></p>}
             <Links data={data} />
           </>
         )}
@@ -78,6 +78,12 @@ export function Showcase({ data, Img, lang, onLang, route, go }: {
     </div>
   )
 }
+
+/** The bio as written, with the email addresses ready to tap. */
+const Bio = ({ text }: { text: string }) =>
+  splitEmails(text).map((part, i) =>
+    i % 2 ? <a key={i} href={`mailto:${part}`} className="-my-2 inline-block break-all py-2 font-semibold text-deep-purple underline underline-offset-4">{part}</a> : part,
+  )
 
 function Links({ data }: { data: ShowcaseData }) {
   if (!data.artist.links.length) return null
