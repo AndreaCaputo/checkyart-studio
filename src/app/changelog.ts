@@ -26,6 +26,38 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '3.6.0',
+    date: '2026-12-31',
+    it: {
+      headline: 'La vetrina con lo stile dello studio',
+      sections: [
+        {
+          title: 'Sito clienti',
+          items: [
+            'Nuovo aspetto: barra in alto, scheda di presentazione e schede bianche come nello studio, su telefono, tablet e computer.',
+            'La pagina di ogni servizio ha un riepilogo con prezzo, posti, consegna e un pulsante per contattarti.',
+            'L’email della bio compare anche tra i contatti nella pagina dei servizi.',
+            'Chi ha il sito aperto vede un avviso per ricaricare quando pubblichi qualcosa di nuovo.',
+          ],
+        },
+      ],
+    },
+    en: {
+      headline: 'The showcase in the studio style',
+      sections: [
+        {
+          title: 'Client site',
+          items: [
+            'New look: top bar, introduction card and white cards as in the studio, on phones, tablets and computers.',
+            'Every service page has a summary with price, slots, delivery and a button to contact you.',
+            'The email address in your bio also appears among the contacts on the service pages.',
+            'Visitors with the site open see a notice to reload when you publish something new.',
+          ],
+        },
+      ],
+    },
+  },
+  {
     version: '3.5.1',
     date: '2026-12-31',
     it: {

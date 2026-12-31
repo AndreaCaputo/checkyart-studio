@@ -1,11 +1,11 @@
 import { useEffect, useState } from 'react'
 import { RefreshCw } from 'lucide-react'
+import { Button } from '@/ui/Button'
 import type { SiteText } from './text'
 import { onlineVersion, versionOf } from './version'
 
 /** How often an open page looks for news. */
 const CHECK_EVERY_MS = 10 * 60 * 1000
-const BUTTON = 'h-11 shrink-0 rounded-full px-4 text-sm font-semibold'
 
 /**
  * Tells a visitor who left the page open that the artist published something new.
@@ -41,8 +41,8 @@ export function UpdateNotice({ updatedAt, t }: { updatedAt: string; t: SiteText[
             <strong>{t('site.update.title')}</strong> {t('site.update.body')}
           </p>
           <div className="ml-auto flex gap-1">
-            <button type="button" onClick={() => setSeen(online)} className={`${BUTTON} text-deep-purple hover:bg-lavender-light`}>{t('site.update.later')}</button>
-            <button type="button" onClick={() => location.reload()} className={`${BUTTON} bg-deep-purple text-on-accent`}>{t('site.update.reload')}</button>
+            <Button variant="ghost" onClick={() => setSeen(online)}>{t('site.update.later')}</Button>
+            <Button onClick={() => location.reload()}>{t('site.update.reload')}</Button>
           </div>
         </div>
       )}

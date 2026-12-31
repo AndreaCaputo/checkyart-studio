@@ -3,6 +3,7 @@ import { StrictMode, useEffect, useState } from 'react'
 import { createRoot } from 'react-dom/client'
 import { ImageOff } from 'lucide-react'
 import type { ShowcaseData } from '@/lib/showcase'
+import { Button } from '@/ui/Button'
 import { EmptyState } from '@/ui/plain'
 import { Showcase, type SiteImage, type SiteRoute } from './Showcase'
 import { siteText, type SiteLang } from './text'
@@ -65,7 +66,7 @@ function Site() {
           icon={ImageOff}
           title={t('site.error.title')}
           description={t('site.error.body')}
-          action={<button type="button" onClick={() => location.reload()} className="h-11 rounded-full bg-deep-purple px-5 text-sm font-semibold text-on-accent">{t('site.retry')}</button>}
+          action={<Button onClick={() => location.reload()}>{t('site.retry')}</Button>}
         />
       </main>
     )

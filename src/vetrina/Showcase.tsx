@@ -1,13 +1,16 @@
 /**
  * The public site, used both by the site itself and by the preview inside the studio.
  * It knows only `ShowcaseData`: no database, no studio texts, no way to reach private data.
+ * Same look as the studio (top bar, cards, eyebrow titles), always in the Lavanda colours.
  */
 import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
-import { ArrowLeft, ArrowRight, Brush, CalendarClock, ExternalLink, Palette, RefreshCw, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Brush, CalendarClock, ExternalLink, Mail, Palette, RefreshCw, Users, X } from 'lucide-react'
 import type { StudioStatus } from '@/db/types'
 import { tagsOf } from '@/lib/publicPortfolio'
 import { publicStatus, splitEmails, type ShowcaseData, type ShowcaseService, type ShowcaseWork } from '@/lib/showcase'
 import { foldTimer } from '@/lib/serviceStatus'
+import { Button } from '@/ui/Button'
+import { PageHeader } from '@/ui/PageHeader'
 import { EmptyState, Tag } from '@/ui/plain'
 import { siteText, type SiteLang, type SiteText } from './text'
 
@@ -15,8 +18,53 @@ export type SiteRoute = { page: 'portfolio' } | { page: 'services'; id?: string 
 /** Draws a published image: a plain file on the site, a fresh signed copy in the preview. */
 export type SiteImage = ComponentType<{ path: string; alt: string; className?: string }>
 
-const TONE: Record<StudioStatus, 'mint' | 'butter' | 'rose'> = { open: 'mint', waitlist: 'butter', closed: 'rose' }
-const PILL = 'inline-flex min-h-11 items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors'
+const TONE: Record<StudioStatus, { dot: string; pill: string }> = {
+  open: { dot: 'bg-mint-ink', pill: 'bg-mint text-mint-ink' },
+  waitlist: { dot: 'bg-butter-ink', pill: 'bg-butter text-butter-ink' },
+  closed: { dot: 'bg-rose-ink', pill: 'bg-rose text-rose-ink' },
+}
+const WIDTH = 'mx-auto w-full max-w-6xl px-4 sm:px-6'
+const PILL = 'inline-flex min-h-11 max-w-full items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors'
+const SOFT = 'bg-lavender-light text-deep-purple hover:bg-lavender'
+const STRONG = 'bg-deep-purple text-on-accent hover:bg-deep-purple-dark'
+const EYEBROW = 'text-sm font-bold uppercase tracking-[0.18em] text-deep-purple'
+
+function StatusPill({ status, children }: { status: StudioStatus; children: ReactNode }) {
+  return (
+    <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${TONE[status].pill}`}>
+      <span className={`size-2 rounded-full ${TONE[status].dot}`} aria-hidden /> {children}
+    </span>
+  )
+}
+
+/** "Checkyart" with the italic "art" of the studio logo. */
+function Wordmark({ name }: { name: string }) {
+  if (!name.endsWith('art')) return name
+  return <>{name.slice(0, -3)}<em className="font-medium text-deep-purple">art</em></>
+}
+
+/** The pill with the chosen part in white, as in the studio. */
+function Segments<T extends string>({ value, options, onChange, current, className = '' }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; current: 'page' | 'pressed'; className?: string }) {
+  return (
+    <div className={`flex rounded-full bg-lavender-light p-1 ${className}`}>
+      {options.map((o) => {
+        const on = o.value === value
+        return (
+          <button
+            key={o.value}
+            type="button"
+            aria-current={current === 'page' && on ? 'page' : undefined}
+            aria-pressed={current === 'pressed' ? on : undefined}
+            onClick={() => onChange(o.value)}
+            className={`h-10 min-w-11 flex-1 rounded-full px-4 text-sm font-semibold transition-colors ${on ? 'bg-surface text-deep-purple shadow-sm' : 'text-ink-soft hover:text-ink'}`}
+          >
+            {o.label}
+          </button>
+        )
+      })}
+    </div>
+  )
+}
 
 export function Showcase({ data, Img, lang, onLang, route, go }: {
   data: ShowcaseData
@@ -30,52 +78,73 @@ export function Showcase({ data, Img, lang, onLang, route, go }: {
   const { t } = text
   const { artist } = data
   const service = route.page === 'services' ? data.services.find((s) => s.id === route.id) : undefined
-  const [first, last] = artist.name.endsWith('art') ? [artist.name.slice(0, -3), 'art'] : [artist.name, '']
   return (
     <div className="flex min-h-dvh flex-col" lang={lang}>
-      <header className="mx-auto w-full max-w-6xl px-4 pt-8 sm:px-6 sm:pt-10">
-        <div className="flex items-start justify-between gap-4">
-          <h1 className={`min-w-0 break-words font-semibold tracking-tight ${service ? 'text-3xl sm:text-4xl' : 'text-5xl sm:text-7xl'}`}>
-            {first}
-            {last && <em className="font-medium text-deep-purple">{last}</em>}
-          </h1>
-          <div className="flex shrink-0 rounded-full bg-lavender-light p-1" role="group" aria-label={t('site.language')}>
-            {(['it', 'en'] as const).map((l) => (
-              <button key={l} type="button" aria-pressed={l === lang} onClick={() => onLang(l)} className={`h-9 min-w-10 rounded-full px-3 text-xs font-bold uppercase ${l === lang ? 'bg-surface text-deep-purple shadow-sm' : 'text-ink-soft'}`}>
-                {l}
-              </button>
-            ))}
+      <header className="sticky top-0 z-20 border-b border-line bg-surface">
+        <div className={`${WIDTH} flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2`}>
+          <button type="button" onClick={() => go({ page: 'portfolio' })} className="flex min-h-12 min-w-0 flex-1 basis-32 items-center gap-2.5 rounded-xl sm:flex-none sm:shrink sm:basis-auto">
+            <img src="./favicon.svg" alt="" className="size-9 shrink-0" />
+            <span className="truncate font-display text-2xl font-semibold tracking-tight"><Wordmark name={artist.name} /></span>
+          </button>
+          <nav aria-label={t('site.nav.aria')} className="order-last w-full sm:order-none sm:ml-auto sm:w-auto">
+            <Segments current="page" value={route.page} onChange={(page) => go({ page })} options={(['portfolio', 'services'] as const).map((p) => ({ value: p, label: t(`site.nav.${p}`) }))} />
+          </nav>
+          <div role="group" aria-label={t('site.language')}>
+            <Segments current="pressed" value={lang} onChange={onLang} options={[{ value: 'it', label: 'IT' }, { value: 'en', label: 'EN' }]} />
           </div>
         </div>
-        {!service && (
+      </header>
+      <main className={`${WIDTH} flex-1 py-6 sm:py-8`}>
+        {route.page === 'portfolio' && (
           <>
-            <div className="mt-4"><Tag tone={TONE[artist.status]}>{t(`site.status.${artist.status}`)}</Tag></div>
-            {artist.bio.trim() && <p className="mt-4 max-w-2xl whitespace-pre-line text-ink-soft sm:text-lg"><Bio text={artist.bio} /></p>}
-            <Links data={data} />
+            <Intro data={data} t={t} />
+            <Works works={data.works} Img={Img} text={text} />
           </>
         )}
-      </header>
-      <nav aria-label={t('site.nav.aria')} className="sticky top-0 z-10 mt-6 border-b border-line bg-canvas">
-        <div className="mx-auto flex max-w-6xl gap-6 px-4 sm:px-6">
-          {(['portfolio', 'services'] as const).map((p) => (
-            <button key={p} type="button" aria-current={route.page === p ? 'page' : undefined} onClick={() => go({ page: p })} className={`-mb-px min-h-13 border-b-2 text-base font-semibold ${route.page === p ? 'border-deep-purple text-deep-purple' : 'border-transparent text-ink-soft hover:text-ink'}`}>
-              {t(`site.nav.${p}`)}
-            </button>
-          ))}
-        </div>
-      </nav>
-      <main className="mx-auto w-full max-w-6xl flex-1 px-4 py-8 sm:px-6">
-        {route.page === 'portfolio' && <Works works={data.works} Img={Img} text={text} />}
-        {route.page === 'services' && !service && <Services data={data} Img={Img} text={text} go={go} />}
+        {route.page === 'services' && !service && (
+          <>
+            <PageHeader
+              title={t('site.nav.services')}
+              description={data.services.length ? t('site.services.lead') : undefined}
+              actions={<StatusPill status={artist.status}>{t(`site.status.${artist.status}`)}</StatusPill>}
+            />
+            <Services data={data} Img={Img} text={text} go={go} />
+          </>
+        )}
         {service && <ServiceView key={service.id} service={service} data={data} Img={Img} text={text} onBack={() => go({ page: 'services' })} />}
       </main>
-      <footer className="mt-8 border-t border-line">
-        <div className="mx-auto grid max-w-6xl gap-1 px-4 py-6 text-xs text-ink-soft sm:px-6">
+      <footer className="border-t border-line bg-surface">
+        <div className={`${WIDTH} grid gap-1 py-6 text-xs text-ink-soft`}>
           <p>{t('site.rights', { year: data.updatedAt.slice(0, 4), name: artist.name })}</p>
           <p>{t('site.updated', { date: text.day(data.updatedAt.slice(0, 10)) })}</p>
         </div>
       </footer>
     </div>
+  )
+}
+
+/** Who the artist is: the profile card of the studio, laid out for a wide page. */
+function Intro({ data: { artist }, t }: { data: ShowcaseData; t: SiteText['t'] }) {
+  return (
+    <section className="card mb-8 overflow-clip">
+      <div className="h-14 bg-lavender sm:h-20" />
+      <div className="grid grid-cols-1 gap-4 px-5 pb-5 sm:px-7 sm:pb-7">
+        <div className="-mt-8 flex items-end justify-between gap-4 sm:-mt-10">
+          <span className="grid size-16 shrink-0 place-items-center rounded-full bg-deep-purple text-xl font-bold uppercase text-on-accent ring-4 ring-surface sm:size-20 sm:text-2xl" aria-hidden>
+            {artist.name.trim().slice(0, 2)}
+          </span>
+          <StatusPill status={artist.status}>{t(`site.status.${artist.status}`)}</StatusPill>
+        </div>
+        <div className="grid grid-cols-1 items-start gap-4 md:grid-cols-2 md:gap-10">
+          <div className="grid min-w-0 grid-cols-1 gap-4">
+            <h1 className="wrap-anywhere text-4xl font-semibold tracking-tight sm:text-5xl"><Wordmark name={artist.name} /></h1>
+            {artist.links.length > 0 && <div className="flex flex-wrap gap-2 max-md:hidden"><Links data={artist.links} /></div>}
+          </div>
+          {artist.bio.trim() && <p className="min-w-0 whitespace-pre-line wrap-anywhere text-ink-soft"><Bio text={artist.bio.trim()} /></p>}
+          {artist.links.length > 0 && <div className="flex flex-wrap gap-2 md:hidden"><Links data={artist.links} /></div>}
+        </div>
+      </div>
+    </section>
   )
 }
 
@@ -85,18 +154,12 @@ const Bio = ({ text }: { text: string }) =>
     i % 2 ? <a key={i} href={`mailto:${part}`} className="-my-2 inline-block break-all py-2 font-semibold text-deep-purple underline underline-offset-4">{part}</a> : part,
   )
 
-function Links({ data }: { data: ShowcaseData }) {
-  if (!data.artist.links.length) return null
-  return (
-    <div className="mt-5 flex flex-wrap gap-2">
-      {data.artist.links.map((l) => (
-        <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer" className={`${PILL} bg-lavender-light text-deep-purple hover:bg-lavender`}>
-          {l.label} <ExternalLink className="size-3.5" aria-hidden />
-        </a>
-      ))}
-    </div>
-  )
-}
+const Links = ({ data }: { data: ShowcaseData['artist']['links'] }) =>
+  data.map((l) => (
+    <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer" className={`${PILL} ${SOFT}`}>
+      <span className="truncate">{l.label}</span> <ExternalLink className="size-3.5 shrink-0" aria-hidden />
+    </a>
+  ))
 
 function Works({ works, Img, text: { t, day } }: { works: ShowcaseWork[]; Img: SiteImage; text: SiteText }) {
   const [tag, setTag] = useState<string>()
@@ -105,31 +168,40 @@ function Works({ works, Img, text: { t, day } }: { works: ShowcaseWork[]; Img: S
   const shown = works.filter((w) => !tag || w.tags.includes(tag))
   const index = shown.findIndex((w) => w.id === openId)
   if (!works.length) return <EmptyState icon={Palette} title={t('site.works.empty')} />
+  // One tag shared by every work filters nothing.
+  const useful = tags.some((x) => works.some((w) => !w.tags.includes(x)))
   return (
-    <>
-      {tags.length > 0 && (
-        <div className="mb-6 flex flex-wrap gap-2" role="group" aria-label={t('site.filter')}>
+    <section>
+      <div className="mb-4 flex items-baseline justify-between gap-4">
+        <h2 className="text-2xl font-semibold">{t('site.nav.portfolio')}</h2>
+        <p className="text-sm text-ink-soft">{t(shown.length === 1 ? 'site.works_one' : 'site.works_other', { n: shown.length })}</p>
+      </div>
+      {useful && (
+        <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label={t('site.filter')}>
           {[undefined, ...tags].map((x) => (
-            <button key={x ?? ''} type="button" aria-pressed={tag === x} onClick={() => setTag(x)} className={`${PILL} ${tag === x ? 'bg-deep-purple text-on-accent' : 'bg-lavender-light text-deep-purple hover:bg-lavender'}`}>
-              {x ?? t('site.all')}
+            <button key={x ?? ''} type="button" aria-pressed={tag === x} onClick={() => setTag(x)} className={`${PILL} ${tag === x ? STRONG : SOFT}`}>
+              <span className="truncate">{x ?? t('site.all')}</span>
             </button>
           ))}
         </div>
       )}
-      <ul className="grid grid-cols-2 gap-3 sm:gap-5 md:grid-cols-3">
+      <ul className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3">
         {shown.map((w) => (
-          <li key={w.id}>
-            <button type="button" onClick={() => setOpenId(w.id)} className="group grid w-full gap-2 text-left">
-              <span className="block aspect-square overflow-hidden rounded-2xl bg-lavender-light">
+          <li key={w.id} className="min-w-0">
+            <button type="button" onClick={() => setOpenId(w.id)} className="card group flex size-full flex-col gap-2 p-2 text-left transition-colors hover:border-soft-purple sm:p-2.5">
+              <span className="block aspect-square w-full overflow-hidden rounded-xl bg-lavender-light">
                 <Img path={w.thumb} alt="" className="size-full object-contain transition-transform group-hover:scale-[1.03] motion-reduce:transition-none" />
               </span>
-              <span className="truncate text-sm font-semibold">{w.title}</span>
+              <span className="w-full truncate px-1 text-sm font-semibold">{w.title}</span>
+              {w.tags.length > 0 && (
+                <span className="flex max-w-full flex-wrap gap-1 px-1 pb-1">{w.tags.map((x) => <Tag key={x}>{x}</Tag>)}</span>
+              )}
             </button>
           </li>
         ))}
       </ul>
       {index >= 0 && <Viewer work={shown[index]} Img={Img} t={t} day={day} onClose={() => setOpenId(undefined)} onPrev={index > 0 ? () => setOpenId(shown[index - 1].id) : undefined} onNext={index < shown.length - 1 ? () => setOpenId(shown[index + 1].id) : undefined} />}
-    </>
+    </section>
   )
 }
 
@@ -139,7 +211,6 @@ function Viewer({ work, Img, t, day, onClose, onPrev, onNext }: { work: Showcase
     const d = ref.current
     if (d && !d.open) d.showModal()
   }, [])
-  const step = `${PILL} bg-lavender-light text-deep-purple hover:bg-lavender disabled:pointer-events-none disabled:opacity-40`
   return (
     <dialog
       ref={ref}
@@ -157,12 +228,12 @@ function Viewer({ work, Img, t, day, onClose, onPrev, onNext }: { work: Showcase
     >
       <div className="grid gap-4 p-4 sm:p-6">
         <div className="flex items-center justify-between gap-4">
-          <h2 className="min-w-0 break-words text-2xl font-semibold">{work.title}</h2>
+          <h2 className="min-w-0 wrap-anywhere text-2xl font-semibold">{work.title}</h2>
           <button type="button" onClick={onClose} aria-label={t('site.close')} className="grid size-11 shrink-0 place-items-center rounded-full text-ink-soft hover:bg-lavender-light">
             <X className="size-5" />
           </button>
         </div>
-        <div className="grid h-[58dvh] place-items-center overflow-hidden rounded-2xl bg-lavender-light">
+        <div className="grid max-h-[58dvh] w-full place-items-center max-sm:aspect-square sm:h-[58dvh] overflow-hidden rounded-xl bg-lavender-light">
           <Img key={work.image} path={work.image} alt={work.title} className="max-h-[58dvh] max-w-full object-contain" />
         </div>
         {work.description && <p className="whitespace-pre-line text-sm">{work.description}</p>}
@@ -171,8 +242,8 @@ function Viewer({ work, Img, t, day, onClose, onPrev, onNext }: { work: Showcase
           {work.date && <span className="text-xs text-ink-soft">{day(work.date)}</span>}
         </div>
         <div className="flex justify-between gap-2">
-          <button type="button" className={step} disabled={!onPrev} onClick={onPrev}><ArrowLeft className="size-4" /> {t('site.work.prev')}</button>
-          <button type="button" className={step} disabled={!onNext} onClick={onNext}>{t('site.work.next')} <ArrowRight className="size-4" /></button>
+          <Button variant="secondary" icon={<ArrowLeft className="size-4" />} disabled={!onPrev} onClick={onPrev}>{t('site.work.prev')}</Button>
+          <Button variant="secondary" disabled={!onNext} onClick={onNext}>{t('site.work.next')} <ArrowRight className="size-4" /></Button>
         </div>
       </div>
     </dialog>
@@ -184,136 +255,185 @@ function Services({ data, Img, text: { t, euro }, go }: { data: ShowcaseData; Im
   if (!data.services.length) return <EmptyState icon={Brush} title={t('site.services.empty')} />
   return (
     <div className="grid gap-10">
-      {groups.map((g) => (
-        <section key={g}>
-          {g && <h2 className="mb-4 text-2xl font-semibold">{g}</h2>}
-          <ul className="grid gap-5 sm:grid-cols-2 lg:grid-cols-3">
-            {data.services.filter((s) => s.category === g).map((s) => {
-              const status = publicStatus(s, data.artist.status)
-              const cover = s.cover ?? s.designs[0]?.image
-              return (
-                <li key={s.id} className="card overflow-clip transition-colors hover:border-soft-purple">
-                  <button type="button" onClick={() => go({ page: 'services', id: s.id })} className="flex size-full flex-col text-left">
-                    <span className="block aspect-video w-full overflow-hidden bg-lavender-light">{cover && <Img path={cover} alt="" className="size-full object-cover" />}</span>
-                    <span className="grid w-full gap-2 p-4">
-                      <span className="font-display text-xl font-semibold">{s.name}</span>
-                      <span className="flex flex-wrap items-center justify-between gap-2">
-                        <span className="text-sm font-semibold">{s.price !== undefined && t('site.from', { price: euro(s.price) })}</span>
-                        <Tag tone={TONE[status]}>{t(`site.service.${status}`)}</Tag>
+      {groups.map((g) => {
+        const services = data.services.filter((s) => s.category === g)
+        return (
+          <section key={g}>
+            {g && <h2 className={`${EYEBROW} mb-3 wrap-anywhere font-sans`}>{g}</h2>}
+            <ul className={`grid gap-4 sm:grid-cols-2 ${services.length > 2 ? 'lg:grid-cols-3' : ''}`}>
+              {services.map((s) => {
+                const status = publicStatus(s, data.artist.status)
+                const cover = s.cover ?? s.designs[0]?.image
+                return (
+                  <li key={s.id} className="min-w-0">
+                    <button type="button" onClick={() => go({ page: 'services', id: s.id })} className="card group flex size-full flex-col p-2.5 text-left transition-colors hover:border-soft-purple">
+                      <span className="grid aspect-video w-full place-items-center overflow-hidden rounded-xl bg-lavender-light text-soft-purple">
+                        {cover ? <Img path={cover} alt="" className={`size-full ${s.cover ? 'object-cover' : 'object-contain'} transition-transform group-hover:scale-[1.02] motion-reduce:transition-none`} /> : <Brush className="size-8" aria-hidden />}
                       </span>
-                      <Slots service={s} status={status} t={t} />
-                    </span>
-                  </button>
-                </li>
-              )
-            })}
-          </ul>
-        </section>
-      ))}
+                      <span className="flex w-full flex-1 flex-col gap-3 px-2 pb-1.5 pt-3.5">
+                        <span className="flex items-start justify-between gap-3">
+                          <span className="min-w-0 wrap-anywhere font-display text-xl font-semibold leading-tight">{s.name}</span>
+                          <StatusPill status={status}>{t(`site.service.${status}`)}</StatusPill>
+                        </span>
+                        <span className="mt-auto flex min-h-6 items-center justify-between gap-3">
+                          {s.price !== undefined && <span className="font-semibold text-deep-purple">{t('site.from', { price: euro(s.price) })}</span>}
+                          <span className="ml-auto text-xs text-ink-soft">{slotsText(s, status, t)}</span>
+                        </span>
+                      </span>
+                    </button>
+                  </li>
+                )
+              })}
+            </ul>
+          </section>
+        )
+      })}
     </div>
   )
 }
 
-function Slots({ service: { slots }, status, t }: { service: ShowcaseService; status: StudioStatus; t: SiteText['t'] }) {
-  if (!slots || status === 'closed') return null
-  return <span className="text-xs text-ink-soft">{t(slots.free === 1 ? 'site.slots_one' : 'site.slots_other', { n: slots.free, total: slots.total })}</span>
+function slotsText({ slots }: ShowcaseService, status: StudioStatus, t: SiteText['t']) {
+  if (!slots || status === 'closed') return ''
+  return t(slots.free === 1 ? 'site.slots_one' : 'site.slots_other', { n: slots.free, total: slots.total })
 }
 
-const Block = ({ title, children }: { title: string; children: ReactNode }) => (
-  <section className="grid content-start gap-3">
-    <h3 className="text-xl font-semibold">{title}</h3>
+const Block = ({ title, children, className = '' }: { title: string; children: ReactNode; className?: string }) => (
+  <section className={`card grid grid-cols-1 content-start gap-3 p-5 sm:p-6 ${className}`}>
+    <h2 className="text-xl font-semibold">{title}</h2>
     {children}
   </section>
 )
 const Row = ({ name, note, value }: { name: string; note?: string; value?: string }) => (
-  <li className="flex items-baseline justify-between gap-4 border-b border-line py-2.5 last:border-0">
-    <span className="min-w-0">
+  <li className="flex items-baseline justify-between gap-4 border-b border-line py-2.5 first:pt-0 last:border-0 last:pb-0">
+    <span className="min-w-0 wrap-anywhere">
       <span className="block text-sm font-semibold">{name}</span>
       {note && <span className="block text-xs text-ink-soft">{note}</span>}
     </span>
-    {value && <span className="shrink-0 text-sm font-semibold tabular-nums">{value}</span>}
+    {value && <span className="shrink-0 text-sm font-semibold tabular-nums text-deep-purple">{value}</span>}
+  </li>
+)
+const Fact = ({ icon: Icon, name, children }: { icon: ComponentType<{ className?: string }>; name?: string; children: ReactNode }) => (
+  <li className="flex items-center gap-2.5">
+    <Icon className="size-4 shrink-0 text-deep-purple" />
+    {name && <span className="text-ink-soft">{name}</span>}
+    <span className={name ? 'ml-auto text-right font-semibold' : 'font-semibold'}>{children}</span>
   </li>
 )
 
 function ServiceView({ service: s, data, Img, text, onBack }: { service: ShowcaseService; data: ShowcaseData; Img: SiteImage; text: SiteText; onBack: () => void }) {
   const { t, euro, day } = text
-  const status = publicStatus(s, data.artist.status)
+  const contact = useRef<HTMLElement>(null)
+  const { artist } = data
+  const status = publicStatus(s, artist.status)
   const { timer } = foldTimer(s)
   const names = (ids: string[]) => (ids.length ? t('site.onlyFor', { names: s.designs.filter((d) => ids.includes(d.id)).map((d) => d.name).join(', ') }) : '')
   const notes = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(' · ')
-  const when = data.artist.status === 'closed' ? '' : timer?.start ? t('site.opens', { date: day(timer.start, true) }) : timer?.end && status !== 'closed' ? t('site.closes', { date: day(timer.end, true) }) : ''
+  const when = artist.status === 'closed' ? '' : timer?.start ? t('site.opens', { date: day(timer.start, true) }) : timer?.end && status !== 'closed' ? t('site.closes', { date: day(timer.end, true) }) : ''
+  const slots = slotsText(s, status, t)
+  const emails = [...new Set(splitEmails(artist.bio).filter((_, i) => i % 2))]
+  const reachable = emails.length + artist.links.length > 0
   return (
-    <article className="grid gap-8">
-      <button type="button" onClick={onBack} className={`${PILL} -ml-4 justify-self-start text-deep-purple hover:bg-lavender-light`}>
+    <article>
+      <button type="button" onClick={onBack} className={`${PILL} mb-3 -ml-4 text-deep-purple hover:bg-lavender-light`}>
         <ArrowLeft className="size-4" /> {t('site.back')}
       </button>
-      <div className="grid items-start gap-6 md:grid-cols-2 md:gap-10">
-        {s.cover && <Img path={s.cover} alt="" className="w-full rounded-2xl bg-lavender-light object-contain" />}
-        <div className="grid gap-4">
-          <h2 className="text-4xl font-semibold">{s.name}</h2>
-          <div className="flex flex-wrap items-center gap-3">
-            {s.price !== undefined && <span className="text-xl font-semibold">{t('site.from', { price: euro(s.price) })}</span>}
-            <Tag tone={TONE[status]}>{t(`site.service.${status}`)}</Tag>
-            <Slots service={s} status={status} t={t} />
+      {/* Phones: cover, summary, details. Wide screens: the summary stays beside the rest. */}
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr] lg:gap-5">
+        {s.cover && (
+          <div className="card min-w-0 p-2.5">
+            <Img path={s.cover} alt="" className="max-h-[60dvh] min-h-40 w-full rounded-xl bg-lavender-light object-contain" />
           </div>
-          {s.description && <p className="whitespace-pre-line text-ink-soft">{s.description}</p>}
-          <ul className="grid gap-2 text-sm">
-            {when && <li className="flex items-center gap-2"><CalendarClock className="size-4 text-deep-purple" aria-hidden /> {when} ({timer?.tz})</li>}
-            {s.deliveryTime && <li className="flex items-center gap-2"><Brush className="size-4 text-deep-purple" aria-hidden /> {t('site.delivery')}: {t(`site.delivery.${s.deliveryTime}`)}</li>}
-            {s.revisionsIncluded !== undefined && <li className="flex items-center gap-2"><RefreshCw className="size-4 text-deep-purple" aria-hidden /> {t('site.revisions')}: {s.revisionsIncluded}</li>}
-          </ul>
+        )}
+        <div className="card grid min-w-0 grid-cols-1 gap-4 p-5 sm:p-6 lg:sticky lg:top-22 lg:col-start-2 lg:row-span-2 lg:row-start-1">
+          <div className="grid grid-cols-1 justify-items-start gap-2">
+            {s.category && <p className="max-w-full wrap-anywhere text-xs font-bold uppercase tracking-[0.18em] text-deep-purple">{s.category}</p>}
+            <h1 className="max-w-full wrap-anywhere text-3xl font-semibold leading-tight tracking-tight">{s.name}</h1>
+          </div>
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            {s.price !== undefined && <span className="font-display text-2xl font-semibold text-deep-purple">{t('site.from', { price: euro(s.price) })}</span>}
+            <StatusPill status={status}>{t(`site.service.${status}`)}</StatusPill>
+          </div>
+          {s.description && <p className="whitespace-pre-line wrap-anywhere text-sm text-ink-soft">{s.description}</p>}
+          {(when || slots || s.deliveryTime || s.revisionsIncluded !== undefined) && (
+            <ul className="grid gap-3 border-t border-line pt-4 text-sm">
+              {when && <Fact icon={CalendarClock}>{when} ({timer?.tz})</Fact>}
+              {slots && <Fact icon={Users}>{slots}</Fact>}
+              {s.deliveryTime && <Fact icon={Brush} name={t('site.delivery')}>{t(`site.delivery.${s.deliveryTime}`)}</Fact>}
+              {s.revisionsIncluded !== undefined && <Fact icon={RefreshCw} name={t('site.revisions')}>{s.revisionsIncluded}</Fact>}
+            </ul>
+          )}
+          {reachable && <Button size="lg" onClick={() => contact.current?.scrollIntoView({ block: 'center' })}>{t('site.contact.button')}</Button>}
+        </div>
+        <div className={`grid min-w-0 grid-cols-1 gap-4 lg:col-start-1 ${s.cover ? 'lg:row-start-2' : 'lg:row-span-2 lg:row-start-1'}`}>
+          {s.designs.length > 0 && (
+            <Block title={t('site.designs')}>
+              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                {s.designs.map((d) => (
+                  <li key={d.id} className="grid min-w-0 content-start gap-1.5">
+                    <Img path={d.image} alt="" className="aspect-square w-full rounded-xl bg-lavender-light object-contain" />
+                    <span className="truncate text-sm font-semibold">{d.name}</span>
+                  </li>
+                ))}
+              </ul>
+            </Block>
+          )}
+          {s.addons.length > 0 && (
+            <Block title={t('site.addons')}>
+              {s.addons.map((g) => (
+                <div key={g.id} className="grid gap-3 not-first:mt-3">
+                  <div>
+                    <h3 className="font-sans text-sm font-semibold text-deep-purple">{g.title}</h3>
+                    <p className="text-xs text-ink-soft">{notes(g.subtitle, g.choice === 'single' ? t('site.addons.single') : '')}</p>
+                  </div>
+                  <ul>{g.options.map((o) => <Row key={o.id} name={o.name} note={notes(o.subtitle, names(o.designIds))} value={o.pct !== undefined ? `+${o.pct}%` : o.price > 0 ? `+${euro(o.price)}` : t('site.free')} />)}</ul>
+                </div>
+              ))}
+            </Block>
+          )}
+          {s.customizables.length > 0 && (
+            <Block title={t('site.customize')}>
+              <ul className="grid gap-2 sm:grid-cols-2">
+                {s.customizables.map((c) => (
+                  <li key={c.id} className="min-w-0 wrap-anywhere rounded-xl bg-canvas px-4 py-3">
+                    <span className="block text-sm font-semibold">{c.name}</span>
+                    <span className="block text-xs text-ink-soft">{notes(c.note, c.maxColors ? t(c.maxColors === 1 ? 'site.maxColors_one' : 'site.maxColors_other', { n: c.maxColors }) : '', names(c.designIds))}</span>
+                  </li>
+                ))}
+              </ul>
+            </Block>
+          )}
+          {/* Short lists share a row when there is room, whatever their number. */}
+          <div className="flex flex-wrap gap-4 empty:hidden">
+            {s.packages.length > 0 && (
+              <Block title={t('site.packages')} className="min-w-0 flex-1 basis-64">
+                <ul>{s.packages.map((p) => <Row key={p.id} name={p.name} note={p.description} value={p.price > 0 ? `+${euro(p.price)}` : t(p.included ? 'site.included' : 'site.free')} />)}</ul>
+              </Block>
+            )}
+            {s.licenses.length > 0 && (
+              <Block title={t('site.licenses')} className="min-w-0 flex-1 basis-64">
+                <ul>{s.licenses.map((l) => <Row key={l.key} name={t(`site.license.${l.key}`)} value={l.fee ? `+${euro(l.fee)}` : l.fee === undefined && l.pct > 0 ? `+${l.pct}%` : t('site.included')} />)}</ul>
+              </Block>
+            )}
+            {s.discounts.length > 0 && (
+              <Block title={t('site.discounts')} className="min-w-0 flex-1 basis-64">
+                <ul>{s.discounts.map((d) => <Row key={`${d.minQty}${d.type}`} name={t('site.discount', { n: d.minQty, value: d.type === 'pct' ? `−${d.value}%` : `−${euro(d.value)}` })} />)}</ul>
+              </Block>
+            )}
+          </div>
+          {reachable && (
+            <section ref={contact} className="rounded-[var(--radius-card)] bg-lavender p-5 sm:p-6">
+              <h2 className="text-2xl font-semibold">{t('site.contact.title')}</h2>
+              <p className="mt-1 text-sm">{t('site.contact.body', { name: artist.name })}</p>
+              <div className="mt-4 flex flex-wrap gap-2">
+                {emails.map((e) => (
+                  <a key={e} href={`mailto:${e}`} className={`${PILL} ${STRONG}`}><Mail className="size-4 shrink-0" aria-hidden /> <span className="truncate">{e}</span></a>
+                ))}
+                <Links data={artist.links} />
+              </div>
+            </section>
+          )}
         </div>
       </div>
-      {s.designs.length > 0 && (
-        <Block title={t('site.designs')}>
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-5">
-            {s.designs.map((d) => (
-              <li key={d.id} className="grid gap-1.5">
-                <Img path={d.image} alt="" className="aspect-square w-full rounded-2xl bg-lavender-light object-contain" />
-                <span className="truncate text-sm font-semibold">{d.name}</span>
-              </li>
-            ))}
-          </ul>
-        </Block>
-      )}
-      <div className="grid gap-8 md:grid-cols-2 md:gap-x-10">
-        {s.packages.length > 0 && (
-          <Block title={t('site.packages')}>
-            <ul>{s.packages.map((p) => <Row key={p.id} name={p.name} note={p.description} value={p.price > 0 ? `+${euro(p.price)}` : t(p.included ? 'site.included' : 'site.free')} />)}</ul>
-          </Block>
-        )}
-        {s.addons.length > 0 && (
-          <Block title={t('site.addons')}>
-            {s.addons.map((g) => (
-              <div key={g.id}>
-                <p className="text-sm font-semibold text-deep-purple">{g.title}</p>
-                <p className="text-xs text-ink-soft">{notes(g.subtitle, g.choice === 'single' ? t('site.addons.single') : '')}</p>
-                <ul>{g.options.map((o) => <Row key={o.id} name={o.name} note={notes(o.subtitle, names(o.designIds))} value={o.pct !== undefined ? `+${o.pct}%` : o.price > 0 ? `+${euro(o.price)}` : t('site.free')} />)}</ul>
-              </div>
-            ))}
-          </Block>
-        )}
-        {s.customizables.length > 0 && (
-          <Block title={t('site.customize')}>
-            <ul>{s.customizables.map((c) => <Row key={c.id} name={c.name} note={notes(c.note, c.maxColors ? t(c.maxColors === 1 ? 'site.maxColors_one' : 'site.maxColors_other', { n: c.maxColors }) : '', names(c.designIds))} />)}</ul>
-          </Block>
-        )}
-        <Block title={t('site.licenses')}>
-          <ul>{s.licenses.map((l) => <Row key={l.key} name={t(`site.license.${l.key}`)} value={l.fee ? `+${euro(l.fee)}` : l.fee === undefined && l.pct > 0 ? `+${l.pct}%` : t('site.included')} />)}</ul>
-        </Block>
-        {s.discounts.length > 0 && (
-          <Block title={t('site.discounts')}>
-            <ul>{s.discounts.map((d) => <Row key={`${d.minQty}${d.type}`} name={t('site.discount', { n: d.minQty, value: d.type === 'pct' ? `−${d.value}%` : `−${euro(d.value)}` })} />)}</ul>
-          </Block>
-        )}
-      </div>
-      {data.artist.links.length > 0 && (
-        <section className="rounded-[var(--radius-card)] bg-lavender p-6 sm:p-8">
-          <h3 className="text-2xl font-semibold">{t('site.contact.title')}</h3>
-          <p className="mt-1 text-sm">{t('site.contact.body', { name: data.artist.name })}</p>
-          <Links data={data} />
-        </section>
-      )}
     </article>
   )
 }
