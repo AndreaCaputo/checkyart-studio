@@ -47,7 +47,7 @@ export function AppearanceSection() {
   }
 
   return (
-    <Section className="lg:col-span-2" icon={Paintbrush} title={tr('settings.appearance.title')} description={tr('settings.appearance.description')}>
+    <Section icon={Paintbrush} title={tr('settings.appearance.title')} description={tr('settings.appearance.description')}>
       <div role="radiogroup" aria-label={tr('settings.appearance.aria')} className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-5 gap-3">
         {THEMES.map((t) => {
           const on = current === t.id

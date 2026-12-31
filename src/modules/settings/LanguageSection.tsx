@@ -4,7 +4,7 @@ import { LANGUAGES, useT, type Lang } from '@/i18n'
 import { useToast } from '@/ui/Toast'
 import { Section } from './Section'
 
-/** Settings → Language. Saved in the `settings` table (key `language`); the UI switches live. */
+/** Settings → Look. Saved in the `settings` table (key `language`); the UI switches live. */
 export function LanguageSection() {
   const { t, lang } = useT()
   const toast = useToast()
@@ -20,7 +20,7 @@ export function LanguageSection() {
 
   return (
     <Section icon={Languages} title={t('settings.language.title')} description={t('settings.language.description')}>
-      <div role="radiogroup" aria-label={t('common.language')} className="flex flex-wrap gap-2">
+      <div role="radiogroup" aria-label={t('common.language')} className="inline-flex gap-1 rounded-full bg-lavender-light p-1">
         {LANGUAGES.map((l) => (
           <button
             key={l}
@@ -28,8 +28,8 @@ export function LanguageSection() {
             role="radio"
             aria-checked={l === lang}
             onClick={() => choose(l)}
-            className={`h-11 rounded-xl border px-4 text-sm font-semibold transition-colors ${
-              l === lang ? 'border-deep-purple bg-lavender-light text-deep-purple' : 'border-line bg-canvas text-ink-soft hover:text-ink'
+            className={`h-11 rounded-full px-5 text-sm font-semibold transition-colors ${
+              l === lang ? 'bg-deep-purple text-on-accent shadow-sm' : 'text-ink-soft hover:text-ink'
             }`}
           >
             {t(`common.language.${l}`)}

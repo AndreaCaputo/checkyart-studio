@@ -12,6 +12,7 @@ import { db } from '@/db/db'
 import {
   ACTIVE_STATUSES,
   COMPLETED_STATUSES,
+  ORDER_STATUS_LABEL,
   PENDING_STATUSES,
   PLATFORM_LABEL,
   type Order,
@@ -27,7 +28,9 @@ import { DEFAULT_DIR, sortRows, type SortDir, type SortKey } from './listSort'
 
 /** One shared grid template for header + rows: reduced set from md, full set from xl. */
 const GRID =
-  'md:grid-cols-[5.5rem_minmax(0,1fr)_5rem_8.5rem_6.5rem] xl:grid-cols-[6rem_minmax(0,1.2fr)_minmax(0,1fr)_3.5rem_minmax(0,0.8fr)_5.5rem_9rem_7rem]'
+  'md:grid-cols-[9.5rem_minmax(0,1fr)_5.5rem_8.5rem] xl:grid-cols-[9.5rem_minmax(0,1.2fr)_minmax(0,1fr)_3.5rem_minmax(0,0.8fr)_5.5rem_9rem]'
+
+const STATUS_FLOW = Object.keys(ORDER_STATUS_LABEL) as OrderStatus[]
 
 type Filter = 'all' | 'pending' | 'active' | 'completed' | 'due' | 'archived'
 const FILTER_STATUSES: Record<Exclude<Filter, 'all' | 'due'>, OrderStatus[]> = {
@@ -86,7 +89,7 @@ export function CommissionsList() {
       sortRows(
         filtered.map((o) => ({
           o,
-          code: o.code,
+          statusRank: STATUS_FLOW.indexOf(o.status),
           clientName: clients?.get(o.clientId)?.name ?? '',
           total: o.totalPrice ?? 0,
           deadline: o.deadline?.date,
@@ -178,14 +181,13 @@ export function CommissionsList() {
       ) : (
         <div className="card overflow-hidden">
           <div className={`hidden md:grid ${GRID} gap-x-3 xl:gap-x-5 items-center px-4 py-2.5 border-b border-line`}>
-            {sortHeader('code', t('commissions.list.col.code'))}
+            {sortHeader('status', t('commissions.list.col.status'))}
             {sortHeader('client', t('commissions.list.col.client'))}
             {header(t('commissions.list.col.services'), "hidden xl:block")}
             {header(t('commissions.list.col.assets'), "hidden xl:block text-center")}
             {header(t('commissions.list.col.platforms'), "hidden xl:block")}
             {sortHeader('total', t('commissions.list.col.total'), true)}
             {sortHeader('deadline', t('commissions.list.col.deadline'))}
-            {header(t('commissions.list.col.status'))}
           </div>
           <ul className="divide-y divide-line">
             {sorted.map((o) => {
@@ -214,26 +216,29 @@ export function CommissionsList() {
                       <Thumb fileId={thumbs?.get(o.id)} className="size-9 shrink-0" fit="cover" />
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold truncate">{clientName}</p>
-                        <p className="text-xs text-ink-soft truncate">
-                          <span className="font-mono text-deep-purple">{o.code}</span> · {formatEUR(o.totalPrice)}
-                          {o.deadline ? ` · ${formatDate(`${o.deadline.date}T12:00:00`)}` : ''}
+                        <p className="mt-1 flex flex-wrap items-center gap-x-1.5 gap-y-0.5">
+                          <StatusPill status={o.status} />
+                          {phase && <span className="text-xs text-ink-soft">{ORDER_PHASE_LABEL[phase]}</span>}
                         </p>
                       </div>
                       <div className="flex flex-col items-end gap-1 shrink-0">
-                        <StatusPill status={o.status} />
-                        {phase && <span className="text-xs text-ink-soft">{ORDER_PHASE_LABEL[phase]}</span>}
+                        <span className="text-sm font-semibold tabular-nums">{formatEUR(o.totalPrice)}</span>
+                        {o.deadline && <span className="text-xs tabular-nums text-ink-soft">{formatDate(`${o.deadline.date}T12:00:00`)}</span>}
                         {(dueTag || rushTag || payTag) && <span className="flex flex-wrap justify-end gap-1">{dueTag}{rushTag}{payTag}</span>}
                       </div>
                     </div>
                     {/* From md: table row */}
                     <div className={`hidden md:grid ${GRID} gap-x-3 xl:gap-x-5 items-center`}>
-                      <div className="min-w-0">
-                        <p className="font-mono text-deep-purple truncate">{o.code}</p>
-                        <p className="text-xs text-ink-soft truncate">{formatDate(o.createdAt)}</p>
+                      <div className="flex min-w-0 flex-col items-start gap-1">
+                        <StatusPill status={o.status} />
+                        {phase && <span className="pl-2.5 text-xs text-ink-soft">{ORDER_PHASE_LABEL[phase]}</span>}
                       </div>
                       <div className="min-w-0 flex items-center gap-2.5">
                         <Thumb fileId={thumbs?.get(o.id)} className="size-9 shrink-0" fit="cover" />
-                        <span className="font-semibold truncate" title={clientName}>{clientName}</span>
+                        <div className="min-w-0">
+                          <p className="font-semibold truncate" title={clientName}>{clientName}</p>
+                          <p className="text-xs text-ink-soft truncate" title={`${t('commissions.list.col.created')}: ${formatDate(o.createdAt)}`}>{formatDate(o.createdAt)}</p>
+                        </div>
                       </div>
                       <p className="hidden xl:block min-w-0 truncate text-sm text-ink-soft" title={services}>{services}</p>
                       <p className="hidden xl:block text-center text-sm tabular-nums">{o.items.length}</p>
@@ -251,10 +256,6 @@ export function CommissionsList() {
                         ) : (
                           <span className="text-ink-soft">—</span>
                         )}
-                      </div>
-                      <div className="flex flex-col items-start gap-1">
-                        <StatusPill status={o.status} />
-                        {phase && <span className="pl-2.5 text-xs text-ink-soft">{ORDER_PHASE_LABEL[phase]}</span>}
                       </div>
                     </div>
                   </Link>

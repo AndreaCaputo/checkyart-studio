@@ -1,8 +1,9 @@
 import { describe, expect, it } from 'vitest'
 import { sortRows, type SortableRow } from './listSort'
 
-const row = (code: string, extra: Partial<SortableRow> = {}): SortableRow => ({
+const row = (code: string, extra: Partial<SortableRow> = {}): SortableRow & { code: string } => ({
   code,
+  statusRank: 0,
   clientName: 'x',
   total: 0,
   createdAt: '2026-01-01',
@@ -20,8 +21,8 @@ describe('sortRows', () => {
     const rows = [row('A', { total: 10 }), row('B', { total: 100 }), row('C', { total: 5 })]
     expect(sortRows(rows, 'total', 'desc').map((r) => r.code)).toEqual(['B', 'A', 'C'])
   })
-  it('sorts codes naturally', () => {
-    const rows = [row('CK-10'), row('CK-2')]
-    expect(sortRows(rows, 'code', 'asc').map((r) => r.code)).toEqual(['CK-2', 'CK-10'])
+  it('sorts by status along the workflow, keeping the order of equals', () => {
+    const rows = [row('done', { statusRank: 4 }), row('a', { statusRank: 1 }), row('b', { statusRank: 1 })]
+    expect(sortRows(rows, 'status', 'asc').map((r) => r.code)).toEqual(['a', 'b', 'done'])
   })
 })

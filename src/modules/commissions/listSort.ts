@@ -1,8 +1,9 @@
-export type SortKey = 'updated' | 'code' | 'client' | 'total' | 'deadline' | 'created'
+export type SortKey = 'updated' | 'status' | 'client' | 'total' | 'deadline' | 'created'
 export type SortDir = 'asc' | 'desc'
 
 export interface SortableRow {
-  code: string
+  /** Position of the status in the workflow, from draft to archived. */
+  statusRank: number
   clientName: string
   total: number
   deadline?: string
@@ -13,7 +14,7 @@ export interface SortableRow {
 /** Default direction when a column is first clicked. */
 export const DEFAULT_DIR: Record<SortKey, SortDir> = {
   updated: 'desc',
-  code: 'asc',
+  status: 'asc',
   client: 'asc',
   total: 'desc',
   deadline: 'asc',
@@ -31,7 +32,7 @@ export function sortRows<T extends SortableRow>(rows: T[], key: SortKey, dir: So
       const b = y.r
       let c = 0
       switch (key) {
-        case 'code': c = cmpStr(a.code, b.code); break
+        case 'status': c = a.statusRank - b.statusRank; break
         case 'client': c = cmpStr(a.clientName, b.clientName); break
         case 'total': c = a.total - b.total; break
         case 'created': c = a.createdAt < b.createdAt ? -1 : a.createdAt > b.createdAt ? 1 : 0; break

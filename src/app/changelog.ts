@@ -26,6 +26,68 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '3.4.0',
+    date: '2026-12-31',
+    it: {
+      headline: 'Impostazioni in ordine e servizi più comodi',
+      sections: [
+        {
+          title: 'Impostazioni',
+          items: [
+            'Cinque categorie in alto: Profilo, Aspetto, Prezzi e codici, Export e template, Dati e backup. Restano visibili mentre scorri.',
+            'Un solo pulsante “Salva modifiche”, che compare in basso quando cambi qualcosa.',
+            'I riquadri si aprono con la freccia e, da chiusi, mostrano un riepilogo.',
+            'Card con l’anteprima del tuo profilo.',
+            'Formati di esportazione: un pulsante per piattaforma apre i suoi campi.',
+            'Gli asset normali senza servizio usano il prefisso A (A001). I codici esistenti non cambiano; se avevi già salvato i tuoi prefissi, restano quelli.',
+          ],
+        },
+        {
+          title: 'Servizi',
+          items: [
+            'I pulsanti Slots e Timer aprono e chiudono il riquadro senza cancellare quello che hai scritto. Per tornare a illimitati o togliere il timer c’è un comando dedicato.',
+            'Inizio e fine del timer: la data sopra, l’orario sotto.',
+            'Dopo il salvataggio resti nella pagina del servizio.',
+            'Le sezioni del servizio restano in alto mentre scorri.',
+          ],
+        },
+        {
+          title: 'Menu e commissioni',
+          items: ['Menu laterale diviso in Lavoro, Vetrina e Studio.', 'Nella lista delle commissioni lo stato è a sinistra e il codice non c’è più: lo trovi aprendo la commissione, e la ricerca per codice funziona ancora.'],
+        },
+      ],
+    },
+    en: {
+      headline: 'Tidier settings and easier services',
+      sections: [
+        {
+          title: 'Settings',
+          items: [
+            'Five categories at the top: Profile, Look, Prices & codes, Export & templates, Data & backup. They stay visible while you scroll.',
+            'A single “Save changes” button, shown at the bottom when you change something.',
+            'Cards open with their arrow and show a summary when closed.',
+            'A card with a preview of your profile.',
+            'Export formats: one button per platform opens its fields.',
+            'Regular assets without a service use the prefix A (A001). Existing codes do not change; if you had already saved your own prefixes, they stay.',
+          ],
+        },
+        {
+          title: 'Services',
+          items: [
+            'The Slots and Timer buttons open and close their panel without clearing what you typed. Going back to unlimited or removing the timer has its own command.',
+            'Timer start and end: the date above, the time below.',
+            'After saving you stay on the service page.',
+            'The service sections stay at the top while you scroll.',
+          ],
+        },
+        {
+          title: 'Menu and commissions',
+          items: ['Side menu split into Work, Showcase and Studio.', 'In the commissions list the status is on the left and the code is gone: open the commission to see it, and searching by code still works.'],
+        },
+      ],
+    },
+  },
+  {
     version: '3.3.1',
     date: '2026-12-29',
     it: {

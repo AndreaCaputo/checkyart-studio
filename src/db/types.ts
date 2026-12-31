@@ -572,8 +572,8 @@ export interface Counter {
 
 /**
  * Prefixes for human-readable progressive codes. Editable in Settings.
- * Asset prefixes live on each service (`Service.prefix`); `catalog` holds the
- * defaults suggested for new services and for assets not linked to any service.
+ * Asset prefixes live on each service (`Service.prefix`); `catalog` holds the ones of
+ * assets not linked to any service (`custom` for everything but badges).
  */
 export interface CodePrefixes {
   client: string
@@ -588,7 +588,8 @@ export const DEFAULT_CODE_PREFIXES: CodePrefixes = {
   order: 'ORD-',
   template: 'TPL-',
   service: 'SRV-',
-  catalog: { ych: 'YSU', custom: 'CST', badge: 'BDG' },
+  // `ych` is only read when data older than v3 is migrated.
+  catalog: { ych: 'YSU', custom: 'A', badge: 'BDG' },
 }
 
 /** Artist profile (Settings). Structured for a future public Client Portal. */

@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import { NavLink } from 'react-router-dom'
 import { useT } from '@/i18n'
 import { NAV, SETTINGS_NAV, type NavItem } from './nav'
@@ -70,7 +71,14 @@ export function Sidebar() {
         aria-label={t('app.nav.aria')}
       >
         {NAV.map((item) => (
-          <SideLink key={item.to} item={item} />
+          <Fragment key={item.to}>
+            {item.groupKey && (
+              <p className="mt-2 border-t border-line pt-2 min-[1440px]:mt-3 min-[1440px]:border-0 min-[1440px]:px-4 min-[1440px]:pb-1 min-[1440px]:pt-1">
+                <span className="hidden text-xs font-bold uppercase tracking-[0.12em] text-ink-soft min-[1440px]:block">{t(item.groupKey)}</span>
+              </p>
+            )}
+            <SideLink item={item} />
+          </Fragment>
         ))}
       </nav>
       <div className="border-t border-line px-2 py-3 min-[1440px]:px-3">

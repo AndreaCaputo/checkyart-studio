@@ -298,7 +298,7 @@ function ExportWorkspace({ setId }: { setId: string }) {
           <section className="card p-5 grid gap-3">
             <div className="flex items-center justify-between">
               <h2 className="font-display text-lg font-semibold">{t('export.summary.title')}</h2>
-              <Link to="/settings" className="text-xs font-semibold text-deep-purple inline-flex items-center gap-1 min-h-11" title={t('export.summary.formatsLinkTitle')}>
+              <Link to="/settings?tab=export" className="text-xs font-semibold text-deep-purple inline-flex items-center gap-1 min-h-11" title={t('export.summary.formatsLinkTitle')}>
                 <Settings2 className="size-3.5" /> {t('export.summary.formatsLink')}
               </Link>
             </div>

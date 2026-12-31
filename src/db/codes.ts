@@ -80,6 +80,8 @@ export async function peekAssetCode(prefix: string, database: CheckyartDB = db):
 }
 
 export const PREFIX_RE = /^[A-Z]{2,6}$/
+/** Default prefixes of assets without a service: one letter is fine too (A001). Service prefixes have two or more, so they never meet. */
+export const ASSET_PREFIX_RE = /^[A-Z]{1,6}$/
 
 /**
  * Check a service prefix. Letters only (2–6), so "YS"+"U001" can never equal "YSU"+"001";

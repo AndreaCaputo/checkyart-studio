@@ -1,5 +1,6 @@
 /** Pure validation for Settings → Artist Profile / Pricing Rules. */
-import type { ArtistProfile, PricingRules } from '@/db/types'
+import { ASSET_PREFIX_RE } from '@/db/codes'
+import type { ArtistProfile, CodePrefixes, PricingRules, Service } from '@/db/types'
 import { t } from '@/i18n'
 
 export function isValidUrl(raw: string): boolean {
@@ -46,5 +47,17 @@ export function validatePricing(r: PricingRules): string | null {
   if (vals.some((v) => !Number.isFinite(v))) return t('settings.validation.fillAll')
   if (vals.some((v) => v < 0)) return t('settings.validation.negative')
   if (vals.some((v) => v > 10_000)) return t('settings.validation.tooHigh')
+  return null
+}
+
+/** Prefixes in Settings. The one of assets without a service makes real asset codes, so it follows their rules. */
+export function validateCodes(p: CodePrefixes, services: Pick<Service, 'prefix' | 'status' | 'name'>[]): string | null {
+  const own = [p.catalog.custom, p.catalog.badge]
+  if ([p.client, p.order, p.template, p.service, ...own].some((x) => !x)) return t('settings.codes.emptyPrefix')
+  for (const x of own) {
+    if (!ASSET_PREFIX_RE.test(x)) return t('settings.codes.invalidPrefix', { prefix: x })
+    const clash = services.find((s) => s.status !== 'archived' && s.prefix === x)
+    if (clash) return t('settings.codes.clash', { prefix: x, name: clash.name })
+  }
   return null
 }

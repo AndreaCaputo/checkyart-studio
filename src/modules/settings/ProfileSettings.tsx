@@ -1,33 +1,20 @@
-import { useEffect, useMemo, useState } from 'react'
-import { BadgeEuro, Plus, Trash2, UserRound } from 'lucide-react'
-import { getArtistProfile, getPricingRules, setArtistProfile, setPricingRules, browserTimeZone } from '@/db/settings'
+import { useMemo } from 'react'
+import { Plus, RotateCcw, Trash2, UserRound } from 'lucide-react'
+import { browserTimeZone } from '@/db/settings'
 import { DEFAULT_PRICING_RULES, type ArtistProfile, type PricingRules } from '@/db/types'
 import { formatEUR, priceOrder } from '@/lib/pricing'
 import { formatClock, listTimeZones, tzOffsetLabel } from '@/lib/time'
 import { Button } from '@/ui/Button'
 import { Combobox } from '@/ui/Combobox'
 import { Field, Input, Textarea } from '@/ui/Field'
-import { useToast } from '@/ui/Toast'
 import { useT } from '@/i18n'
 import { Section } from './Section'
-import { cleanLinks, validatePricing, validateProfile } from './profileLogic'
+import { validatePricing, validateProfile } from './profileLogic'
 
 /* ---------------- Artist Profile ---------------- */
 
-export function ArtistProfileSection() {
+export function ArtistProfileSection({ value: p, onChange: setP }: { value: ArtistProfile; onChange: (p: ArtistProfile) => void }) {
   const { t } = useT()
-  const toast = useToast()
-  const [saved, setSaved] = useState<ArtistProfile | null>(null)
-  const [p, setP] = useState<ArtistProfile | null>(null)
-  const [saving, setSaving] = useState(false)
-
-  useEffect(() => {
-    getArtistProfile().then((v) => {
-      setSaved(v)
-      setP(v)
-    })
-  }, [])
-
   const zones = useMemo(() => {
     const now = new Date()
     return listTimeZones().map((tz) => {
@@ -37,34 +24,13 @@ export function ArtistProfileSection() {
   }, [])
 
   const zoneOptions =
-    p && !zones.some((z) => z.value === p.timezone)
+    !zones.some((z) => z.value === p.timezone)
       ? [{ value: p.timezone, label: `${p.timezone.replace(/_/g, ' ')} (${tzOffsetLabel(p.timezone)})`, keywords: p.timezone }, ...zones]
       : zones
 
-  if (!p || !saved) return <Section icon={UserRound} title={t('settings.profile.title')}><p className="text-sm text-ink-soft">{t('common.loading')}</p></Section>
-
   const errors = validateProfile(p)
-  const dirty = JSON.stringify(p) !== JSON.stringify(saved)
   const setLink = (i: number, patch: Partial<ArtistProfile['links'][number]>) =>
     setP({ ...p, links: p.links.map((l, j) => (j === i ? { ...l, ...patch } : l)) })
-
-  async function save() {
-    if (!p || Object.keys(errors).length) return toast(t('settings.profile.checkFields'), 'error')
-    setSaving(true)
-    try {
-      // Studio status is edited from the top bar: keep the latest stored value.
-      const { studioStatus } = await getArtistProfile()
-      const value = { ...p, name: p.name.trim(), bio: p.bio.trim(), links: cleanLinks(p.links), studioStatus }
-      await setArtistProfile(value)
-      setSaved(value)
-      setP(value)
-      toast(t('settings.profile.saved'))
-    } catch (e) {
-      toast(t('settings.profile.saveFailed', { message: (e as Error).message }), 'error')
-    } finally {
-      setSaving(false)
-    }
-  }
 
   return (
     <Section
@@ -131,20 +97,6 @@ export function ArtistProfileSection() {
             {t('settings.profile.addLink')}
           </Button>
         </div>
-
-        <div className="flex flex-wrap items-center gap-3 pt-1">
-          <Button onClick={save} disabled={!dirty || saving}>
-            {saving ? t('settings.profile.saving') : t('settings.profile.save')}
-          </Button>
-          {dirty && (
-            <>
-              <span className="text-xs text-butter-ink font-semibold">{t('settings.profile.unsaved')}</span>
-              <Button variant="ghost" size="sm" onClick={() => setP(saved)}>
-                {t('common.cancel')}
-              </Button>
-            </>
-          )}
-        </div>
       </div>
     </Section>
   )
@@ -183,23 +135,9 @@ function NumberField({
   )
 }
 
-export function PricingRulesSection() {
+export function PricingRulesSection({ value: r, onChange: setR }: { value: PricingRules; onChange: (r: PricingRules) => void }) {
   const { t } = useT()
-  const toast = useToast()
-  const [saved, setSaved] = useState<PricingRules | null>(null)
-  const [r, setR] = useState<PricingRules | null>(null)
-
-  useEffect(() => {
-    getPricingRules().then((v) => {
-      setSaved(v)
-      setR(v)
-    })
-  }, [])
-
-  if (!r || !saved) return <Section icon={BadgeEuro} title={t('settings.pricing.title')}><p className="text-sm text-ink-soft">{t('common.loading')}</p></Section>
-
   const error = validatePricing(r)
-  const dirty = JSON.stringify(r) !== JSON.stringify(saved)
   const example = error
     ? null
     : priceOrder({
@@ -211,11 +149,7 @@ export function PricingRulesSection() {
       })
 
   return (
-    <Section
-      icon={BadgeEuro}
-      title={t('settings.pricing.title')}
-      description={t('settings.pricing.description')}
-    >
+    <>
       <div className="grid sm:grid-cols-2 gap-4">
         <NumberField
           label={t('settings.pricing.commercial')}
@@ -258,28 +192,11 @@ export function PricingRulesSection() {
         )}
       </div>
 
-      <div className="flex flex-wrap items-center gap-3 mt-4">
-        <Button
-          disabled={!dirty || !!error}
-          onClick={async () => {
-            await setPricingRules(r)
-            setSaved(r)
-            toast(t('settings.pricing.saved'))
-          }}
-        >
-          {t('settings.pricing.save')}
+      {JSON.stringify(r) !== JSON.stringify(DEFAULT_PRICING_RULES) && (
+        <Button variant="ghost" className="mt-3" icon={<RotateCcw className="size-4" />} onClick={() => setR(DEFAULT_PRICING_RULES)}>
+          {t('settings.pricing.reset')}
         </Button>
-        {dirty && (
-          <Button variant="ghost" size="sm" onClick={() => setR(saved)}>
-            {t('common.cancel')}
-          </Button>
-        )}
-        {JSON.stringify(r) !== JSON.stringify(DEFAULT_PRICING_RULES) && (
-          <Button variant="ghost" size="sm" onClick={() => setR(DEFAULT_PRICING_RULES)}>
-            {t('settings.pricing.reset')}
-          </Button>
-        )}
-      </div>
-    </Section>
+      )}
+    </>
   )
 }

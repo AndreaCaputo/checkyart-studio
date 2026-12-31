@@ -97,6 +97,13 @@ describe('saveServiceWithDesigns', () => {
     expect(await db.catalogItems.count()).toBe(0)
   })
 
+  it('assets without a service get A001; a stored prefix is kept', async () => {
+    expect((await catalogRepo.create({ name: 'Loose', assetType: 'emote' })).code).toBe('A001')
+    expect((await catalogRepo.create({ name: 'Badge', assetType: 'badge' })).code).toBe('BDG001')
+    await db.settings.put({ key: 'codePrefixes', value: { catalog: { custom: 'CST' } } })
+    expect((await catalogRepo.create({ name: 'Loose', assetType: 'emote' })).code).toBe('CST001')
+  })
+
   it('replacing the cover deletes the old unreferenced file', async () => {
     const { id } = await saveServiceWithDesigns({
       data: { name: 'S', categoryId: 'cat-ych', assetType: 'emote', prefix: 'YSU' },

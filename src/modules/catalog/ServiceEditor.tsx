@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from 'react'
-import { Link, useNavigate, useParams, useSearchParams } from 'react-router-dom'
+import { Link, useLocation, useNavigate, useParams, useSearchParams } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
 import { ArrowLeft, ArrowRight, Check, Layers } from 'lucide-react'
 import { useT } from '@/i18n'
@@ -19,6 +19,7 @@ import {
   type Customizable,
   type DeliveryTime,
   type Order,
+  type PricingRules,
   type QuantityDiscount,
   type Service,
   type ServiceLicense,
@@ -33,6 +34,7 @@ import { Button } from '@/ui/Button'
 import { ConfirmDialog } from '@/ui/ConfirmDialog'
 import { Field, Input, Select, Textarea } from '@/ui/Field'
 import { EmptyState, Tag } from '@/ui/misc'
+import { StickyTabs } from '@/ui/StickyTabs'
 import { useToast } from '@/ui/Toast'
 import { AddonsStep, addonIncomplete } from './AddonsStep'
 import { membership, resolveCategoryParam } from './assets'
@@ -61,6 +63,7 @@ export function ServiceEditor() {
   const { id } = useParams()
   const [params] = useSearchParams()
   const navigate = useNavigate()
+  const location = useLocation()
   const toast = useToast()
 
   const categories = useLiveQuery(() => db.categories.orderBy('sortOrder').toArray(), [])
@@ -92,7 +95,11 @@ export function ServiceEditor() {
   const [customs, setCustoms] = useState<Customizable[]>([])
   const [packages, setPackages] = useState<PackageInput[]>([])
   const [licenses, setLicenses] = useState<ServiceLicense[]>([])
-  const [step, setStep] = useState<Step>('details')
+  const [step, setStep] = useState<Step>(() => {
+    // A service just created reopens on the step it was saved from.
+    const from = (location.state as { step?: Step } | null)?.step
+    return from && STEPS.includes(from) ? from : 'details'
+  })
   const [description, setDescription] = useState('')
   const [prefix, setPrefix] = useState('')
   const [prefixTouched, setPrefixTouched] = useState(false)
@@ -106,34 +113,42 @@ export function ServiceEditor() {
   const [confirmRecode, setConfirmRecode] = useState(false)
   const inited = useRef(false)
 
+  /** Fill the form from the saved record: when it opens and after every save. */
+  const hydrate = (s: Service, r: PricingRules) => {
+    setName(s.name)
+    setCategoryId(s.categoryId)
+    setAssetType(s.assetType)
+    setPrice(s.price !== undefined ? String(s.price) : '')
+    setSlots(s.slots !== undefined ? String(s.slots) : '')
+    // Timer moments already passed become the starting point, so the form shows what is true now.
+    const f = foldTimer(s)
+    setStatus(f.status)
+    setTimer(f.timer)
+    setSlotMode(s.slotMode ?? 'proposal')
+    setKind(s.kind)
+    setDescription(s.description)
+    setPrefix(s.prefix)
+    setPrefixTouched(true)
+    setWhenFull(s.whenFull ?? 'waitlist')
+    setDelivery(s.deliveryTime ?? '')
+    setRevisions(s.revisionsIncluded !== undefined ? String(s.revisionsIncluded) : '')
+    setDiscounts(s.quantityDiscounts ?? [])
+    setGroups(s.addonGroups ?? [])
+    setCustoms(s.customizables ?? [])
+    setPackages(s.packages ?? [])
+    setLicenses(licensesOf(s, r))
+    setLinked(s.catalogItemIds.map((x) => ({ key: x, existingId: x })))
+    setCover({ removed: false })
+    setErrors({})
+    setRecodePlan(null)
+  }
+
   /* ---------- init ---------- */
   useEffect(() => {
     if (inited.current || !categories || !rules) return
     if (id) {
       if (!service) return
-      setName(service.name)
-      setCategoryId(service.categoryId)
-      setAssetType(service.assetType)
-      setPrice(service.price !== undefined ? String(service.price) : '')
-      setSlots(service.slots !== undefined ? String(service.slots) : '')
-      // Timer moments already passed become the starting point, so the form shows what is true now.
-      const f = foldTimer(service)
-      setStatus(f.status)
-      setTimer(f.timer)
-      setSlotMode(service.slotMode ?? 'proposal')
-      setKind(service.kind)
-      setDescription(service.description)
-      setPrefix(service.prefix)
-      setPrefixTouched(true)
-      setWhenFull(service.whenFull ?? 'waitlist')
-      setDelivery(service.deliveryTime ?? '')
-      setRevisions(service.revisionsIncluded !== undefined ? String(service.revisionsIncluded) : '')
-      setDiscounts(service.quantityDiscounts ?? [])
-      setGroups(service.addonGroups ?? [])
-      setCustoms(service.customizables ?? [])
-      setPackages(service.packages ?? [])
-      setLicenses(licensesOf(service, rules))
-      setLinked(service.catalogItemIds.map((x) => ({ key: x, existingId: x })))
+      hydrate(service, rules)
     } else {
       setLicenses(licensesOf(undefined, rules))
       const active = categories.filter((c) => !c.archived)
@@ -142,6 +157,7 @@ export function ServiceEditor() {
       if (cat === 'cat-badges' || /badge/i.test(categories.find((c) => c.id === cat)?.name ?? '')) setAssetType('badge')
     }
     inited.current = true
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [categories, service, id, params, rules])
 
   /* ---------- live prefix validation + next code ---------- */
@@ -292,7 +308,7 @@ export function ServiceEditor() {
     setConfirmRecode(false)
     setBusy(true)
     try {
-      const { created, recoded } = await saveServiceWithDesigns({
+      const { id: savedId, created, recoded } = await saveServiceWithDesigns({
         serviceId: service?.id,
         data: {
           name: name.trim(),
@@ -321,7 +337,15 @@ export function ServiceEditor() {
       const n = created.length
       toast(service ? (n ? tp('catalog.editor.updatedWithN', n) : t('catalog.editor.updated')) : n ? tp('catalog.editor.createdWithN', n) : t('catalog.editor.created'))
       if (recoded) toast(tp('catalog.editor.recodedN', recoded))
-      navigate(`/catalog/services?category=${categoryId}`)
+      if (!service) {
+        navigate(`/catalog/services/${savedId}`, { replace: true, state: { step } })
+        return
+      }
+      // Stay here. The form restarts from what was stored: new designs, cover and files now have
+      // their ids, so saving again does not create them twice.
+      const fresh = await db.services.get(savedId)
+      if (fresh) hydrate(fresh, rules!)
+      setBusy(false)
     } catch (e) {
       toast(e instanceof Error ? e.message : t('catalog.asset.saveFailed'), 'error')
       setBusy(false)
@@ -380,32 +404,31 @@ export function ServiceEditor() {
         {service && <Tag tone="plain">{service.code}</Tag>}
       </header>
 
-      <div className="@container">
+      <div className="@container" inert={busy}>
         <div className="grid items-start gap-5 @2xl:grid-cols-[minmax(0,1fr)_15.5rem] @4xl:grid-cols-[minmax(0,1fr)_20rem]">
           {/* ---- What the client buys ---- */}
-          <section className="card min-w-0 overflow-hidden">
-            <nav className="flex flex-wrap border-b border-line px-2" aria-label={t('catalog.svc.steps')}>
-              {STEPS.map((k, i) => {
+          <section className="card min-w-0 overflow-clip">
+            <StickyTabs
+              className="bg-surface px-2"
+              label={t('catalog.svc.steps')}
+              value={step}
+              onChange={setStep}
+              tabs={STEPS.map((k, i) => {
                 const bad = stepError(k, errors)
-                return (
-                  <button
-                    key={k}
-                    type="button"
-                    aria-current={k === step ? 'step' : undefined}
-                    onClick={() => setStep(k)}
-                    className={`-mb-px inline-flex min-h-12 shrink-0 items-center gap-1.5 border-b-2 px-2 text-sm font-semibold transition-colors ${
-                      k === step ? 'border-deep-purple text-deep-purple' : 'border-transparent text-ink-soft hover:text-ink'
-                    }`}
-                  >
-                    <span className={`grid size-6 place-items-center rounded-full text-xs ${bad ? 'bg-rose text-rose-ink' : k === step ? 'bg-deep-purple text-on-accent' : 'bg-lavender-light text-deep-purple'}`}>
-                      {bad ? '!' : i + 1}
-                    </span>
-                    {t(`catalog.svc.step.${k}`)}
-                    {!!count[k] && <span className="text-xs font-medium tabular-nums opacity-70">{count[k]}</span>}
-                  </button>
-                )
+                return {
+                  value: k,
+                  label: (
+                    <>
+                      <span className={`grid size-6 place-items-center rounded-full text-xs ${bad ? 'bg-rose text-rose-ink' : k === step ? 'bg-deep-purple text-on-accent' : 'bg-lavender-light text-deep-purple'}`}>
+                        {bad ? '!' : i + 1}
+                      </span>
+                      {t(`catalog.svc.step.${k}`)}
+                      {!!count[k] && <span className="rounded-full bg-lavender-light px-2 py-0.5 text-xs font-semibold tabular-nums text-deep-purple">{count[k]}</span>}
+                    </>
+                  ),
+                }
               })}
-            </nav>
+            />
             <div className="grid gap-5 p-4 sm:p-6">
               {stepError(step, errors) && (
                 <p role="alert" className="rounded-xl bg-rose/40 px-3 py-2 text-sm font-semibold text-rose-ink">
@@ -576,7 +599,7 @@ export function ServiceEditor() {
 
       <div className="sticky bottom-24 z-20 card flex flex-wrap items-center gap-2 px-4 py-3 md:bottom-4">
         <Button variant="ghost" onClick={() => navigate(listUrl)} disabled={busy}>
-          {t('common.cancel')}
+          {service ? t('common.close') : t('common.cancel')}
         </Button>
         <span className="flex-1" />
         <Button variant="ghost" disabled={stepAt === 0} icon={<ArrowLeft className="size-4" />} onClick={() => setStep(STEPS[stepAt - 1])}>

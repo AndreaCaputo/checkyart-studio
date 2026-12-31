@@ -32,6 +32,9 @@ export type Tables = Record<string, Row[]>
 
 export const SCHEMA_V3 = 3
 
+/** Defaults of the versions that wrote the old data. Frozen: today's (one letter for assets) are not valid service prefixes. */
+const LEGACY_CATALOG_PREFIXES: CodePrefixes['catalog'] = { ych: 'YSU', custom: 'CST', badge: 'BDG' }
+
 const legacyKind = (c: Category | undefined): CategoryKind => (c === 'ych' ? 'ych' : 'custom')
 const legacyType = (c: Category | undefined): AssetType => (c === 'badge' ? 'badge' : 'emote')
 const legacyCategoryId = (c: Category | undefined) => SEED_CATEGORY_IDS[c ?? 'custom'] ?? SEED_CATEGORY_IDS.custom
@@ -47,7 +50,7 @@ export function seedCategories(now: string): ServiceCategory[] {
 
 export function readPrefixes(settings: Row[]): CodePrefixes {
   const stored = (settings.find((s) => s.key === 'codePrefixes')?.value ?? {}) as Partial<CodePrefixes>
-  return { ...DEFAULT_CODE_PREFIXES, ...stored, catalog: { ...DEFAULT_CODE_PREFIXES.catalog, ...(stored.catalog ?? {}) } }
+  return { ...DEFAULT_CODE_PREFIXES, ...stored, catalog: { ...LEGACY_CATALOG_PREFIXES, ...(stored.catalog ?? {}) } }
 }
 
 export function migrateClient(c: Row): Client {

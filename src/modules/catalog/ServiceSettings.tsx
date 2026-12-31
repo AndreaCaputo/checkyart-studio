@@ -1,8 +1,10 @@
 /** Right column of the service editor: folder, status, slots, timer. Names sit inside the boxes. */
-import type { ReactNode, SelectHTMLAttributes } from 'react'
+import { useEffect, useState, type ReactNode, type SelectHTMLAttributes } from 'react'
+import { ChevronDown } from 'lucide-react'
 import { useT } from '@/i18n'
 import { SERVICE_STATUS_LABEL, SLOT_MODES, type ServiceCategory, type ServiceStatus, type ServiceTimer, type SlotMode } from '@/db/types'
 import { effectiveStatus, type ServiceQueue } from '@/lib/queue'
+import { formatLocalTime } from '@/lib/time'
 import { Input } from '@/ui/Field'
 import { parseSlots } from './naming'
 import { STATUS_TONE } from './parts'
@@ -30,18 +32,56 @@ function BoxSelect({ label, children, ...rest }: { label: string } & SelectHTMLA
   )
 }
 
-function Pill({ on, onClick, children }: { on: boolean; onClick: () => void; children: ReactNode }) {
+/** Button that only opens and closes its panel, with what is set written next to it. */
+function PanelRow({ name, set, open, onToggle, children }: { name: string; set: boolean; open: boolean; onToggle: () => void; children: ReactNode }) {
   return (
-    <button
-      type="button"
-      aria-pressed={on}
-      onClick={onClick}
-      className={`min-h-11 rounded-full border px-4 text-sm font-semibold transition-colors ${
-        on ? 'border-deep-purple bg-deep-purple text-on-accent' : 'border-line bg-surface text-deep-purple hover:border-soft-purple'
-      }`}
-    >
+    <div className="flex items-center gap-2.5">
+      <button
+        type="button"
+        aria-expanded={open}
+        onClick={onToggle}
+        className={`inline-flex min-h-11 shrink-0 items-center gap-1.5 rounded-full border pl-4 pr-3 text-sm font-semibold transition-colors ${
+          set ? 'border-deep-purple bg-deep-purple text-on-accent' : 'border-line bg-surface text-deep-purple hover:border-soft-purple'
+        }`}
+      >
+        {name}
+        <ChevronDown className={`size-4 transition-transform ${open ? 'rotate-180' : ''}`} aria-hidden />
+      </button>
+      <span className="min-w-0 text-sm text-ink-soft">{children}</span>
+    </div>
+  )
+}
+
+function ClearButton({ onClick, children }: { onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" onClick={onClick} className="min-h-11 justify-self-start rounded-full px-3 text-sm font-semibold text-deep-purple hover:bg-lavender-light">
       {children}
     </button>
+  )
+}
+
+/** Day with its time below. The value is always complete ("YYYY-MM-DDTHH:mm") or missing. */
+function DayAndTime({ label, value, defaultTime, onChange }: { label: string; value?: string; defaultTime: string; onChange: (v?: string) => void }) {
+  const { t } = useT()
+  const [day = '', time = ''] = (value ?? '').split('T')
+  return (
+    <div role="group" aria-label={label} className="grid gap-1.5">
+      <span className="text-sm font-semibold text-ink">{label}</span>
+      <Input
+        type="date"
+        max="9999-12-31"
+        aria-label={`${label}: ${t('catalog.svc.timerDay')}`}
+        value={day}
+        onChange={(e) => onChange(e.target.value ? `${e.target.value}T${time || defaultTime}` : undefined)}
+      />
+      <Input
+        type="time"
+        aria-label={`${label}: ${t('catalog.svc.timerTime')}`}
+        value={time}
+        disabled={!day}
+        onChange={(e) => e.target.value && onChange(`${day}T${e.target.value.slice(0, 5)}`)}
+      />
+    </div>
   )
 }
 
@@ -73,9 +113,17 @@ export function ServiceSettings({
   const { t, tp } = useT()
   const total = parseSlots(v.slots)
   const slotsOn = v.slots !== ''
+  const timer: ServiceTimer = v.timer ?? { tz, startStatus: 'open', endStatus: 'closed' }
+  const timerOn = !!(timer.start || timer.end)
+  // Opening and closing a panel never changes what is written in it.
+  const [open, setOpen] = useState({ slots: false, timer: false })
+  const toggle = (k: 'slots' | 'timer') => setOpen((o) => ({ ...o, [k]: !o[k] }))
+  useEffect(() => {
+    if (errors.slots || errors.timer) setOpen((o) => ({ slots: o.slots || !!errors.slots, timer: o.timer || !!errors.timer }))
+  }, [errors])
   const left = total && (queue?.free ?? total)
   const auto = effectiveStatus(v, queue, now)
-  const setTimer = (p: Partial<ServiceTimer>) => onChange({ timer: { ...v.timer!, ...p } })
+  const setTimer = (p: Partial<ServiceTimer>) => onChange({ timer: { ...timer, ...p } })
   return (
     <aside aria-label={t('catalog.svc.settings')} className="grid gap-3 rounded-3xl border border-soft-purple/50 bg-lavender-light/60 p-4 @2xl:sticky @2xl:top-20 @2xl:max-h-[calc(100dvh-12rem)] @2xl:overflow-y-auto @4xl:p-5">
       <BoxSelect label="Folder" value={v.categoryId} onChange={(e) => onChange({ categoryId: e.target.value })}>
@@ -102,20 +150,22 @@ export function ServiceSettings({
         </p>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Pill on={slotsOn} onClick={() => onChange({ slots: slotsOn ? '' : '1' })}>
-          Slots
-        </Pill>
-        <span className="text-sm text-ink-soft">
-          {!slotsOn ? t('catalog.editor.unlimited') : left !== undefined && !Number.isNaN(left) ? <strong className="font-semibold text-ink">{tp('catalog.svc.slotsLeft', left)}</strong> : '—'}
-        </span>
-      </div>
-      {slotsOn && (
+      <PanelRow name="Slots" set={slotsOn} open={open.slots} onToggle={() => toggle('slots')}>
+        {!slotsOn ? (
+          t('catalog.editor.unlimited')
+        ) : total && left !== undefined ? (
+          <>
+            <strong className="font-semibold text-ink">{tp('catalog.svc.slotsLeft', left)}</strong> {t('catalog.svc.slotsOf', { n: total })}
+          </>
+        ) : (
+          '—'
+        )}
+      </PanelRow>
+      {open.slots && (
         <div className="grid gap-2 rounded-2xl bg-surface/70 p-2.5">
           <label className="flex items-center gap-2 text-sm">
             <span className="flex-1 text-ink-soft">{t('catalog.svc.slotsTotal')}</span>
-            {/* Emptied while typing: a space keeps the section open, and saving asks for a number. */}
-            <Input inputMode="numeric" className="!w-20 text-right" value={v.slots.trim()} onChange={(e) => onChange({ slots: e.target.value || ' ' })} />
+            <Input inputMode="numeric" className="!w-20 text-right" value={v.slots} placeholder="—" onChange={(e) => onChange({ slots: e.target.value.trim() })} />
           </label>
           <ErrorText>{errors.slots}</ErrorText>
           <label className="grid gap-1 text-xs text-ink-soft">
@@ -136,41 +186,41 @@ export function ServiceSettings({
               <option value="closed">{SERVICE_STATUS_LABEL.closed}</option>
             </select>
           </label>
+          {slotsOn && <ClearButton onClick={() => onChange({ slots: '' })}>{t('catalog.svc.slotsClear')}</ClearButton>}
         </div>
       )}
 
-      <div className="flex flex-wrap items-center gap-2">
-        <Pill on={!!v.timer} onClick={() => onChange({ timer: v.timer ? undefined : { tz, startStatus: 'open', endStatus: 'closed' } })}>
-          Timer
-        </Pill>
-        {!v.timer && <span className="text-sm text-ink-soft">{t('catalog.svc.timerOff')}</span>}
-      </div>
-      {v.timer && (
-        <div className="grid gap-3 rounded-2xl bg-surface/70 p-2.5">
+      <PanelRow name="Timer" set={timerOn} open={open.timer} onToggle={() => toggle('timer')}>
+        {timerOn ? (
+          <span className="grid text-xs">
+            {timer.start && <span>{t('catalog.svc.timerFrom', { status: SERVICE_STATUS_LABEL[timer.startStatus], when: formatLocalTime(timer.start) })}</span>}
+            {timer.end && <span>{t('catalog.svc.timerFrom', { status: SERVICE_STATUS_LABEL[timer.endStatus], when: formatLocalTime(timer.end) })}</span>}
+          </span>
+        ) : (
+          t('catalog.svc.timerOff')
+        )}
+      </PanelRow>
+      {open.timer && (
+        <div className="grid gap-4 rounded-2xl bg-surface/70 p-2.5">
           <div className="grid gap-1.5">
-            <label className="grid gap-1 text-xs font-semibold text-ink-soft">
-              {t('catalog.svc.timerStart')}
-              <Input type="datetime-local" className="font-normal" value={v.timer.start ?? ''} onChange={(e) => setTimer({ start: e.target.value || undefined })} />
-            </label>
-            <BoxSelect label="Status" value={v.timer.startStatus} onChange={(e) => setTimer({ startStatus: e.target.value as 'open' | 'waitlist' })}>
+            <DayAndTime label={t('catalog.svc.timerStart')} value={timer.start} defaultTime="00:00" onChange={(start) => setTimer({ start })} />
+            <BoxSelect label="Status" value={timer.startStatus} onChange={(e) => setTimer({ startStatus: e.target.value as 'open' | 'waitlist' })}>
               <option value="open">{SERVICE_STATUS_LABEL.open}</option>
               <option value="waitlist">{SERVICE_STATUS_LABEL.waitlist}</option>
             </BoxSelect>
           </div>
           <div className="grid gap-1.5">
-            <label className="grid gap-1 text-xs font-semibold text-ink-soft">
-              {t('catalog.svc.timerEnd')}
-              <Input type="datetime-local" className="font-normal" value={v.timer.end ?? ''} onChange={(e) => setTimer({ end: e.target.value || undefined })} />
-            </label>
-            <BoxSelect label="Status" value={v.timer.endStatus} onChange={(e) => setTimer({ endStatus: e.target.value as 'waitlist' | 'closed' })}>
+            <DayAndTime label={t('catalog.svc.timerEnd')} value={timer.end} defaultTime="23:59" onChange={(end) => setTimer({ end })} />
+            <BoxSelect label="Status" value={timer.endStatus} onChange={(e) => setTimer({ endStatus: e.target.value as 'waitlist' | 'closed' })}>
               <option value="closed">{SERVICE_STATUS_LABEL.closed}</option>
               <option value="waitlist">{SERVICE_STATUS_LABEL.waitlist}</option>
             </BoxSelect>
           </div>
           <ErrorText>{errors.timer}</ErrorText>
           <p className="text-xs text-ink-soft">
-            {v.status === 'draft' || v.status === 'archived' ? t('catalog.svc.timerDraft', { status: SERVICE_STATUS_LABEL[v.status] }) : t('catalog.svc.timerHint', { tz: v.timer.tz })}
+            {v.status === 'draft' || v.status === 'archived' ? t('catalog.svc.timerDraft', { status: SERVICE_STATUS_LABEL[v.status] }) : t('catalog.svc.timerHint', { tz: timer.tz })}
           </p>
+          {timerOn && <ClearButton onClick={() => onChange({ timer: undefined })}>{t('catalog.svc.timerClear')}</ClearButton>}
         </div>
       )}
     </aside>
