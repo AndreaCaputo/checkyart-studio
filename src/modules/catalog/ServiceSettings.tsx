@@ -1,6 +1,6 @@
 /** Right column of the service editor: folder, status, slots, timer. Names sit inside the boxes. */
 import { useEffect, useState, type ReactNode, type SelectHTMLAttributes } from 'react'
-import { ChevronDown } from 'lucide-react'
+import { ChevronDown, ChevronUp } from 'lucide-react'
 import { useT } from '@/i18n'
 import { SERVICE_STATUS_LABEL, SLOT_MODES, type ServiceCategory, type ServiceStatus, type ServiceTimer, type SlotMode } from '@/db/types'
 import { effectiveStatus, localTimeIn, type ServiceQueue } from '@/lib/queue'
@@ -49,6 +49,14 @@ function PanelRow({ name, set, open, onToggle, children }: { name: string; set: 
       </button>
       <span className="min-w-0 text-sm text-ink-soft">{children}</span>
     </div>
+  )
+}
+
+function StepButton({ label, disabled, onClick, children }: { label: string; disabled?: boolean; onClick: () => void; children: ReactNode }) {
+  return (
+    <button type="button" aria-label={label} disabled={disabled} onClick={onClick} className="grid size-11 place-items-center rounded-xl text-deep-purple hover:bg-lavender-light disabled:opacity-40">
+      {children}
+    </button>
   )
 }
 
@@ -169,10 +177,31 @@ export function ServiceSettings({
       </PanelRow>
       {open.slots && (
         <div className="grid gap-2 rounded-2xl bg-surface/70 p-2.5">
-          <label className="flex items-center gap-2 text-sm">
-            <span className="flex-1 text-ink-soft">{t('catalog.svc.slotsTotal')}</span>
-            <Input inputMode="numeric" className="!w-20 text-right" value={v.slots} placeholder="—" onChange={(e) => onChange({ slots: e.target.value.trim() })} />
-          </label>
+          <div className="flex flex-wrap items-center justify-between gap-2 text-sm">
+            <label htmlFor="service-slots" className="text-ink-soft">
+              {t('catalog.svc.slotsTotal')}
+            </label>
+            <div className="flex items-center rounded-xl border border-line bg-surface focus-within:border-deep-purple focus-within:ring-2 focus-within:ring-lavender">
+              <StepButton label={t('catalog.svc.slotsLess')} disabled={!((total ?? 0) > 1)} onClick={() => onChange({ slots: String(total! - 1) })}>
+                <ChevronDown className="size-4" />
+              </StepButton>
+              {/* type="number": the arrow keys work too. Its own tiny arrows are hidden, they do not exist on iPad. */}
+              <input
+                id="service-slots"
+                type="number"
+                min={1}
+                step={1}
+                inputMode="numeric"
+                value={v.slots}
+                placeholder="—"
+                onChange={(e) => onChange({ slots: e.target.value })}
+                className="h-11 w-12 bg-transparent text-center font-semibold tabular-nums text-ink outline-none [appearance:textfield] [&::-webkit-inner-spin-button]:appearance-none [&::-webkit-outer-spin-button]:appearance-none"
+              />
+              <StepButton label={t('catalog.svc.slotsMore')} onClick={() => onChange({ slots: String((total || 0) + 1) })}>
+                <ChevronUp className="size-4" />
+              </StepButton>
+            </div>
+          </div>
           <ErrorText>{errors.slots}</ErrorText>
           <label className="grid gap-1 text-xs text-ink-soft">
             {t('catalog.svc.slotMode')}
