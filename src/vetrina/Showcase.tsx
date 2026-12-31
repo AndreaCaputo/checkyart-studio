@@ -58,7 +58,7 @@ function Segments<T extends string>({ value, options, onChange, current, classNa
             aria-current={current === 'page' && on ? 'page' : undefined}
             aria-pressed={current === 'pressed' ? on : undefined}
             onClick={() => onChange(o.value)}
-            className={`h-10 min-w-11 flex-1 rounded-full px-4 text-sm font-semibold transition-colors ${on ? 'bg-surface text-deep-purple shadow-sm' : 'text-ink-soft hover:text-ink'}`}
+            className={`h-10 min-w-10 flex-1 rounded-full px-2 text-sm sm:px-4 font-semibold transition-colors ${on ? 'bg-surface text-deep-purple shadow-sm' : 'text-ink-soft hover:text-ink'}`}
           >
             {o.label}
           </button>
@@ -88,9 +88,9 @@ export function Showcase({ data, Img, lang, onLang, theme, onTheme, route, go }:
     <div className="flex min-h-dvh flex-col" lang={lang}>
       <header className="sticky top-0 z-20 border-b border-line bg-surface">
         <div className={`${WIDTH} flex flex-wrap items-center justify-between gap-x-4 gap-y-1 py-2`}>
-          <button type="button" onClick={() => go({ page: 'portfolio' })} className="flex min-h-12 min-w-0 flex-1 basis-32 items-center gap-2.5 rounded-xl sm:flex-none sm:shrink sm:basis-auto">
+          <button type="button" onClick={() => go({ page: 'portfolio' })} className="flex min-h-12 min-w-0 flex-1 basis-32 items-center gap-2 sm:gap-2.5 rounded-xl sm:flex-none sm:shrink sm:basis-auto">
             <img src="./favicon.svg" alt="" className="size-9 shrink-0" />
-            <span className="truncate font-display text-2xl font-semibold tracking-tight"><Wordmark name={artist.name} /></span>
+            <span className="truncate font-display text-[1.35rem] font-semibold tracking-tight sm:text-2xl"><Wordmark name={artist.name} /></span>
           </button>
           <nav aria-label={t('site.nav.aria')} className="order-last w-full sm:order-none sm:ml-auto sm:w-auto">
             <Segments current="page" value={route.page} onChange={(page) => go({ page })} options={(['portfolio', 'services'] as const).map((p) => ({ value: p, label: t(`site.nav.${p}`) }))} />
