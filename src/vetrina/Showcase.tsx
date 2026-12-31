@@ -4,68 +4,25 @@
  * Same look as the studio (top bar, cards, eyebrow titles) and the same themes, chosen by the visitor.
  */
 import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
-import { ArrowLeft, ArrowRight, Brush, CalendarClock, Check, ExternalLink, Mail, Palette, RefreshCw, Settings, Users, X } from 'lucide-react'
-import type { StudioStatus } from '@/db/types'
+import { ArrowLeft, ArrowRight, Brush, CalendarClock, Check, Mail, Palette, RefreshCw, Settings, Sparkles, Users, X } from 'lucide-react'
 import { tagsOf } from '@/lib/publicPortfolio'
-import { publicStatus, splitEmails, type ShowcaseData, type ShowcaseService, type ShowcaseWork } from '@/lib/showcase'
+import { emailsIn, publicStatus, splitEmails, type ShowcaseData, type ShowcaseService, type ShowcaseWork } from '@/lib/showcase'
 import { foldTimer } from '@/lib/serviceStatus'
 import { THEMES, type ThemeId } from '@/lib/themes'
 import { Button } from '@/ui/Button'
 import { PageHeader } from '@/ui/PageHeader'
 import { EmptyState, Tag } from '@/ui/plain'
 import { ThemeSwatch } from '@/ui/ThemeSwatch'
+import { Composer } from './Composer'
+import { Block, EYEBROW, Links, PILL, Segments, slotsText, SOFT, StatusPill, STRONG, WIDTH, type SiteImage, type SiteRoute } from './parts'
 import { siteText, type SiteLang, type SiteText } from './text'
 
-export type SiteRoute = { page: 'portfolio' } | { page: 'services'; id?: string }
-/** Draws a published image: a plain file on the site, a fresh signed copy in the preview. */
-export type SiteImage = ComponentType<{ path: string; alt: string; className?: string }>
-
-const TONE: Record<StudioStatus, { dot: string; pill: string }> = {
-  open: { dot: 'bg-mint-ink', pill: 'bg-mint text-mint-ink' },
-  waitlist: { dot: 'bg-butter-ink', pill: 'bg-butter text-butter-ink' },
-  closed: { dot: 'bg-rose-ink', pill: 'bg-rose text-rose-ink' },
-}
-const WIDTH = 'mx-auto w-full max-w-6xl px-4 sm:px-6'
-const PILL = 'inline-flex min-h-11 max-w-full items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors'
-const SOFT = 'bg-lavender-light text-deep-purple hover:bg-lavender'
-const STRONG = 'bg-deep-purple text-on-accent hover:bg-deep-purple-dark'
-const EYEBROW = 'text-sm font-bold uppercase tracking-[0.18em] text-deep-purple'
-
-function StatusPill({ status, children }: { status: StudioStatus; children: ReactNode }) {
-  return (
-    <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${TONE[status].pill}`}>
-      <span className={`size-2 rounded-full ${TONE[status].dot}`} aria-hidden /> {children}
-    </span>
-  )
-}
+export type { SiteImage, SiteRoute } from './parts'
 
 /** "Checkyart" with the italic "art" of the studio logo. */
 function Wordmark({ name }: { name: string }) {
   if (!name.endsWith('art')) return name
   return <>{name.slice(0, -3)}<em className="font-medium text-deep-purple">art</em></>
-}
-
-/** The pill with the chosen part in white, as in the studio. */
-function Segments<T extends string>({ value, options, onChange, current, className = '' }: { value: T; options: { value: T; label: string }[]; onChange: (v: T) => void; current: 'page' | 'pressed'; className?: string }) {
-  return (
-    <div className={`flex rounded-full bg-lavender-light p-1 ${className}`}>
-      {options.map((o) => {
-        const on = o.value === value
-        return (
-          <button
-            key={o.value}
-            type="button"
-            aria-current={current === 'page' && on ? 'page' : undefined}
-            aria-pressed={current === 'pressed' ? on : undefined}
-            onClick={() => onChange(o.value)}
-            className={`h-10 min-w-10 flex-1 rounded-full px-2 text-sm sm:px-4 font-semibold transition-colors ${on ? 'bg-surface text-deep-purple shadow-sm' : 'text-ink-soft hover:text-ink'}`}
-          >
-            {o.label}
-          </button>
-        )
-      })}
-    </div>
-  )
 }
 
 export function Showcase({ data, Img, lang, onLang, theme, onTheme, route, go }: {
@@ -84,6 +41,8 @@ export function Showcase({ data, Img, lang, onLang, theme, onTheme, route, go }:
   const { artist } = data
   const [settings, setSettings] = useState(false)
   const service = route.page === 'services' ? data.services.find((s) => s.id === route.id) : undefined
+  // Nothing can be asked to a closed service: its page says so.
+  const composing = !!service && route.page === 'services' && !!route.compose && publicStatus(service, artist.status) !== 'closed'
   return (
     <div className="flex min-h-dvh flex-col" lang={lang}>
       <header className="sticky top-0 z-20 border-b border-line bg-surface">
@@ -122,7 +81,10 @@ export function Showcase({ data, Img, lang, onLang, theme, onTheme, route, go }:
             <Services data={data} Img={Img} text={text} go={go} />
           </>
         )}
-        {service && <ServiceView key={service.id} service={service} data={data} Img={Img} text={text} onBack={() => go({ page: 'services' })} />}
+        {service && !composing && (
+          <ServiceView key={service.id} service={service} data={data} Img={Img} text={text} onBack={() => go({ page: 'services' })} onCompose={() => go({ page: 'services', id: service.id, compose: true })} />
+        )}
+        {service && composing && <Composer key={service.id} service={service} data={data} Img={Img} text={text} onBack={() => go({ page: 'services', id: service.id })} />}
       </main>
       {settings && <SettingsDialog theme={theme} onTheme={onTheme} lang={lang} onLang={onLang} t={t} onClose={() => setSettings(false)} />}
       <footer className="border-t border-line bg-surface">
@@ -165,13 +127,6 @@ const Bio = ({ text }: { text: string }) =>
   splitEmails(text).map((part, i) =>
     i % 2 ? <a key={i} href={`mailto:${part}`} className="-my-2 inline-block break-all py-2 font-semibold text-deep-purple underline underline-offset-4">{part}</a> : part,
   )
-
-const Links = ({ data }: { data: ShowcaseData['artist']['links'] }) =>
-  data.map((l) => (
-    <a key={l.url} href={l.url} target="_blank" rel="noopener noreferrer" className={`${PILL} ${SOFT}`}>
-      <span className="truncate">{l.label}</span> <ExternalLink className="size-3.5 shrink-0" aria-hidden />
-    </a>
-  ))
 
 function Works({ works, Img, text: { t, day } }: { works: ShowcaseWork[]; Img: SiteImage; text: SiteText }) {
   const [tag, setTag] = useState<string>()
@@ -345,17 +300,6 @@ function Services({ data, Img, text: { t, euro }, go }: { data: ShowcaseData; Im
   )
 }
 
-function slotsText({ slots }: ShowcaseService, status: StudioStatus, t: SiteText['t']) {
-  if (!slots || status === 'closed') return ''
-  return t(slots.free === 1 ? 'site.slots_one' : 'site.slots_other', { n: slots.free, total: slots.total })
-}
-
-const Block = ({ title, children, className = '' }: { title: string; children: ReactNode; className?: string }) => (
-  <section className={`card grid grid-cols-1 content-start gap-3 p-5 sm:p-6 ${className}`}>
-    <h2 className="text-xl font-semibold">{title}</h2>
-    {children}
-  </section>
-)
 const Row = ({ name, note, value }: { name: string; note?: string; value?: string }) => (
   <li className="flex items-baseline justify-between gap-4 border-b border-line py-2.5 first:pt-0 last:border-0 last:pb-0">
     <span className="min-w-0 wrap-anywhere">
@@ -373,7 +317,7 @@ const Fact = ({ icon: Icon, name, children }: { icon: ComponentType<{ className?
   </li>
 )
 
-function ServiceView({ service: s, data, Img, text, onBack }: { service: ShowcaseService; data: ShowcaseData; Img: SiteImage; text: SiteText; onBack: () => void }) {
+function ServiceView({ service: s, data, Img, text, onBack, onCompose }: { service: ShowcaseService; data: ShowcaseData; Img: SiteImage; text: SiteText; onBack: () => void; onCompose: () => void }) {
   const { t, euro, day } = text
   const contact = useRef<HTMLElement>(null)
   const { artist } = data
@@ -383,7 +327,7 @@ function ServiceView({ service: s, data, Img, text, onBack }: { service: Showcas
   const notes = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(' · ')
   const when = artist.status === 'closed' ? '' : timer?.start ? t('site.opens', { date: day(timer.start, true) }) : timer?.end && status !== 'closed' ? t('site.closes', { date: day(timer.end, true) }) : ''
   const slots = slotsText(s, status, t)
-  const emails = [...new Set(splitEmails(artist.bio).filter((_, i) => i % 2))]
+  const emails = emailsIn(artist.bio)
   const reachable = emails.length + artist.links.length > 0
   return (
     <article>
@@ -415,7 +359,10 @@ function ServiceView({ service: s, data, Img, text, onBack }: { service: Showcas
               {s.revisionsIncluded !== undefined && <Fact icon={RefreshCw} name={t('site.revisions')}>{s.revisionsIncluded}</Fact>}
             </ul>
           )}
-          {reachable && <Button size="lg" onClick={() => contact.current?.scrollIntoView({ block: 'center' })}>{t('site.contact.button')}</Button>}
+          <div className="grid gap-2">
+            {status !== 'closed' && <Button size="lg" icon={<Sparkles className="size-4" />} onClick={onCompose}>{t('site.compose')}</Button>}
+            {reachable && <Button size="lg" variant={status === 'closed' ? 'primary' : 'secondary'} onClick={() => contact.current?.scrollIntoView({ block: 'center' })}>{t('site.contact.button')}</Button>}
+          </div>
         </div>
         <div className={`grid min-w-0 grid-cols-1 gap-4 lg:col-start-1 ${s.cover ? 'lg:row-start-2' : 'lg:row-span-2 lg:row-start-1'}`}>
           {s.designs.length > 0 && (
@@ -425,6 +372,7 @@ function ServiceView({ service: s, data, Img, text, onBack }: { service: Showcas
                   <li key={d.id} className="grid min-w-0 content-start gap-1.5">
                     <Img path={d.image} alt="" className="aspect-square w-full rounded-xl bg-lavender-light object-contain" />
                     <span className="truncate text-sm font-semibold">{d.name}</span>
+                    {d.price !== undefined && <span className="text-xs text-ink-soft">{euro(d.price)}</span>}
                   </li>
                 ))}
               </ul>

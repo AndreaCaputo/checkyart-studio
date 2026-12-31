@@ -34,13 +34,13 @@ function firstTheme(): ThemeId {
   return DEFAULT_THEME
 }
 
-/** "#/services/ID" */
+/** "#/services/ID", "#/services/ID/compose" */
 function readRoute(): SiteRoute {
-  const [page, id] = location.hash.replace(/^#\/?/, '').split('/')
-  return page === 'services' ? { page, id: id || undefined } : { page: 'portfolio' }
+  const [page, id, sub] = location.hash.replace(/^#\/?/, '').split('/')
+  return page === 'services' ? { page, id: id || undefined, compose: sub === 'compose' } : { page: 'portfolio' }
 }
 const go = (r: SiteRoute) => {
-  location.hash = r.page === 'portfolio' ? '#/' : `#/services${r.id ? `/${r.id}` : ''}`
+  location.hash = r.page === 'portfolio' ? '#/' : `#/services${r.id ? `/${r.id}${r.compose ? '/compose' : ''}` : ''}`
 }
 
 const Img: SiteImage = ({ path, alt, className }) => (

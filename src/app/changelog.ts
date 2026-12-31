@@ -26,6 +26,38 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '3.8.0',
+    date: '2026-12-31',
+    it: {
+      headline: 'I clienti compongono la loro commissione',
+      sections: [
+        {
+          title: 'Sito clienti',
+          items: [
+            'Nuova pagina “Componi la tua commissione” in ogni servizio aperto o in lista d’attesa: il cliente sceglie design, extra, colori e licenza e vede la stima del prezzo.',
+            'Alla fine si apre un’email per te già scritta; chi non usa la posta può copiare la richiesta e mandartela altrove.',
+            'I design con un prezzo proprio ora lo mostrano: ripubblica la vetrina per aggiornarlo.',
+            'Quando condividi il link del sito compare un’immagine con il tuo nome e i tuoi disegni.',
+          ],
+        },
+      ],
+    },
+    en: {
+      headline: 'Clients build their own commission',
+      sections: [
+        {
+          title: 'Client site',
+          items: [
+            'New “Build your commission” page in every open or waitlist service: clients choose designs, add-ons, colors and license and see an estimated price.',
+            'At the end an email to you opens, already written; those who do not use mail can copy the request and send it elsewhere.',
+            'Designs with their own price now show it: publish the showcase again to update it.',
+            'Sharing the link of the site now shows a picture with your name and your drawings.',
+          ],
+        },
+      ],
+    },
+  },
+  {
     version: '3.7.0',
     date: '2026-12-31',
     it: {

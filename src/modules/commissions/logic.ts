@@ -10,7 +10,6 @@ import type {
   Order,
   OrderItem,
   Platform,
-  QuantityDiscount,
   Service,
 } from '@/db/types'
 import { DELIVERY_TIMES, PLATFORMS } from '@/db/types'
@@ -200,10 +199,7 @@ export function moveItem<T>(list: T[], from: number, to: number): T[] {
 
 /* ---------------- Discounts and delivery ---------------- */
 
-/** The first tier not reached yet (the smallest quantity above `count`). */
-export function nextDiscount(discounts: QuantityDiscount[] | undefined, count: number): QuantityDiscount | undefined {
-  return (discounts ?? []).filter((d) => d.minQty > count && d.value > 0).sort((a, b) => a.minQty - b.minQty)[0]
-}
+export { nextDiscount } from '@/lib/priceOrder'
 
 /** The longest delivery time among the services, if any has one. */
 export function longestDelivery(services: Pick<Service, 'deliveryTime'>[]): DeliveryTime | undefined {

@@ -33,7 +33,7 @@ export function UpdateNotice({ updatedAt, t }: { updatedAt: string; t: SiteText[
     }
   }, [])
   return (
-    <div role="status" className="fixed inset-x-4 bottom-[calc(1rem+env(safe-area-inset-bottom))] z-50 sm:left-auto sm:w-104">
+    <div role="status" className="fixed inset-x-4 top-32 z-50 sm:left-auto sm:top-20 sm:w-104">
       {online && online !== seen && (
         <div className="card flex flex-wrap items-center gap-x-3 gap-y-2 p-4">
           <RefreshCw className="size-5 shrink-0 text-deep-purple" aria-hidden />

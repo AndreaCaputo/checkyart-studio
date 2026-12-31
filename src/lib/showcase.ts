@@ -33,6 +33,8 @@ export interface ShowcaseWork {
 export interface ShowcaseDesign {
   id: UUID
   name: string
+  /** Only when it differs from the price of the service. */
+  price?: number
   image: string
 }
 export interface ShowcaseService {
@@ -114,7 +116,7 @@ export function buildShowcase(src: ShowcaseSource, now: Date = new Date()): { da
     .map((s): ShowcaseService => {
       const designs = s.catalogItemIds
         .map((id) => itemById.get(id))
-        .flatMap((i) => (i?.imageFileId && i.status === 'active' ? [{ id: i.id, name: i.name, image: copy(i.imageFileId, 's') }] : []))
+        .flatMap((i) => (i?.imageFileId && i.status === 'active' ? [{ id: i.id, name: i.name, price: i.price !== undefined && i.price !== s.price ? i.price : undefined, image: copy(i.imageFileId, 's') }] : []))
       const shown = new Set(designs.map((d) => d.id))
       // An option tied only to designs that are not published must not look valid for all of them.
       const linked = <T extends { assetIds: UUID[] }>(x: T) => !x.assetIds.length || x.assetIds.some((id) => shown.has(id))
@@ -167,6 +169,8 @@ export function buildShowcase(src: ShowcaseSource, now: Date = new Date()): { da
 
 /** Splits a text around its email addresses: the odd pieces are the addresses. */
 export const splitEmails = (text: string) => text.split(/([\w.+-]+@[a-z\d-]+(?:\.[a-z\d-]+)+)/i)
+
+export const emailsIn = (text: string): string[] => [...new Set(splitEmails(text).filter((_, i) => i % 2))]
 
 /** Same content = same text, whenever it was built. */
 export const contentKey = (d: ShowcaseData) => fingerprint(JSON.stringify({ ...d, updatedAt: '' }))
