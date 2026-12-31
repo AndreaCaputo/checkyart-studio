@@ -3,18 +3,18 @@
  * It knows only `ShowcaseData`: no database, no studio texts, no way to reach private data.
  * Same look as the studio (top bar, cards, eyebrow titles) and the same themes, chosen by the visitor.
  */
-import { useEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from 'react'
-import { ArrowLeft, ArrowRight, Brush, CalendarClock, Check, Mail, Palette, RefreshCw, Settings, Sparkles, Users, X } from 'lucide-react'
+import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
+import { ArrowLeft, ArrowRight, Check, Palette, Settings, X } from 'lucide-react'
 import { tagsOf } from '@/lib/publicPortfolio'
-import { emailsIn, publicStatus, splitEmails, type ShowcaseData, type ShowcaseService, type ShowcaseWork } from '@/lib/showcase'
-import { foldTimer } from '@/lib/serviceStatus'
+import { publicStatus, splitEmails, type ShowcaseData, type ShowcaseWork } from '@/lib/showcase'
 import { THEMES, type ThemeId } from '@/lib/themes'
 import { Button } from '@/ui/Button'
 import { PageHeader } from '@/ui/PageHeader'
 import { EmptyState, Tag } from '@/ui/plain'
 import { ThemeSwatch } from '@/ui/ThemeSwatch'
 import { Composer } from './Composer'
-import { Block, EYEBROW, Links, PILL, Segments, slotsText, SOFT, StatusPill, STRONG, WIDTH, type SiteImage, type SiteRoute } from './parts'
+import { EYEBROW, Links, PILL, Segments, SOFT, StatusPill, STRONG, WIDTH, type SiteImage, type SiteRoute } from './parts'
+import { Services, ServiceView } from './Services'
 import { siteText, type SiteLang, type SiteText } from './text'
 
 export type { SiteImage, SiteRoute } from './parts'
@@ -75,7 +75,7 @@ export function Showcase({ data, Img, lang, onLang, theme, onTheme, route, go }:
           <>
             <PageHeader
               title={t('site.nav.services')}
-              description={data.services.length ? t('site.services.lead') : undefined}
+              description={data.services.length ? t(data.services.some((x) => publicStatus(x, artist.status) !== 'closed') ? 'site.services.lead' : 'site.services.leadClosed') : undefined}
               actions={<StatusPill status={artist.status}>{t(`site.status.${artist.status}`)}</StatusPill>}
             />
             <Services data={data} Img={Img} text={text} go={go} />
@@ -255,186 +255,5 @@ function Viewer({ work, Img, t, day, onClose, onPrev, onNext }: { work: Showcase
         <Button variant="secondary" disabled={!onNext} onClick={onNext}>{t('site.work.next')} <ArrowRight className="size-4" /></Button>
       </div>
     </SiteDialog>
-  )
-}
-
-function Services({ data, Img, text: { t, euro }, go }: { data: ShowcaseData; Img: SiteImage; text: SiteText; go: (r: SiteRoute) => void }) {
-  const groups = useMemo(() => [...new Set(data.services.map((s) => s.category))], [data.services])
-  if (!data.services.length) return <EmptyState icon={Brush} title={t('site.services.empty')} />
-  return (
-    <div className="grid gap-10">
-      {groups.map((g) => {
-        const services = data.services.filter((s) => s.category === g)
-        return (
-          <section key={g}>
-            {g && <h2 className={`${EYEBROW} mb-3 wrap-anywhere font-sans`}>{g}</h2>}
-            <ul className={`grid gap-4 sm:grid-cols-2 ${services.length > 2 ? 'lg:grid-cols-3' : ''}`}>
-              {services.map((s) => {
-                const status = publicStatus(s, data.artist.status)
-                const cover = s.cover ?? s.designs[0]?.image
-                return (
-                  <li key={s.id} className="min-w-0">
-                    <button type="button" onClick={() => go({ page: 'services', id: s.id })} className="card group flex size-full flex-col p-2.5 text-left transition-colors hover:border-soft-purple">
-                      <span className="grid aspect-video w-full place-items-center overflow-hidden rounded-xl bg-lavender-light text-soft-purple">
-                        {cover ? <Img path={cover} alt="" className={`size-full ${s.cover ? 'object-cover' : 'object-contain'} transition-transform group-hover:scale-[1.02] motion-reduce:transition-none`} /> : <Brush className="size-8" aria-hidden />}
-                      </span>
-                      <span className="flex w-full flex-1 flex-col gap-3 px-2 pb-1.5 pt-3.5">
-                        <span className="flex items-start justify-between gap-3">
-                          <span className="min-w-0 wrap-anywhere font-display text-xl font-semibold leading-tight">{s.name}</span>
-                          <StatusPill status={status}>{t(`site.service.${status}`)}</StatusPill>
-                        </span>
-                        <span className="mt-auto flex min-h-6 items-center justify-between gap-3">
-                          {s.price !== undefined && <span className="font-semibold text-deep-purple">{t('site.from', { price: euro(s.price) })}</span>}
-                          <span className="ml-auto text-xs text-ink-soft">{slotsText(s, status, t)}</span>
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
-          </section>
-        )
-      })}
-    </div>
-  )
-}
-
-const Row = ({ name, note, value }: { name: string; note?: string; value?: string }) => (
-  <li className="flex items-baseline justify-between gap-4 border-b border-line py-2.5 first:pt-0 last:border-0 last:pb-0">
-    <span className="min-w-0 wrap-anywhere">
-      <span className="block text-sm font-semibold">{name}</span>
-      {note && <span className="block text-xs text-ink-soft">{note}</span>}
-    </span>
-    {value && <span className="shrink-0 text-sm font-semibold tabular-nums text-deep-purple">{value}</span>}
-  </li>
-)
-const Fact = ({ icon: Icon, name, children }: { icon: ComponentType<{ className?: string }>; name?: string; children: ReactNode }) => (
-  <li className="flex items-center gap-2.5">
-    <Icon className="size-4 shrink-0 text-deep-purple" />
-    {name && <span className="text-ink-soft">{name}</span>}
-    <span className={name ? 'ml-auto text-right font-semibold' : 'font-semibold'}>{children}</span>
-  </li>
-)
-
-function ServiceView({ service: s, data, Img, text, onBack, onCompose }: { service: ShowcaseService; data: ShowcaseData; Img: SiteImage; text: SiteText; onBack: () => void; onCompose: () => void }) {
-  const { t, euro, day } = text
-  const contact = useRef<HTMLElement>(null)
-  const { artist } = data
-  const status = publicStatus(s, artist.status)
-  const { timer } = foldTimer(s)
-  const names = (ids: string[]) => (ids.length ? t('site.onlyFor', { names: s.designs.filter((d) => ids.includes(d.id)).map((d) => d.name).join(', ') }) : '')
-  const notes = (...parts: (string | undefined)[]) => parts.filter(Boolean).join(' · ')
-  const when = artist.status === 'closed' ? '' : timer?.start ? t('site.opens', { date: day(timer.start, true) }) : timer?.end && status !== 'closed' ? t('site.closes', { date: day(timer.end, true) }) : ''
-  const slots = slotsText(s, status, t)
-  const emails = emailsIn(artist.bio)
-  const reachable = emails.length + artist.links.length > 0
-  return (
-    <article>
-      <button type="button" onClick={onBack} className={`${PILL} mb-3 -ml-4 text-deep-purple hover:bg-lavender-light`}>
-        <ArrowLeft className="size-4" /> {t('site.back')}
-      </button>
-      {/* Phones: cover, summary, details. Wide screens: the summary stays beside the rest. */}
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:grid-rows-[auto_1fr] lg:gap-5">
-        {s.cover && (
-          <div className="card min-w-0 p-2.5">
-            <Img path={s.cover} alt="" className="max-h-[60dvh] min-h-40 w-full rounded-xl bg-lavender-light object-contain" />
-          </div>
-        )}
-        <div className="card grid min-w-0 grid-cols-1 gap-4 p-5 sm:p-6 lg:sticky lg:top-22 lg:col-start-2 lg:row-span-2 lg:row-start-1">
-          <div className="grid grid-cols-1 justify-items-start gap-2">
-            {s.category && <p className="max-w-full wrap-anywhere text-xs font-bold uppercase tracking-[0.18em] text-deep-purple">{s.category}</p>}
-            <h1 className="max-w-full wrap-anywhere text-3xl font-semibold leading-tight tracking-tight">{s.name}</h1>
-          </div>
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            {s.price !== undefined && <span className="font-display text-2xl font-semibold text-deep-purple">{t('site.from', { price: euro(s.price) })}</span>}
-            <StatusPill status={status}>{t(`site.service.${status}`)}</StatusPill>
-          </div>
-          {s.description && <p className="whitespace-pre-line wrap-anywhere text-sm text-ink-soft">{s.description}</p>}
-          {(when || slots || s.deliveryTime || s.revisionsIncluded !== undefined) && (
-            <ul className="grid gap-3 border-t border-line pt-4 text-sm">
-              {when && <Fact icon={CalendarClock}>{when} ({timer?.tz})</Fact>}
-              {slots && <Fact icon={Users}>{slots}</Fact>}
-              {s.deliveryTime && <Fact icon={Brush} name={t('site.delivery')}>{t(`site.delivery.${s.deliveryTime}`)}</Fact>}
-              {s.revisionsIncluded !== undefined && <Fact icon={RefreshCw} name={t('site.revisions')}>{s.revisionsIncluded}</Fact>}
-            </ul>
-          )}
-          <div className="grid gap-2">
-            {status !== 'closed' && <Button size="lg" icon={<Sparkles className="size-4" />} onClick={onCompose}>{t('site.compose')}</Button>}
-            {reachable && <Button size="lg" variant={status === 'closed' ? 'primary' : 'secondary'} onClick={() => contact.current?.scrollIntoView({ block: 'center' })}>{t('site.contact.button')}</Button>}
-          </div>
-        </div>
-        <div className={`grid min-w-0 grid-cols-1 gap-4 lg:col-start-1 ${s.cover ? 'lg:row-start-2' : 'lg:row-span-2 lg:row-start-1'}`}>
-          {s.designs.length > 0 && (
-            <Block title={t('site.designs')}>
-              <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-                {s.designs.map((d) => (
-                  <li key={d.id} className="grid min-w-0 content-start gap-1.5">
-                    <Img path={d.image} alt="" className="aspect-square w-full rounded-xl bg-lavender-light object-contain" />
-                    <span className="truncate text-sm font-semibold">{d.name}</span>
-                    {d.price !== undefined && <span className="text-xs text-ink-soft">{euro(d.price)}</span>}
-                  </li>
-                ))}
-              </ul>
-            </Block>
-          )}
-          {s.addons.length > 0 && (
-            <Block title={t('site.addons')}>
-              {s.addons.map((g) => (
-                <div key={g.id} className="grid gap-3 not-first:mt-3">
-                  <div>
-                    <h3 className="font-sans text-sm font-semibold text-deep-purple">{g.title}</h3>
-                    <p className="text-xs text-ink-soft">{notes(g.subtitle, g.choice === 'single' ? t('site.addons.single') : '')}</p>
-                  </div>
-                  <ul>{g.options.map((o) => <Row key={o.id} name={o.name} note={notes(o.subtitle, names(o.designIds))} value={o.pct !== undefined ? `+${o.pct}%` : o.price > 0 ? `+${euro(o.price)}` : t('site.free')} />)}</ul>
-                </div>
-              ))}
-            </Block>
-          )}
-          {s.customizables.length > 0 && (
-            <Block title={t('site.customize')}>
-              <ul className="grid gap-2 sm:grid-cols-2">
-                {s.customizables.map((c) => (
-                  <li key={c.id} className="min-w-0 wrap-anywhere rounded-xl bg-canvas px-4 py-3">
-                    <span className="block text-sm font-semibold">{c.name}</span>
-                    <span className="block text-xs text-ink-soft">{notes(c.note, c.maxColors ? t(c.maxColors === 1 ? 'site.maxColors_one' : 'site.maxColors_other', { n: c.maxColors }) : '', names(c.designIds))}</span>
-                  </li>
-                ))}
-              </ul>
-            </Block>
-          )}
-          {/* Short lists share a row when there is room, whatever their number. */}
-          <div className="flex flex-wrap gap-4 empty:hidden">
-            {s.packages.length > 0 && (
-              <Block title={t('site.packages')} className="min-w-0 flex-1 basis-64">
-                <ul>{s.packages.map((p) => <Row key={p.id} name={p.name} note={p.description} value={p.price > 0 ? `+${euro(p.price)}` : t(p.included ? 'site.included' : 'site.free')} />)}</ul>
-              </Block>
-            )}
-            {s.licenses.length > 0 && (
-              <Block title={t('site.licenses')} className="min-w-0 flex-1 basis-64">
-                <ul>{s.licenses.map((l) => <Row key={l.key} name={t(`site.license.${l.key}`)} value={l.fee ? `+${euro(l.fee)}` : l.fee === undefined && l.pct > 0 ? `+${l.pct}%` : t('site.included')} />)}</ul>
-              </Block>
-            )}
-            {s.discounts.length > 0 && (
-              <Block title={t('site.discounts')} className="min-w-0 flex-1 basis-64">
-                <ul>{s.discounts.map((d) => <Row key={`${d.minQty}${d.type}`} name={t('site.discount', { n: d.minQty, value: d.type === 'pct' ? `−${d.value}%` : `−${euro(d.value)}` })} />)}</ul>
-              </Block>
-            )}
-          </div>
-          {reachable && (
-            <section ref={contact} className="rounded-[var(--radius-card)] bg-lavender p-5 sm:p-6">
-              <h2 className="text-2xl font-semibold">{t('site.contact.title')}</h2>
-              <p className="mt-1 text-sm">{t('site.contact.body', { name: artist.name })}</p>
-              <div className="mt-4 flex flex-wrap gap-2">
-                {emails.map((e) => (
-                  <a key={e} href={`mailto:${e}`} className={`${PILL} ${STRONG}`}><Mail className="size-4 shrink-0" aria-hidden /> <span className="truncate">{e}</span></a>
-                ))}
-                <Links data={artist.links} />
-              </div>
-            </section>
-          )}
-        </div>
-      </div>
-    </article>
   )
 }

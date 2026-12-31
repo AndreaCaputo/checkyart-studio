@@ -69,3 +69,16 @@ export const Block = ({ title, children, className = '' }: { title: string; chil
     {children}
   </section>
 )
+
+/** Stays at the bottom of phones and tablets, and stops before the footer. */
+export const BottomBar = ({ label, value, small, children }: { label: string; value: string; small?: boolean; children: ReactNode }) => (
+  <div className="sticky bottom-0 z-10 -mx-4 mt-4 border-t border-line bg-surface pb-safe sm:-mx-6 lg:hidden">
+    <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
+      <p className="min-w-0 leading-tight">
+        <span className="block truncate text-xs text-ink-soft">{label}</span>
+        <span className={`font-display font-semibold text-deep-purple ${small ? 'text-sm' : 'text-xl'}`}>{value}</span>
+      </p>
+      {children}
+    </div>
+  </div>
+)

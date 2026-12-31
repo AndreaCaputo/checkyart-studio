@@ -26,6 +26,36 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '3.9.0',
+    date: '2026-12-31',
+    it: {
+      headline: 'Servizi più chiari nella vetrina',
+      sections: [
+        {
+          title: 'Sito clienti',
+          items: [
+            'Nella pagina di un servizio ogni design mostra i propri extra e le modifiche gratuite, e si può scegliere con un tocco.',
+            'L’elenco dei servizi mostra prezzo, consegna e il pulsante “Componi”, con una guida in tre passi.',
+            'Sul telefono il prezzo e “Componi” restano sempre in basso.',
+          ],
+        },
+      ],
+    },
+    en: {
+      headline: 'Clearer services in the showcase',
+      sections: [
+        {
+          title: 'Client site',
+          items: [
+            'On the page of a service each design shows its own add-ons and free changes, and can be chosen with a tap.',
+            'The list of services shows price, delivery and the “Build yours” button, with a three-step guide.',
+            'On phones the price and “Build yours” always stay at the bottom.',
+          ],
+        },
+      ],
+    },
+  },
+  {
     version: '3.8.0',
     date: '2026-12-31',
     it: {

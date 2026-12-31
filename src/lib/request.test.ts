@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { Order, OrderItem, Service } from '@/db/types'
 import { priceOrder } from './priceOrder'
-import { addonGroups, addPick, cleanDraft, customsFor, emptyDraft, estimate, mailto, requestText, toggleOption, type RequestDraft } from './request'
+import { addonGroups, addPick, cleanDraft, customsFor, emptyDraft, estimate, mailto, optionsByDesign, requestText, toggleOption, type RequestDraft } from './request'
 import { addonsForAsset, addonsForService, chooseAddon, licensesOf, newSelection } from './serviceOptions'
 import { buildShowcase, type ShowcaseSource } from './showcase'
 
@@ -69,6 +69,15 @@ describe('request on the public site', () => {
     const [g] = addonGroups(s, 'a')
     expect(toggleOption(['hat', 'x'], g, 'half')).toEqual(['x', 'half'])
     expect(toggleOption(['hat'], g, 'hat')).toEqual([])
+  })
+  it('shows every option on the service page, each in one place', () => {
+    const s = publish()
+    const ids = (g: ReturnType<typeof addonGroups>) => g.flatMap((x) => x.options.map((o) => o.id))
+    const v = optionsByDesign(s)
+    expect(v.designs.map((d) => [ids(d.groups), d.customs.map((c) => c.id)])).toEqual([[['half'], ['c1']], [[], []]])
+    expect([ids(v.every.groups), v.every.customs.map((c) => c.id), ids(v.order)]).toEqual([['hat'], ['c2'], ['fast']])
+    const bare = optionsByDesign(publish({ catalogItemIds: [] }))
+    expect([bare.designs, ids(bare.order), bare.every.customs.map((c) => c.id)]).toEqual([[], ['fast'], ['c2']])
   })
   it('restores a saved draft, dropping what is gone', () => {
     const s = publish()

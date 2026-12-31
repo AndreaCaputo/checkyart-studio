@@ -6,25 +6,18 @@ import type { UUID } from '@/db/types'
 import { copyText } from '@/lib/clipboard'
 import { nextDiscount } from '@/lib/priceOrder'
 import {
-  addonGroups, addPick, cleanDraft, customsFor, emptyDraft, estimate, mailto, MAX_COLORS, MAX_MAILTO, MAX_PICKS, requestText, toggleOption, type Pick, type PickedCustom, type RequestDraft,
+  addonGroups, addPick, customsFor, emptyDraft, estimate, mailto, MAX_COLORS, MAX_MAILTO, MAX_PICKS, requestText, toggleOption, type Pick, type PickedCustom, type RequestDraft,
 } from '@/lib/request'
 import { licenseExtra } from '@/lib/serviceOptions'
 import { emailsIn, publicStatus, type ShowcaseData, type ShowcaseService } from '@/lib/showcase'
 import { Button } from '@/ui/Button'
-import { Block, Links, PILL, STRONG, type SiteImage } from './parts'
+import { readDraft, saveDraft } from './draft'
+import { Block, BottomBar, Links, PILL, STRONG, type SiteImage } from './parts'
 import type { SiteText } from './text'
 
+const SWATCH =
+  'size-8 cursor-pointer appearance-none rounded-full border-0 bg-transparent p-0 [&::-moz-color-swatch]:rounded-full [&::-moz-color-swatch]:border-line [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-line'
 const FIELD = 'w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-base text-ink placeholder:text-ink-soft focus:border-deep-purple'
-
-/** The draft lives as long as the browser tab, so the mail app or a reload never wipes it. */
-const store = (id: UUID) => `checkyart.site.request.${id}`
-function readDraft(s: ShowcaseService): RequestDraft {
-  try {
-    return cleanDraft(s, JSON.parse(sessionStorage.getItem(store(s.id)) ?? 'null'))
-  } catch {
-    return emptyDraft(s)
-  }
-}
 
 export function Composer({ service: s, data: { artist }, Img, text, onBack }: { service: ShowcaseService; data: ShowcaseData; Img: SiteImage; text: SiteText; onBack: () => void }) {
   const { t, euro } = text
@@ -44,13 +37,7 @@ export function Composer({ service: s, data: { artist }, Img, text, onBack }: { 
     drop({ ...draft, picks: draft.picks.filter((p) => !gone(p)) }, out.length > 1 || out.some((p) => p.addons.length > 0 || p.customs.length > 0))
   }
   const summary = useRef<HTMLElement>(null)
-  useEffect(() => {
-    try {
-      sessionStorage.setItem(store(s.id), JSON.stringify(draft))
-    } catch {
-      /* private mode */
-    }
-  }, [s.id, draft])
+  useEffect(() => saveDraft(s.id, draft), [s.id, draft])
 
   const editPick = (key: string, fn: (p: Pick) => Partial<Pick>) => setDraft((d) => ({ ...d, picks: d.picks.map((p) => (p.key === key ? { ...p, ...fn(p) } : p)) }))
   const removePick = (key: string) => dropPicks((p) => p.key === key)
@@ -62,6 +49,11 @@ export function Composer({ service: s, data: { artist }, Img, text, onBack }: { 
   const total = price ? euro(price.total) : t('site.compose.unknown')
   const off = (d: { type: 'pct' | 'amount'; value: number }) => (d.type === 'pct' ? `−${d.value}%` : `−${euro(d.value)}`)
   const next = nextDiscount(s.discounts.map((d, i) => ({ id: String(i), ...d })), draft.picks.length)
+  const chosen = s.designs
+    .map((d) => ({ name: d.name, n: draft.picks.filter((p) => p.designId === d.id).length }))
+    .filter((d) => d.n > 0)
+    .map((d) => (d.n > 1 ? `${d.name} ×${d.n}` : d.name))
+    .join(', ')
   const orderAddons = addonGroups(s)
   const extraPackages = s.packages.filter((p) => !p.included)
 
@@ -76,7 +68,7 @@ export function Composer({ service: s, data: { artist }, Img, text, onBack }: { 
         <p className="text-ink-soft">{t('site.compose.lead')}</p>
         {waitlist && <p className="justify-self-start rounded-xl bg-butter px-4 py-2.5 text-sm font-semibold text-butter-ink">{t('site.compose.waitlist')}</p>}
       </div>
-      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_20rem] lg:gap-5">
+      <div className="grid grid-cols-1 items-start gap-4 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-5">
         <div className="grid min-w-0 grid-cols-1 gap-4">
           {s.designs.length > 0 ? (
             <Block title={t('site.compose.designs')}>
@@ -136,7 +128,7 @@ export function Composer({ service: s, data: { artist }, Img, text, onBack }: { 
                 {customs.length > 0 && (
                   <fieldset className="grid min-w-0 grid-cols-1 gap-2">
                     <legend className="mb-2 text-sm font-semibold text-deep-purple">{t('site.compose.free')}</legend>
-                    {customs.map((c) => (
+                    <div className="grid grid-cols-1 items-start gap-2 md:grid-cols-2">{customs.map((c) => (
                       <CustomRow
                         key={c.id}
                         name={c.name}
@@ -152,7 +144,7 @@ export function Composer({ service: s, data: { artist }, Img, text, onBack }: { 
                           })
                         }
                       />
-                    ))}
+                    ))}</div>
                   </fieldset>
                 )}
                 {design && draft.picks.length < MAX_PICKS && (
@@ -210,7 +202,7 @@ export function Composer({ service: s, data: { artist }, Img, text, onBack }: { 
           {ready && (
             <>
               <ul className="grid gap-2 text-sm">
-                <Line name={t(`site.compose.${s.designs.length ? 'count' : 'pieces'}_${draft.picks.length === 1 ? 'one' : 'other'}`, { n: draft.picks.length })} value={price && euro(price.base)} />
+                <Line name={t(`site.compose.${s.designs.length ? 'count' : 'pieces'}_${draft.picks.length === 1 ? 'one' : 'other'}`, { n: draft.picks.length })} value={price && euro(price.base)} note={chosen} />
                 {!!price?.discount && <Line name={t('site.compose.discount')} value={`−${euro(price.discount)}`} />}
                 {!!price?.addons && <Line name={t('site.addons')} value={`+${euro(price.addons)}`} />}
                 {!!price?.packages && <Line name={t('site.packages')} value={`+${euro(price.packages)}`} />}
@@ -239,24 +231,21 @@ export function Composer({ service: s, data: { artist }, Img, text, onBack }: { 
         )}
       </div>
       {ready && (
-        <div className="sticky bottom-0 z-10 -mx-4 mt-4 border-t border-line bg-surface pb-safe sm:-mx-6 lg:hidden">
-          <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-2.5 sm:px-6">
-            <p className="min-w-0 leading-tight">
-              <span className="block text-xs text-ink-soft">{t('site.compose.estimate')}</span>
-              <span className={`font-display font-semibold text-deep-purple ${price ? 'text-xl' : 'text-sm'}`}>{total}</span>
-            </p>
-            <Button className="shrink-0" onClick={() => summary.current?.scrollIntoView({ block: 'start' })}>{t('site.compose.review')}</Button>
-          </div>
-        </div>
+        <BottomBar label={t('site.compose.estimate')} value={total} small={!price}>
+          <Button className="shrink-0" onClick={() => summary.current?.scrollIntoView({ block: 'start' })}>{t('site.compose.review')}</Button>
+        </BottomBar>
       )}
     </article>
   )
 }
 
-const Line = ({ name, value }: { name: string; value?: string }) => (
+const Line = ({ name, value, note }: { name: string; value?: string; note?: string }) => (
   <li className="flex items-baseline justify-between gap-3">
-    <span className="text-ink-soft">{name}</span>
-    {value && <span className="font-semibold tabular-nums">{value}</span>}
+    <span className="min-w-0 wrap-anywhere text-ink-soft">
+      {name}
+      {note && <span className="block text-xs">{note}</span>}
+    </span>
+    {value && <span className="shrink-0 font-semibold tabular-nums">{value}</span>}
   </li>
 )
 
@@ -281,10 +270,10 @@ function Addons({ groups, base, chosen, text: { t, euro }, onToggle }: { groups:
         {g.title}
         {g.choice === 'single' && <span className="font-normal text-ink-soft"> · {t('site.addons.single')}</span>}
       </legend>
-      {g.options.map((o) => {
+      <div className="grid grid-cols-1 gap-2 md:grid-cols-2">{g.options.map((o) => {
         const value = o.pct === undefined ? (o.price > 0 ? `+${euro(o.price)}` : t('site.free')) : base > 0 ? `+${euro(Math.round(base * o.pct) / 100)}` : `+${o.pct}%`
         return <Choice key={o.id} name={o.name} note={o.subtitle} value={value} on={chosen.includes(o.id)} onChange={() => onToggle(g, o.id)} />
-      })}
+      })}</div>
     </fieldset>
   ))
 }
@@ -306,7 +295,7 @@ function CustomRow({ name, note, max, value, t, onChange }: { name: string; note
           <div ref={colors} className="flex flex-wrap items-center gap-2">
             {value.colors.map((c, i) => (
               <span key={i} className="inline-flex items-center rounded-full border border-line bg-surface pl-1.5">
-                <input type="color" value={c} aria-label={t('site.compose.colorAria', { n: i + 1, name })} onChange={(e) => onChange({ colors: value.colors.map((x, j) => (j === i ? e.target.value : x)) })} className="h-8 w-10 cursor-pointer rounded-full bg-transparent" />
+                <input type="color" value={c} aria-label={t('site.compose.colorAria', { n: i + 1, name })} onChange={(e) => onChange({ colors: value.colors.map((x, j) => (j === i ? e.target.value : x)) })} className={SWATCH} />
                 <button type="button" aria-label={t('site.compose.colorRemove', { n: i + 1 })} onClick={() => onChange({ colors: value.colors.filter((_, j) => j !== i) })} className="grid size-11 place-items-center rounded-full text-ink-soft hover:bg-lavender-light"><X className="size-4" /></button>
               </span>
             ))}

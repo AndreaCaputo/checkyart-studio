@@ -170,6 +170,12 @@ export function buildShowcase(src: ShowcaseSource, now: Date = new Date()): { da
 /** Splits a text around its email addresses: the odd pieces are the addresses. */
 export const splitEmails = (text: string) => text.split(/([\w.+-]+@[a-z\d-]+(?:\.[a-z\d-]+)+)/i)
 
+/** The price to show as "from"; undefined when the artist published none. */
+export const lowestPrice = (s: ShowcaseService): number | undefined => {
+  const prices = (s.designs.length ? s.designs.map((d) => d.price ?? s.price) : [s.price]).filter((p) => p !== undefined)
+  return prices.length ? Math.min(...prices) : undefined
+}
+
 export const emailsIn = (text: string): string[] => [...new Set(splitEmails(text).filter((_, i) => i % 2))]
 
 /** Same content = same text, whenever it was built. */

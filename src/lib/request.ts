@@ -31,6 +31,7 @@ export interface RequestDraft {
 }
 type Group = ShowcaseService['addons'][number]
 type Custom = ShowcaseService['customizables'][number]
+export type { Group as AddonGroup, Custom as CustomChange }
 
 /** Most lines in one request, and most colours where the artist set no limit. */
 export const MAX_PICKS = 30
@@ -52,6 +53,24 @@ export const addonGroups = (s: ShowcaseService, designId?: UUID): Group[] =>
     .filter((g) => g.options.length > 0)
 export const customsFor = (s: ShowcaseService, designId?: UUID): Custom[] =>
   s.customizables.filter((c) => !c.designIds.length || (!!designId && c.designIds.includes(designId)))
+
+/**
+ * The options of a service as its page shows them: under each design, except those that
+ * go with every design (said once) and those charged once for the whole order.
+ */
+export function optionsByDesign(s: ShowcaseService) {
+  const all = (ids: UUID[]) => s.designs.length > 1 && s.designs.every((d) => ids.includes(d.id))
+  const only = (keep: (ids: UUID[]) => boolean) => s.addons.map((g) => ({ ...g, options: g.options.filter((o) => keep(o.designIds)) })).filter((g) => g.options.length > 0)
+  return {
+    designs: s.designs.map((design) => ({
+      design,
+      groups: only((ids) => ids.includes(design.id) && !all(ids)),
+      customs: s.customizables.filter((c) => c.designIds.includes(design.id) && !all(c.designIds)),
+    })),
+    every: { groups: only(all), customs: s.customizables.filter((c) => !c.designIds.length || all(c.designIds)) },
+    order: only((ids) => !ids.length),
+  }
+}
 
 /** Tick or untick; a "choose one" group keeps only the last choice. */
 export function toggleOption(list: UUID[], g: Group, id: UUID): UUID[] {
