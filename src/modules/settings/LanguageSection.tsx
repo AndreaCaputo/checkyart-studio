@@ -5,15 +5,17 @@ import { useToast } from '@/ui/Toast'
 import { Section } from './Section'
 
 /** Settings → Look. Saved in the `settings` table (key `language`); the UI switches live. */
-export function LanguageSection() {
+export function LanguageSection({ onBeforeSwitch, onFailed }: { onBeforeSwitch: () => void; onFailed: () => void }) {
   const { t, lang } = useT()
   const toast = useToast()
 
   async function choose(next: Lang) {
     if (next === lang) return
+    onBeforeSwitch()
     try {
       await setLanguage(next)
     } catch (e) {
+      onFailed()
       toast(t('common.error', { message: (e as Error).message }), 'error')
     }
   }

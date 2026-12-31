@@ -22,8 +22,24 @@ export interface Draft {
   reset: () => void
 }
 
+/**
+ * A language switch mounts every page again (see App.tsx). Unsaved edits are left here just
+ * before it and picked up by the new page, which then empties it.
+ */
+interface Carried {
+  profile?: ArtistProfile
+  pricing?: PricingRules
+  codes?: CodePrefixes
+  formats?: Record<string, FormatEdit>
+}
+let carried: Carried = {}
+export const carryDrafts = (d: Carried) => {
+  carried = d
+}
+
 /** Stored value + edited copy. */
-function useStored<T>(read: () => Promise<T>) {
+function useStored<T>(read: () => Promise<T>, edited: T | undefined) {
+  const [start] = useState(edited)
   const [saved, setSaved] = useState<T | null>(null)
   const [value, setValue] = useState<T | null>(null)
   const put = (v: T) => {
@@ -31,14 +47,17 @@ function useStored<T>(read: () => Promise<T>) {
     setValue(v)
   }
   useEffect(() => {
-    void read().then(put)
+    void read().then((v) => {
+      setSaved(v)
+      setValue(start ?? v)
+    })
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [])
   return { value, setValue, put, dirty: JSON.stringify(value) !== JSON.stringify(saved), reset: () => setValue(saved) }
 }
 
 export function useProfileDraft() {
-  const s = useStored<ArtistProfile>(getArtistProfile)
+  const s = useStored<ArtistProfile>(getArtistProfile, carried.profile)
   const draft: Draft = {
     dirty: s.dirty,
     reset: s.reset,
@@ -57,7 +76,7 @@ export function useProfileDraft() {
 }
 
 export function usePricingDraft() {
-  const s = useStored<PricingRules>(getPricingRules)
+  const s = useStored<PricingRules>(getPricingRules, carried.pricing)
   const draft: Draft = {
     dirty: s.dirty,
     reset: s.reset,
@@ -72,7 +91,7 @@ export function usePricingDraft() {
 }
 
 export function useCodesDraft() {
-  const s = useStored<CodePrefixes>(getCodePrefixes)
+  const s = useStored<CodePrefixes>(getCodePrefixes, carried.codes)
   const draft: Draft = {
     dirty: s.dirty,
     reset: s.reset,
@@ -112,7 +131,7 @@ const toSpec = (platform: Platform, assetType: EditableType, e: FormatEdit): Exp
 /** Export formats: stored as presets of kind 'export', only when they differ from the defaults. */
 export function useFormatsDraft() {
   const presets = useLiveQuery(() => db.presets.where('kind').equals('export').toArray(), [])
-  const [edits, setEdits] = useState<Record<string, FormatEdit>>({})
+  const [edits, setEdits] = useState<Record<string, FormatEdit>>(carried.formats ?? {})
   const [platform, setPlatform] = useState<Platform | null>(null)
 
   const stored = (p: Platform, a: EditableType) => (presets ?? []).filter((x) => specKey(x.data as ExportFormatPreset) === specKey({ platform: p, assetType: a }))
@@ -158,6 +177,7 @@ export function useFormatsDraft() {
   }
   return {
     ready: !!presets,
+    edits,
     platform,
     setPlatform,
     view,

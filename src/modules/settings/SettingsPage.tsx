@@ -28,7 +28,7 @@ import { PageHeader } from '@/ui/PageHeader'
 import { StickyTabs } from '@/ui/StickyTabs'
 import { useToast } from '@/ui/Toast'
 import { AppearanceSection } from './AppearanceSection'
-import { useCodesDraft, useFormatsDraft, usePricingDraft, useProfileDraft, type Draft } from './drafts'
+import { carryDrafts, useCodesDraft, useFormatsDraft, usePricingDraft, useProfileDraft, type Draft } from './drafts'
 import { LanguageSection } from './LanguageSection'
 import { PaletteLibrary } from './PaletteLibrary'
 import { ProfileCard } from './ProfileCard'
@@ -273,7 +273,7 @@ function SettingsBody({ onRestored }: { onRestored: () => void }) {
   const [params, setParams] = useSearchParams()
   const tab = TABS.find((x) => x === params.get('tab')) ?? 'profile'
   const setTab = (x: SettingsTab) => setParams({ tab: x }, { replace: true })
-  const [open, setOpen] = useState<Panel[]>(['backup'])
+  const [open, setOpen] = useState<Panel[]>(() => (params.get('open') === 'formats' ? ['backup', 'formats'] : ['backup']))
   const [saving, setSaving] = useState(false)
   const fold = (k: Panel): Fold => ({
     open: open.includes(k),
@@ -296,6 +296,15 @@ function SettingsBody({ onRestored }: { onRestored: () => void }) {
 
   const templates = useTemplatePresets()
   const palettes = useLiveQuery(() => db.palettes.count(), [])
+
+  useEffect(() => carryDrafts({}), [])
+  const carry = () =>
+    carryDrafts({
+      profile: profile.draft.dirty ? profile.value! : undefined,
+      pricing: pricing.draft.dirty ? pricing.value! : undefined,
+      codes: codes.draft.dirty ? codes.value! : undefined,
+      formats: formats.edits,
+    })
 
   // Reloading or closing the page with unsaved changes asks first.
   useEffect(() => {
@@ -358,7 +367,7 @@ function SettingsBody({ onRestored }: { onRestored: () => void }) {
           {tab === 'look' && (
             <>
               <AppearanceSection />
-              <LanguageSection />
+              <LanguageSection onBeforeSwitch={carry} onFailed={() => carryDrafts({})} />
             </>
           )}
           {tab === 'pricing' && (

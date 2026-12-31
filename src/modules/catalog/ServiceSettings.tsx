@@ -3,7 +3,7 @@ import { useEffect, useState, type ReactNode, type SelectHTMLAttributes } from '
 import { ChevronDown } from 'lucide-react'
 import { useT } from '@/i18n'
 import { SERVICE_STATUS_LABEL, SLOT_MODES, type ServiceCategory, type ServiceStatus, type ServiceTimer, type SlotMode } from '@/db/types'
-import { effectiveStatus, type ServiceQueue } from '@/lib/queue'
+import { effectiveStatus, localTimeIn, type ServiceQueue } from '@/lib/queue'
 import { formatLocalTime } from '@/lib/time'
 import { Input } from '@/ui/Field'
 import { parseSlots } from './naming'
@@ -115,6 +115,8 @@ export function ServiceSettings({
   const slotsOn = v.slots !== ''
   const timer: ServiceTimer = v.timer ?? { tz, startStatus: 'open', endStatus: 'closed' }
   const timerOn = !!(timer.start || timer.end)
+  // A service waiting for its start is stored as closed: say why.
+  const waiting = v.status === 'closed' && timer.start && timer.start > localTimeIn(timer.tz, now) ? timer.start : undefined
   // Opening and closing a panel never changes what is written in it.
   const [open, setOpen] = useState({ slots: false, timer: false })
   const toggle = (k: 'slots' | 'timer') => setOpen((o) => ({ ...o, [k]: !o[k] }))
@@ -148,6 +150,10 @@ export function ServiceSettings({
           <span className={`rounded-full px-2 py-0.5 font-semibold ${STATUS_TONE[auto.status]}`}>{SERVICE_STATUS_LABEL[auto.status]}</span>{' '}
           {t(auto.reason === 'timer' ? 'catalog.svc.timerNote' : 'catalog.svc.autoNote')}
         </p>
+      )}
+
+      {waiting && (
+        <p className="text-xs text-ink-soft">{t('catalog.svc.closedUntil', { when: formatLocalTime(waiting), status: SERVICE_STATUS_LABEL[timer.startStatus] })}</p>
       )}
 
       <PanelRow name="Slots" set={slotsOn} open={open.slots} onToggle={() => toggle('slots')}>
