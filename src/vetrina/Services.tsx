@@ -64,7 +64,7 @@ export function Services({ data, Img, text: { t, euro }, go }: { data: ShowcaseD
                 <span className="grid size-9 shrink-0 place-items-center rounded-full bg-surface font-display text-lg font-semibold text-deep-purple" aria-hidden>{i + 1}</span>
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold">{t(`site.how.${step}`)}</span>
-                  <span className="block text-sm">{t(`site.how.${step}.body`)}</span>
+                  <span className="block text-sm">{step === 'send' && !emailsIn(data.artist.bio).length ? t('site.how.send.copy', { name: data.artist.name }) : t(`site.how.${step}.body`)}</span>
                 </span>
               </li>
             ))}
@@ -144,7 +144,7 @@ export function ServiceView({ service: s, data, Img, text, onBack, onCompose }: 
   const { designs, every, order } = useMemo(() => optionsByDesign(s), [s])
   const detailed = designs.some((d) => d.groups.length + d.customs.length > 0)
   const [only] = s.addons.length === 1 ? s.addons : []
-  const groupNote = only && [only.title, only.choice === 'single' && t('site.addons.single'), only.subtitle].filter(Boolean).join(' · ')
+  const groupNote = only && designs.some((d) => d.groups.length > 0) && [only.title, only.choice === 'single' && t('site.addons.single'), only.subtitle].filter(Boolean).join(' · ')
   const compose = (designId: string) => {
     pickDesign(s, designId)
     onCompose()
@@ -234,7 +234,7 @@ export function ServiceView({ service: s, data, Img, text, onBack, onCompose }: 
           {(open || reachable) && (
             <section ref={contact} className="rounded-[var(--radius-card)] bg-lavender p-5 sm:p-6">
               <h2 className="text-2xl font-semibold">{t('site.contact.title')}</h2>
-              <p className="mt-1 text-sm">{t(open ? 'site.contact.compose' : 'site.contact.body', { name: artist.name })}</p>
+              <p className="mt-1 text-sm">{t(!open ? 'site.contact.body' : reachable ? 'site.contact.compose' : 'site.contact.composeOnly', { name: artist.name })}</p>
               <div className="mt-4 flex flex-wrap gap-2">
                 {open && <button type="button" onClick={onCompose} className={`${PILL} ${STRONG}`}><Sparkles className="size-4 shrink-0" aria-hidden /> {t('site.compose')}</button>}
                 {emails.map((e) => (
