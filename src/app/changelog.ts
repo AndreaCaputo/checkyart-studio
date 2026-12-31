@@ -53,7 +53,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         },
         {
           title: 'Menu e commissioni',
-          items: ['Menu laterale diviso in Lavoro, Vetrina e Studio.', 'Nella lista delle commissioni lo stato è a sinistra e il codice non c’è più: lo trovi aprendo la commissione, e la ricerca per codice funziona ancora.'],
+          items: ['Menu laterale diviso in Lavoro, Vetrina e Studio.', 'Nella lista delle commissioni lo stato è a sinistra e il codice non c’è più: lo trovi aprendo la commissione, e la ricerca per codice funziona ancora.', 'Sotto il nome del cliente ci sono i servizi richiesti.'],
         },
       ],
     },
@@ -82,7 +82,7 @@ export const CHANGELOG: ChangelogEntry[] = [
         },
         {
           title: 'Menu and commissions',
-          items: ['Side menu split into Work, Showcase and Studio.', 'In the commissions list the status is on the left and the code is gone: open the commission to see it, and searching by code still works.'],
+          items: ['Side menu split into Work, Showcase and Studio.', 'In the commissions list the status is on the left and the code is gone: open the commission to see it, and searching by code still works.', 'The requested services are under the client name.'],
         },
       ],
     },
