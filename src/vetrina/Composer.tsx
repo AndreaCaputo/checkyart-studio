@@ -1,6 +1,7 @@
 /** The page where a visitor builds a request, sees an estimate and sends it from their own mail app. */
 import { useEffect, useMemo, useRef, useState, type ReactNode } from 'react'
-import { ArrowLeft, Check, Copy, Mail, Minus, Plus, RotateCcw, Trash2, X } from 'lucide-react'
+import { ArrowLeft, Check, Copy, Mail, Minus, Plus, RotateCcw, Trash2, Undo2, X } from 'lucide-react'
+import { flushSync } from 'react-dom'
 import type { UUID } from '@/db/types'
 import { copyText } from '@/lib/clipboard'
 import { nextDiscount } from '@/lib/priceOrder'
@@ -27,7 +28,21 @@ function readDraft(s: ShowcaseService): RequestDraft {
 
 export function Composer({ service: s, data: { artist }, Img, text, onBack }: { service: ShowcaseService; data: ShowcaseData; Img: SiteImage; text: SiteText; onBack: () => void }) {
   const { t, euro } = text
-  const [draft, setDraft] = useState(() => readDraft(s))
+  const [draft, change] = useState(() => readDraft(s))
+  /** The draft before choices were thrown away, until the next edit. */
+  const [undo, setUndo] = useState<RequestDraft>()
+  const setDraft = (fn: (d: RequestDraft) => RequestDraft) => {
+    setUndo(undefined)
+    change(fn)
+  }
+  const drop = (next: RequestDraft, lost: boolean) => {
+    setUndo(lost ? draft : undefined)
+    change(next)
+  }
+  const dropPicks = (gone: (p: Pick) => boolean) => {
+    const out = draft.picks.filter(gone)
+    drop({ ...draft, picks: draft.picks.filter((p) => !gone(p)) }, out.length > 1 || out.some((p) => p.addons.length > 0 || p.customs.length > 0))
+  }
   const summary = useRef<HTMLElement>(null)
   useEffect(() => {
     try {
@@ -38,9 +53,8 @@ export function Composer({ service: s, data: { artist }, Img, text, onBack }: { 
   }, [s.id, draft])
 
   const editPick = (key: string, fn: (p: Pick) => Partial<Pick>) => setDraft((d) => ({ ...d, picks: d.picks.map((p) => (p.key === key ? { ...p, ...fn(p) } : p)) }))
-  const removePick = (key: string) => setDraft((d) => ({ ...d, picks: d.picks.filter((p) => p.key !== key) }))
-  const toggleDesign = (id: UUID) =>
-    setDraft((d) => (d.picks.some((p) => p.designId === id) ? { ...d, picks: d.picks.filter((p) => p.designId !== id) } : addPick(d, id)))
+  const removePick = (key: string) => dropPicks((p) => p.key === key)
+  const toggleDesign = (id: UUID) => (draft.picks.some((p) => p.designId === id) ? dropPicks((p) => p.designId === id) : setDraft((d) => addPick(d, id)))
 
   const waitlist = publicStatus(s, artist.status) === 'waitlist'
   const price = useMemo(() => estimate(s, draft), [s, draft])
@@ -90,7 +104,7 @@ export function Composer({ service: s, data: { artist }, Img, text, onBack }: { 
           ) : (
             <Block title={t('site.compose.items')}>
               <div className="flex items-center gap-3">
-                <Button variant="secondary" aria-label={t('site.compose.less')} disabled={draft.picks.length < 2} onClick={() => setDraft((d) => ({ ...d, picks: d.picks.slice(0, -1) }))}><Minus className="size-4" /></Button>
+                <Button variant="secondary" aria-label={t('site.compose.less')} disabled={draft.picks.length < 2} onClick={() => removePick(draft.picks[draft.picks.length - 1].key)}><Minus className="size-4" /></Button>
                 <span className="min-w-10 text-center text-xl font-semibold tabular-nums" aria-live="polite">{draft.picks.length}</span>
                 <Button variant="secondary" aria-label={t('site.compose.more')} disabled={draft.picks.length >= MAX_PICKS} onClick={() => setDraft((d) => addPick(d))}><Plus className="size-4" /></Button>
               </div>
@@ -173,7 +187,7 @@ export function Composer({ service: s, data: { artist }, Img, text, onBack }: { 
             <Block title={t('site.compose.license')}>
               <div className="grid gap-2" role="radiogroup" aria-label={t('site.compose.license')}>
                 {s.licenses.map((l) => (
-                  <Choice key={l.key} radio name={t(`site.license.${l.key}`)} value={licenseExtra(l, euro) ?? t('site.included')} on={draft.license === l.key} onChange={() => setDraft((d) => ({ ...d, license: l.key }))} />
+                  <Choice key={l.key} radio="license" name={t(`site.license.${l.key}`)} value={licenseExtra(l, euro) ?? t('site.included')} on={draft.license === l.key} onChange={() => setDraft((d) => ({ ...d, license: l.key }))} />
                 ))}
               </div>
             </Block>
@@ -211,10 +225,18 @@ export function Composer({ service: s, data: { artist }, Img, text, onBack }: { 
                 {price && <p className="text-xs text-ink-soft">{t('site.compose.estimate.note', { name: artist.name })}</p>}
               </div>
               <Send service={s} draft={draft} artist={artist} waitlist={waitlist} total={total} t={t} />
-              <Button variant="ghost" size="sm" className="min-h-11" icon={<RotateCcw className="size-4" />} onClick={() => setDraft(emptyDraft(s))}>{t('site.compose.reset')}</Button>
+              <Button variant="ghost" size="sm" className="min-h-11" icon={<RotateCcw className="size-4" />} onClick={() => drop(emptyDraft(s), true)}>{t('site.compose.reset')}</Button>
             </>
           )}
         </section>
+      </div>
+      <div role="status" className={`sticky z-20 h-0 lg:bottom-4 ${ready ? 'bottom-20' : 'bottom-4'}`}>
+        {undo && (
+          <div className="card absolute bottom-0 left-0 flex items-center gap-2 py-1.5 pl-5 pr-2 shadow-lg">
+            <p className="text-sm">{t('site.compose.removed')}</p>
+            <Button variant="ghost" icon={<Undo2 className="size-4" />} onClick={() => drop(undo, false)}>{t('site.compose.undo')}</Button>
+          </div>
+        )}
       </div>
       {ready && (
         <div className="sticky bottom-0 z-10 -mx-4 mt-4 border-t border-line bg-surface pb-safe sm:-mx-6 lg:hidden">
@@ -238,10 +260,10 @@ const Line = ({ name, value }: { name: string; value?: string }) => (
   </li>
 )
 
-function Choice({ name, note, value, on, radio, onChange }: { name: string; note?: string; value?: string; on: boolean; radio?: boolean; onChange: () => void }) {
+function Choice({ name, note, value, on, radio, onChange }: { name: string; note?: string; value?: string; on: boolean; /** Name shared by the choices of which only one counts. */ radio?: string; onChange: () => void }) {
   return (
     <label className={`flex min-h-12 cursor-pointer items-center gap-3 rounded-xl border-2 px-3.5 py-2 transition-colors ${on ? 'border-deep-purple bg-lavender-light' : 'border-line hover:border-soft-purple'}`}>
-      <input type={radio ? 'radio' : 'checkbox'} checked={on} onChange={onChange} className="size-4.5 shrink-0 accent-deep-purple" />
+      <input type={radio ? 'radio' : 'checkbox'} name={radio} checked={on} onChange={onChange} className="size-4.5 shrink-0 accent-deep-purple" />
       <span className="min-w-0 flex-1 wrap-anywhere">
         <span className="block text-sm font-semibold">{name}</span>
         {note && <span className="block text-xs text-ink-soft">{note}</span>}
@@ -269,13 +291,19 @@ function Addons({ groups, base, chosen, text: { t, euro }, onToggle }: { groups:
 
 /** A free change: ticked, then described with words and colours. */
 function CustomRow({ name, note, max, value, t, onChange }: { name: string; note: string; max: number; value?: PickedCustom; t: SiteText['t']; onChange: (patch: Partial<PickedCustom> | null) => void }) {
+  const colors = useRef<HTMLDivElement>(null)
+  const addColor = () => {
+    flushSync(() => onChange({ colors: [...(value?.colors ?? []), '#b9a8ea'] }))
+    // Opens the picker at once: otherwise the starting colour could pass for a choice.
+    ;[...(colors.current?.querySelectorAll<HTMLInputElement>('input[type=color]') ?? [])].at(-1)?.click()
+  }
   return (
     <div className="grid min-w-0 grid-cols-1 gap-2">
       <Choice name={name} note={note} on={!!value} onChange={() => onChange(value ? null : {})} />
       {value && (
         <div className="grid grid-cols-1 gap-2 pl-3">
           <input className={FIELD} aria-label={`${name}: ${t('site.compose.how')}`} placeholder={t('site.compose.how')} maxLength={200} value={value.text} onChange={(e) => onChange({ text: e.target.value })} />
-          <div className="flex flex-wrap items-center gap-2">
+          <div ref={colors} className="flex flex-wrap items-center gap-2">
             {value.colors.map((c, i) => (
               <span key={i} className="inline-flex items-center rounded-full border border-line bg-surface pl-1.5">
                 <input type="color" value={c} aria-label={t('site.compose.colorAria', { n: i + 1, name })} onChange={(e) => onChange({ colors: value.colors.map((x, j) => (j === i ? e.target.value : x)) })} className="h-8 w-10 cursor-pointer rounded-full bg-transparent" />
@@ -283,7 +311,7 @@ function CustomRow({ name, note, max, value, t, onChange }: { name: string; note
               </span>
             ))}
             {value.colors.length < max && (
-              <Button variant="secondary" size="sm" className="min-h-11" icon={<Plus className="size-4" />} onClick={() => onChange({ colors: [...value.colors, '#b9a8ea'] })}>{t('site.compose.color')}</Button>
+              <Button variant="secondary" size="sm" className="min-h-11" icon={<Plus className="size-4" />} onClick={addColor}>{t('site.compose.color')}</Button>
             )}
           </div>
         </div>
