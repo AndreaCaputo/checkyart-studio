@@ -1,4 +1,4 @@
-import { LayoutDashboard, ClipboardList, Users, Images, Palette, ChartColumn, Wrench, Settings } from 'lucide-react'
+import { LayoutDashboard, ClipboardList, Users, Images, Palette, Store, ChartColumn, Wrench, Settings } from 'lucide-react'
 import type { ComponentType } from 'react'
 import type { TKey } from '@/i18n'
 
@@ -20,6 +20,7 @@ export const NAV: NavItem[] = [
   { to: '/clients', labelKey: 'app.nav.clients', icon: Users },
   { to: '/catalog', labelKey: 'app.nav.catalog', icon: Images, groupKey: 'app.nav.group.shop' },
   { to: '/portfolio', labelKey: 'app.nav.portfolio', icon: Palette, menuOnMobile: true },
+  { to: '/showcase', labelKey: 'app.nav.showcase', icon: Store, menuOnMobile: true },
   { to: '/analysis', labelKey: 'app.nav.analysis', icon: ChartColumn, groupKey: 'app.nav.group.studio' },
   { to: '/toolbox', labelKey: 'app.nav.toolbox', icon: Wrench },
 ]

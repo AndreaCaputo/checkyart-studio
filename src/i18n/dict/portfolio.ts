@@ -46,13 +46,6 @@ export const it = {
   'portfolio.error.tooBig': '{name}: le immagini animate possono pesare al massimo 15 MB.',
   'portfolio.error.full': 'Spazio esaurito su questo dispositivo: i disegni rimanenti non sono stati aggiunti.',
   'portfolio.error.save': '{name}: non sono riuscito a salvarlo. Riprova.',
-  'portfolio.preview.back': 'Torna allo studio',
-  'portfolio.preview.banner': 'Anteprima della pagina cliente. Per ora la vedi solo tu, su questo dispositivo.',
-  'portfolio.preview.commissions': 'Commissioni: {status}',
-  'portfolio.preview.empty': 'Nessun lavoro visibile',
-  'portfolio.preview.emptyBody': 'Aggiungi un lavoro al portfolio o rendi visibile uno di quelli nascosti.',
-  'portfolio.preview.prev': 'Precedente',
-  'portfolio.preview.next': 'Successivo',
 }
 
 export const en: Record<keyof typeof it, string> = {
@@ -102,11 +95,4 @@ export const en: Record<keyof typeof it, string> = {
   'portfolio.error.tooBig': '{name}: animated images can be 15 MB at most.',
   'portfolio.error.full': 'This device is out of space: the remaining artwork was not added.',
   'portfolio.error.save': '{name}: it could not be saved. Try again.',
-  'portfolio.preview.back': 'Back to the studio',
-  'portfolio.preview.banner': 'Preview of the client page. For now only you can see it, on this device.',
-  'portfolio.preview.commissions': 'Commissions: {status}',
-  'portfolio.preview.empty': 'No visible work',
-  'portfolio.preview.emptyBody': 'Add a work to the portfolio or make a hidden one visible.',
-  'portfolio.preview.prev': 'Previous',
-  'portfolio.preview.next': 'Next',
 }

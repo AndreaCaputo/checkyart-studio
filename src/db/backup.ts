@@ -13,7 +13,7 @@ export const BACKUP_FORMAT = 'checkyart-backup'
  * v5 = app 3.3 (schema v7): portfolio table. Older files simply have no works.
  */
 export const BACKUP_FORMAT_VERSION = 5
-export const APP_VERSION = '3.4.1'
+export const APP_VERSION = '3.5.0'
 
 export interface BackupFileEntry extends Omit<StoredFile, 'blob'> {
   data: string // base64

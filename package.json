@@ -1,11 +1,12 @@
 {
   "name": "checkyart-studio",
   "private": true,
-  "version": "3.4.1",
+  "version": "3.5.0",
   "type": "module",
   "scripts": {
     "dev": "vite",
     "build": "tsc --noEmit -p tsconfig.json && vite build",
+    "build:vetrina": "tsc --noEmit -p tsconfig.json && vite build --config vite.vetrina.config.ts",
     "preview": "vite preview",
     "typecheck": "tsc --noEmit -p tsconfig.json",
     "test": "vitest run"

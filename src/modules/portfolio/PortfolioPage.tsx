@@ -46,7 +46,7 @@ export function PortfolioPage() {
         description={t('portfolio.description')}
         actions={
           <Link
-            to="/portfolio/preview"
+            to="/showcase/preview"
             className="inline-flex h-11 items-center gap-2 rounded-full bg-lavender-light px-4 text-sm font-semibold text-deep-purple hover:bg-lavender"
           >
             <Eye className="size-4" /> {t('portfolio.asClient')}

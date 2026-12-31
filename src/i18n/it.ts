@@ -12,6 +12,8 @@ import { it as exportDict } from './dict/export'
 import { it as preview } from './dict/preview'
 import { it as toolbox } from './dict/toolbox'
 import { it as portfolio } from './dict/portfolio'
+import { it as site } from './dict/site'
+import { it as showcase } from './dict/showcase'
 import { it as settings } from './dict/settings'
 import { it as data } from './dict/data'
 
@@ -29,6 +31,8 @@ export const it = {
   ...preview,
   ...toolbox,
   ...portfolio,
+  ...site,
+  ...showcase,
   ...settings,
   ...data,
 }

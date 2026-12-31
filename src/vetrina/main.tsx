@@ -1,0 +1,87 @@
+/** Entry point of the public site (built with vite.vetrina.config.ts). */
+import { StrictMode, useEffect, useState } from 'react'
+import { createRoot } from 'react-dom/client'
+import { ImageOff } from 'lucide-react'
+import type { ShowcaseData } from '@/lib/showcase'
+import { EmptyState } from '@/ui/plain'
+import { Showcase, type SiteImage, type SiteRoute } from './Showcase'
+import { siteText, type SiteLang } from './text'
+import '../index.css'
+
+const LANG_KEY = 'checkyart.site.lang'
+function firstLang(): SiteLang {
+  try {
+    const saved = localStorage.getItem(LANG_KEY)
+    if (saved === 'it' || saved === 'en') return saved
+  } catch {
+    /* private mode */
+  }
+  return navigator.language.toLowerCase().startsWith('it') ? 'it' : 'en'
+}
+
+/** "#/services/ID" */
+function readRoute(): SiteRoute {
+  const [page, id] = location.hash.replace(/^#\/?/, '').split('/')
+  return page === 'services' ? { page, id: id || undefined } : { page: 'portfolio' }
+}
+const go = (r: SiteRoute) => {
+  location.hash = r.page === 'portfolio' ? '#/' : `#/services${r.id ? `/${r.id}` : ''}`
+}
+
+const Img: SiteImage = ({ path, alt, className }) => (
+  <img src={`./${path}`} alt={alt} className={className} loading="lazy" decoding="async" draggable={false} onContextMenu={(e) => e.preventDefault()} />
+)
+
+function Site() {
+  const [lang, setLang] = useState(firstLang)
+  const [route, setRoute] = useState(readRoute)
+  const [data, setData] = useState<ShowcaseData | null>()
+  useEffect(() => {
+    const load = async () => {
+      const res = await fetch('./data/showcase.json', { cache: 'no-cache' })
+      if (!res.ok) throw new Error(String(res.status))
+      const d = (await res.json()) as ShowcaseData
+      document.title = d.artist.name
+      setData(d)
+    }
+    load().catch(() => setData(null))
+    const onHash = () => {
+      setRoute(readRoute())
+      window.scrollTo(0, 0)
+    }
+    window.addEventListener('hashchange', onHash)
+    return () => window.removeEventListener('hashchange', onHash)
+  }, [])
+  useEffect(() => {
+    document.documentElement.lang = lang
+  }, [lang])
+  if (data === undefined) return null
+  if (data === null) {
+    const { t } = siteText(lang)
+    return (
+      <main className="mx-auto max-w-xl p-6">
+        <EmptyState
+          icon={ImageOff}
+          title={t('site.error.title')}
+          description={t('site.error.body')}
+          action={<button type="button" onClick={() => location.reload()} className="h-11 rounded-full bg-deep-purple px-5 text-sm font-semibold text-on-accent">{t('site.retry')}</button>}
+        />
+      </main>
+    )
+  }
+  const changeLang = (l: SiteLang) => {
+    setLang(l)
+    try {
+      localStorage.setItem(LANG_KEY, l)
+    } catch {
+      /* private mode */
+    }
+  }
+  return <Showcase data={data} Img={Img} lang={lang} onLang={changeLang} route={route} go={go} />
+}
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <Site />
+  </StrictMode>,
+)

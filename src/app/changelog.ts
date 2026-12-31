@@ -26,6 +26,38 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '3.5.0',
+    date: '2026-12-31',
+    it: {
+      headline: 'La vetrina per i clienti',
+      sections: [
+        {
+          title: 'Sito clienti',
+          items: [
+            'Nuova sezione per preparare il sito dei clienti: scegli i servizi da mostrare insieme ai lavori visibili del portfolio.',
+            'Su ogni immagine pubblicata la tua firma si ripete in diagonale. Scegli tu testo e intensità; gli originali non cambiano.',
+            '“Vedi come cliente” mostra il sito com’è prima di pubblicarlo, in italiano e in inglese.',
+            '“Pubblica vetrina” invia tutto a GitHub, dopo averlo collegato. Clienti, commissioni e note non escono mai dallo studio.',
+          ],
+        },
+      ],
+    },
+    en: {
+      headline: 'The showcase for clients',
+      sections: [
+        {
+          title: 'Client site',
+          items: [
+            'A new section to prepare the site for your clients: choose the services to show next to the visible works of your portfolio.',
+            'Your signature repeats diagonally over every published image. You choose text and strength; the originals do not change.',
+            '“View as client” shows the site as it is before you publish it, in Italian and English.',
+            '“Publish showcase” sends everything to GitHub, once connected. Clients, commissions and notes never leave the studio.',
+          ],
+        },
+      ],
+    },
+  },
+  {
     version: '3.4.1',
     date: '2026-12-31',
     it: {

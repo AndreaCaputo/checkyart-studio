@@ -7,7 +7,8 @@ import { ClientsModule } from '@/modules/clients'
 import { CatalogModule } from '@/modules/catalog'
 import { CommissionsModule } from '@/modules/commissions'
 import { PortfolioPage } from '@/modules/portfolio/PortfolioPage'
-import { ClientPreviewPage } from '@/modules/portfolio/ClientPreview'
+import { ShowcasePage } from '@/modules/showcase/ShowcasePage'
+import { ShowcasePreviewPage } from '@/modules/showcase/ShowcasePreview'
 import { PageErrorBoundary } from './PageErrorBoundary'
 import { AnalysisPage } from '@/modules/analysis/AnalysisPage'
 import { WhatsNewPage } from './WhatsNewPage'
@@ -25,7 +26,8 @@ import { useThemeSync } from './theme'
  *   /commissions/*                 Commissions (list, /new, /:id)
  *   /clients/*                     Clients (list, /:id)
  *   /catalog/*                     Catalog + Services
- *   /portfolio                     Portfolio (/portfolio/preview = client view, outside the studio layout)
+ *   /portfolio                     Portfolio
+ *   /showcase                      Public site: what to show, signature, publishing (/showcase/preview = client view)
  *   /analysis                      Analysis (business overview)
  *   /toolbox                       Toolbox hub
  *   /toolbox/template?order=ID     Template Generator (manual without ?order, ?template=ID to reopen)
@@ -43,13 +45,15 @@ export function App() {
       <UpdatePrompt />
       <HashRouter key={lang}>
         <Routes>
-          <Route path="portfolio/preview" element={<PageErrorBoundary><ClientPreviewPage /></PageErrorBoundary>} />
+          <Route path="showcase/preview" element={<PageErrorBoundary><ShowcasePreviewPage /></PageErrorBoundary>} />
+          <Route path="portfolio/preview" element={<Navigate to="/showcase/preview" replace />} />
           <Route element={<Layout />}>
             <Route index element={<DashboardPage />} />
             <Route path="commissions/*" element={<CommissionsModule />} />
             <Route path="clients/*" element={<ClientsModule />} />
             <Route path="catalog/*" element={<CatalogModule />} />
             <Route path="portfolio" element={<PortfolioPage />} />
+            <Route path="showcase" element={<ShowcasePage />} />
             <Route path="analysis" element={<AnalysisPage />} />
             <Route path="novita" element={<WhatsNewPage />} />
             <Route path="toolbox" element={<ToolboxPage />} />

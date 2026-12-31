@@ -1,7 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Palette, Settings, Sparkles } from 'lucide-react'
+import { Palette, Settings, Sparkles, Store } from 'lucide-react'
 import { useT } from '@/i18n'
 import { getArtistProfile } from '@/db/settings'
 import { APP_VERSION } from '@/db/backup'
@@ -45,6 +45,15 @@ export function AvatarMenu() {
           >
             <Palette className="size-4 text-ink-soft" aria-hidden />
             {t('app.nav.portfolio')}
+          </Link>
+          <Link
+            to="/showcase"
+            role="menuitem"
+            onClick={close}
+            className="md:hidden flex items-center gap-3 rounded-xl min-h-11 px-3 text-sm font-semibold text-ink hover:bg-lavender-light"
+          >
+            <Store className="size-4 text-ink-soft" aria-hidden />
+            {t('app.nav.showcase')}
           </Link>
           <Link
             to="/settings"
