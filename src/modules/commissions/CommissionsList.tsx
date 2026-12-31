@@ -12,7 +12,7 @@ import { db } from '@/db/db'
 import {
   ACTIVE_STATUSES,
   COMPLETED_STATUSES,
-  ORDER_STATUS_LABEL,
+  ORDER_STATUSES,
   PENDING_STATUSES,
   PLATFORM_LABEL,
   type Order,
@@ -29,8 +29,6 @@ import { DEFAULT_DIR, sortRows, type SortDir, type SortKey } from './listSort'
 /** One shared grid template for header + rows: reduced set from md, full set from xl. */
 const GRID =
   'md:grid-cols-[9.5rem_minmax(0,1fr)_5.5rem_8.5rem] xl:grid-cols-[9.5rem_minmax(0,1.2fr)_minmax(0,1fr)_3.5rem_minmax(0,0.8fr)_5.5rem_9rem]'
-
-const STATUS_FLOW = Object.keys(ORDER_STATUS_LABEL) as OrderStatus[]
 
 type Filter = 'all' | 'pending' | 'active' | 'completed' | 'due' | 'archived'
 const FILTER_STATUSES: Record<Exclude<Filter, 'all' | 'due'>, OrderStatus[]> = {
@@ -89,7 +87,7 @@ export function CommissionsList() {
       sortRows(
         filtered.map((o) => ({
           o,
-          statusRank: STATUS_FLOW.indexOf(o.status),
+          statusRank: ORDER_STATUSES.indexOf(o.status),
           clientName: clients?.get(o.clientId)?.name ?? '',
           total: o.totalPrice ?? 0,
           deadline: o.deadline?.date,
@@ -224,7 +222,7 @@ export function CommissionsList() {
                       <div className="flex flex-col items-end gap-1 shrink-0">
                         <span className="text-sm font-semibold tabular-nums">{formatEUR(o.totalPrice)}</span>
                         {o.deadline && <span className="text-xs tabular-nums text-ink-soft">{formatDate(`${o.deadline.date}T12:00:00`)}</span>}
-                        {(dueTag || rushTag || payTag) && <span className="flex flex-wrap justify-end gap-1">{dueTag}{rushTag}{payTag}</span>}
+                        {(dueTag || rushTag || payTag) && <span className="flex flex-col items-end gap-1">{dueTag}{rushTag}{payTag}</span>}
                       </div>
                     </div>
                     {/* From md: table row */}

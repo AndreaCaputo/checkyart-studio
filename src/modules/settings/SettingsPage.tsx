@@ -441,8 +441,8 @@ function SettingsBody({ onRestored }: { onRestored: () => void }) {
       </div>
 
       {dirty && (
-        <div role="status" className="sticky bottom-24 z-20 mt-5 card flex flex-wrap items-center gap-2 px-4 py-3 md:bottom-4">
-          <p className="min-w-40 flex-1 text-sm">
+        <div role="status" className="sticky bottom-24 z-20 mt-5 card flex flex-wrap items-center justify-end gap-2 px-4 py-3 md:bottom-4">
+          <p className="basis-full text-sm sm:flex-1 sm:basis-0">
             <span className="block font-semibold">{t('settings.save.unsaved')}</span>
             <span className="block text-ink-soft">{changedTabs.map((x) => t(`settings.tab.${x}`)).join(', ')}</span>
           </p>
