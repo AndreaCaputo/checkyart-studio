@@ -26,6 +26,18 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '3.4.1',
+    date: '2026-12-31',
+    it: {
+      headline: 'Lista commissioni più pulita',
+      sections: [{ title: 'Commissioni', items: ['Tolte le colonne Asset e Piattaforme dalla lista: le trovi aprendo la commissione.'] }],
+    },
+    en: {
+      headline: 'A cleaner commissions list',
+      sections: [{ title: 'Commissions', items: ['The Assets and Platforms columns are gone from the list: open the commission to see them.'] }],
+    },
+  },
+  {
     version: '3.4.0',
     date: '2026-12-31',
     it: {

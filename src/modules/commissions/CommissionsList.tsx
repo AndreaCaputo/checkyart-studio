@@ -1,4 +1,4 @@
-import { useMemo, useState, type ReactNode } from 'react'
+import { useMemo, useState } from 'react'
 import { serviceLabel } from '@/lib/serviceName'
 import { useT } from '@/i18n'
 import { isToCollect, paymentSummary, toCollect } from '@/lib/payments'
@@ -14,7 +14,6 @@ import {
   COMPLETED_STATUSES,
   ORDER_STATUSES,
   PENDING_STATUSES,
-  PLATFORM_LABEL,
   type Order,
   type OrderStatus,
 } from '@/db/types'
@@ -26,9 +25,8 @@ import { PageHeader } from '@/ui/PageHeader'
 import { PaymentTag } from './PaymentPanel'
 import { DEFAULT_DIR, sortRows, type SortDir, type SortKey } from './listSort'
 
-/** One shared grid template for header + rows: reduced set from md, full set from xl. */
-const GRID =
-  'md:grid-cols-[9.5rem_minmax(0,1fr)_5.5rem_8.5rem] xl:grid-cols-[9.5rem_minmax(0,1.8fr)_3.5rem_minmax(0,1fr)_5.5rem_9rem]'
+/** One shared grid template for header + rows. */
+const GRID = 'md:grid-cols-[9.5rem_minmax(0,1fr)_5.5rem_8.5rem] xl:grid-cols-[11rem_minmax(0,1fr)_7rem_11rem]'
 
 type Filter = 'all' | 'pending' | 'active' | 'completed' | 'due' | 'archived'
 const FILTER_STATUSES: Record<Exclude<Filter, 'all' | 'due'>, OrderStatus[]> = {
@@ -104,9 +102,6 @@ export function CommissionsList() {
   const toggleSort = (key: SortKey) =>
     setSort((s) => (s.key === key ? { key, dir: s.dir === 'asc' ? 'desc' : 'asc' } : { key, dir: DEFAULT_DIR[key] }))
 
-  const header = (children: ReactNode, className = '') => (
-    <span className={`min-w-0 truncate text-xs font-bold uppercase tracking-[0.12em] text-ink-soft ${className}`}>{children}</span>
-  )
   const sortHeader = (k: SortKey, label: string, right?: boolean) => {
     const active = sort.key === k
     const Icon = sort.dir === 'asc' ? ArrowUp : ArrowDown
@@ -181,8 +176,6 @@ export function CommissionsList() {
           <div className={`hidden md:grid ${GRID} gap-x-3 xl:gap-x-5 items-center px-4 py-2.5 border-b border-line`}>
             {sortHeader('status', t('commissions.list.col.status'))}
             {sortHeader('client', t('commissions.list.col.client'))}
-            {header(t('commissions.list.col.assets'), "hidden xl:block text-center")}
-            {header(t('commissions.list.col.platforms'), "hidden xl:block")}
             {sortHeader('total', t('commissions.list.col.total'), true)}
             {sortHeader('deadline', t('commissions.list.col.deadline'))}
           </div>
@@ -191,7 +184,6 @@ export function CommissionsList() {
               const c = clients?.get(o.clientId)
               const clientName = c?.name ?? t('commissions.list.clientRemoved')
               const services = [...new Set(o.items.map((i) => serviceLabel(i.serviceName)))].join(' + ') || '—'
-              const platforms = o.platforms.map((p) => PLATFORM_LABEL[p]).join(', ') || '—'
               const open = !['completed', 'delivered', 'archived'].includes(o.status)
               const days = o.deadline ? daysRemaining(o.deadline) : 0
               const rush = !!o.rush && o.rush !== 'standard'
@@ -238,8 +230,6 @@ export function CommissionsList() {
                           <p className="text-xs text-ink-soft truncate" title={services}>{services}</p>
                         </div>
                       </div>
-                      <p className="hidden xl:block text-center text-sm tabular-nums">{o.items.length}</p>
-                      <p className="hidden xl:block min-w-0 truncate text-sm text-ink-soft" title={platforms}>{platforms}</p>
                       <div className="flex flex-col items-end gap-1">
                         <span className="tabular-nums font-semibold">{formatEUR(o.totalPrice)}</span>
                         {payTag}
