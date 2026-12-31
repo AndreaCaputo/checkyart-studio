@@ -26,6 +26,28 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '3.5.1',
+    date: '2026-12-31',
+    it: {
+      headline: 'Email cliccabile nella vetrina',
+      sections: [
+        {
+          title: 'Sito clienti',
+          items: ['Se scrivi un’email nella bio, i clienti possono toccarla per scriverti.'],
+        },
+      ],
+    },
+    en: {
+      headline: 'Tap-to-write email in the showcase',
+      sections: [
+        {
+          title: 'Client site',
+          items: ['If you put an email address in your bio, clients can tap it to write to you.'],
+        },
+      ],
+    },
+  },
+  {
     version: '3.5.0',
     date: '2026-12-31',
     it: {
