@@ -56,6 +56,10 @@ export const it = {
   'site.error.title': 'La pagina non si è caricata',
   'site.error.body': 'Controlla la connessione e riprova.',
   'site.retry': 'Riprova',
+  'site.update.title': 'Ci sono novità!',
+  'site.update.body': 'Ricarica la pagina per vederle.',
+  'site.update.later': 'Più tardi',
+  'site.update.reload': 'Ricarica',
 }
 
 export const en: Record<keyof typeof it, string> = {
@@ -115,4 +119,8 @@ export const en: Record<keyof typeof it, string> = {
   'site.error.title': 'The page did not load',
   'site.error.body': 'Check your connection and try again.',
   'site.retry': 'Try again',
+  'site.update.title': 'There’s something new!',
+  'site.update.body': 'Reload the page to see it.',
+  'site.update.later': 'Later',
+  'site.update.reload': 'Reload',
 }

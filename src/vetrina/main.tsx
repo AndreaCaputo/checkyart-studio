@@ -6,6 +6,7 @@ import type { ShowcaseData } from '@/lib/showcase'
 import { EmptyState } from '@/ui/plain'
 import { Showcase, type SiteImage, type SiteRoute } from './Showcase'
 import { siteText, type SiteLang } from './text'
+import { UpdateNotice } from './UpdateNotice'
 import '../index.css'
 
 const LANG_KEY = 'checkyart.site.lang'
@@ -77,7 +78,12 @@ function Site() {
       /* private mode */
     }
   }
-  return <Showcase data={data} Img={Img} lang={lang} onLang={changeLang} route={route} go={go} />
+  return (
+    <>
+      <Showcase data={data} Img={Img} lang={lang} onLang={changeLang} route={route} go={go} />
+      <UpdateNotice updatedAt={data.updatedAt} t={siteText(lang).t} />
+    </>
+  )
 }
 
 createRoot(document.getElementById('root')!).render(
