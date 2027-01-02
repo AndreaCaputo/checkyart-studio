@@ -3,20 +3,20 @@
  * It knows only `ShowcaseData`: no database, no studio texts, no way to reach private data.
  * Same look as the studio (top bar, cards, eyebrow titles) and the same themes, chosen by the visitor.
  */
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
-import { ArrowLeft, ArrowRight, Check, Palette, Settings } from 'lucide-react'
-import { tagsOf } from '@/lib/publicPortfolio'
-import { publicStatus, type ShowcaseData, type ShowcaseWork } from '@/lib/showcase'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { Check, Search, Settings } from 'lucide-react'
+import { publicStatus, type ShowcaseData } from '@/lib/showcase'
 import { THEMES, type ThemeId } from '@/lib/themes'
-import { Button } from '@/ui/Button'
-import { EmptyState, Tag } from '@/ui/plain'
 import { ThemeSwatch } from '@/ui/ThemeSwatch'
+import { About } from './About'
 import { Composer } from './Composer'
-import { EYEBROW, PILL, Segments, SOFT, StatusPill, STRONG, WIDE, WIDTH, type SiteImage, type SiteRoute } from './parts'
+import { EYEBROW, Segments, StatusPill, WIDE, WIDTH, type SiteImage, type SiteRoute } from './parts'
 import { Banner, ProfileCard, Wordmark } from './Profile'
+import { SearchField, SearchResults } from './Search'
 import { Services, ServiceView } from './Services'
 import { SiteDialog } from './SiteDialog'
 import { siteText, type SiteLang, type SiteText } from './text'
+import { Works } from './Works'
 
 export type { SiteImage, SiteRoute } from './parts'
 
@@ -38,27 +38,54 @@ export function Showcase({ data, Img, lang, onLang, theme, onTheme, route, go }:
   const service = route.page === 'services' ? data.services.find((s) => s.id === route.id) : undefined
   // Nothing can be asked to a closed service: its page says so.
   const composing = !!service && route.page === 'services' && !!route.compose && publicStatus(service, artist.status) !== 'closed'
-  const home = !service
-  const tabs = useRef<HTMLElement>(null)
-  const wasHome = useRef(home)
-  const where = `${service?.id ?? ''}|${composing}`
+  const searching = route.page === 'search'
+  const home = !service && !searching
+  const tabs = ['portfolio', 'services', ...(artist.about ? (['about'] as const) : [])] as const
+  // An address without its page (nothing written yet) shows the portfolio.
+  const tab = tabs.find((x) => x === route.page) ?? 'portfolio'
+  const [tag, setTag] = useState<string>()
+  const [query, setQuery] = useState('')
+  const input = useRef<HTMLInputElement>(null)
+  /** Where the search was opened from, to go back there. */
+  const from = useRef<{ route: SiteRoute; y: number }>({ route: { page: 'portfolio' }, y: 0 })
+  const openSearch = (text: string) => {
+    setQuery(text)
+    if (searching) return
+    from.current = { route, y: window.scrollY }
+    go({ page: 'search' })
+  }
+  const closeSearch = () => {
+    setQuery('')
+    go(from.current.route)
+  }
+
+  const nav = useRef<HTMLElement>(null)
+  const where = searching ? 'search' : service ? `${service.id}|${composing}` : 'home'
   const last = useRef(where)
-  const fromLogo = useRef(false)
-  // Changing tab keeps the place; leaving a service goes back to the list, not up to the banner.
-  useEffect(() => {
-    if (last.current === where) return
+  const toTop = useRef(false)
+  const focusSearch = useRef(false)
+  // Changing tab keeps the place; leaving a service goes back to the list, not up to the banner;
+  // closing the search goes back to where it was opened.
+  useLayoutEffect(() => {
+    const before = last.current
+    if (before === where) return
     last.current = where
-    if (home && !wasHome.current && !fromLogo.current) tabs.current?.scrollIntoView()
+    if (toTop.current || where === 'search') window.scrollTo(0, 0)
+    else if (before === 'search' && sameRoute(from.current.route, route)) window.scrollTo(0, from.current.y)
+    else if (where === 'home') nav.current?.scrollIntoView()
     else window.scrollTo(0, 0)
-    wasHome.current = home
-    fromLogo.current = false
-  }, [where, home])
+    toTop.current = false
+    if (focusSearch.current) input.current?.focus()
+    focusSearch.current = false
+  }, [where, route])
   const top = useRef<HTMLDivElement>(null)
   const atTop = useVisible(top, home)
   const over = home && atTop
   const chip = over ? 'bg-surface/90 shadow-sm' : ''
+  const round = `grid size-11 shrink-0 place-items-center rounded-full text-deep-purple transition-colors ${over ? `${chip} hover:bg-surface` : 'bg-lavender-light hover:bg-lavender'}`
   const toHome = () => {
-    fromLogo.current = !home
+    toTop.current = !home
+    setQuery('')
     go({ page: 'portfolio' })
     window.scrollTo(0, 0)
   }
@@ -67,43 +94,61 @@ export function Showcase({ data, Img, lang, onLang, theme, onTheme, route, go }:
       <div ref={top} className="h-px -mb-px" aria-hidden />
       <header className={`sticky top-0 z-20 border-b transition-colors ${over ? 'border-transparent' : 'border-line bg-surface'}`}>
         <div className={`${WIDE} flex items-center justify-between gap-3 py-2`}>
-          <button type="button" onClick={toHome} className={`flex min-h-12 min-w-0 items-center gap-2 rounded-full pl-1.5 pr-4 sm:gap-2.5 ${chip}`}>
+          <button type="button" onClick={toHome} className={`flex min-h-12 min-w-0 items-center gap-2 rounded-full pl-1.5 pr-4 sm:gap-2.5 md:shrink-0 ${searching ? 'max-md:hidden' : ''} ${chip}`}>
             <img src="./favicon.svg" alt="" className="size-9 shrink-0" />
             <span className="truncate font-display text-[1.35rem] font-semibold tracking-tight sm:text-2xl"><Wordmark name={artist.name} /></span>
           </button>
+          <SearchField input={input} value={searching ? query : ''} open={searching} over={over} onChange={openSearch} onClose={closeSearch} t={t} />
           <div className="flex shrink-0 items-center gap-2">
-            <StatusPill big status={artist.status} className="max-sm:hidden">{t(`site.status.${artist.status}`)}</StatusPill>
-            <button type="button" onClick={() => setSettings(true)} aria-label={t('site.settings')} title={t('site.settings')} className={`grid size-11 shrink-0 place-items-center rounded-full text-deep-purple transition-colors ${over ? `${chip} hover:bg-surface` : 'bg-lavender-light hover:bg-lavender'}`}>
+            {!searching && (
+              <button
+                type="button"
+                onClick={() => {
+                  focusSearch.current = true
+                  openSearch('')
+                }}
+                aria-label={t('site.search')}
+                className={`${round} md:hidden`}
+              >
+                <Search className="size-5" />
+              </button>
+            )}
+            <StatusPill big status={artist.status} className={searching ? 'max-md:hidden' : 'max-sm:hidden'}>{t(`site.status.${artist.status}`)}</StatusPill>
+            <button type="button" onClick={() => setSettings(true)} aria-label={t('site.settings')} title={t('site.settings')} className={round}>
               <Settings className="size-5" />
             </button>
           </div>
         </div>
       </header>
-      {home ? (
+      {searching && <SearchResults data={data} query={query} Img={Img} text={text} go={go} />}
+      {home && (
         <>
           {/* Slides under the top bar, which is see-through until the page is scrolled. */}
           <div className="-mt-[4.0625rem]"><Banner artist={artist} Img={Img} /></div>
           <main className={`${WIDE} grid flex-1 grid-cols-1 content-start items-start gap-6 pb-8 lg:grid-cols-[18rem_minmax(0,1fr)] lg:gap-8 lg:pt-6 xl:grid-cols-[20rem_minmax(0,1fr)]`}>
             <ProfileCard artist={artist} Img={Img} text={text} />
             <div className="min-w-0">
-              <nav ref={tabs} aria-label={t('site.nav.aria')} className="mb-5 flex scroll-mt-20 border-b-2 border-line">
-                {(['portfolio', 'services'] as const).map((page) => (
+              <nav ref={nav} aria-label={t('site.nav.aria')} className="mb-5 flex scroll-mt-20 border-b-2 border-line">
+                {tabs.map((page) => (
                   <button
                     key={page}
                     type="button"
-                    aria-current={route.page === page ? 'page' : undefined}
+                    aria-current={tab === page ? 'page' : undefined}
                     onClick={() => go({ page })}
-                    className={`-mb-0.5 min-h-12 border-b-4 px-4 pb-1.5 font-display text-xl font-semibold transition-colors max-sm:flex-1 sm:px-6 sm:text-2xl ${route.page === page ? 'border-deep-purple text-ink' : 'border-transparent text-ink-soft hover:text-deep-purple'}`}
+                    className={`-mb-0.5 min-h-12 border-b-4 px-2 pb-1.5 font-display text-lg font-semibold transition-colors max-sm:flex-auto sm:px-6 sm:text-2xl ${tab === page ? 'border-deep-purple text-ink' : 'border-transparent text-ink-soft hover:text-deep-purple'}`}
                   >
                     {t(`site.nav.${page}`)}
                   </button>
                 ))}
               </nav>
-              {route.page === 'portfolio' ? <Works works={data.works} Img={Img} text={text} /> : <Services data={data} Img={Img} text={text} go={go} />}
+              {tab === 'portfolio' && <Works works={data.works} tag={tag} onTag={setTag} Img={Img} text={text} />}
+              {tab === 'services' && <Services data={data} Img={Img} text={text} go={go} />}
+              {tab === 'about' && artist.about && <About about={artist.about} Img={Img} />}
             </div>
           </main>
         </>
-      ) : (
+      )}
+      {service && (
         <main className={`${WIDTH} flex-1 py-6 sm:py-8`}>
           {composing ? (
             <Composer key={service.id} service={service} data={data} Img={Img} text={text} onBack={() => go({ page: 'services', id: service.id })} />
@@ -114,7 +159,7 @@ export function Showcase({ data, Img, lang, onLang, theme, onTheme, route, go }:
       )}
       {settings && <SettingsDialog theme={theme} onTheme={onTheme} lang={lang} onLang={onLang} t={t} onClose={() => setSettings(false)} />}
       <footer className="border-t border-line bg-surface">
-        <div className={`${home ? WIDE : WIDTH} grid gap-1 py-6 text-xs text-ink-soft`}>
+        <div className={`${service ? WIDTH : WIDE} grid gap-1 py-6 text-xs text-ink-soft`}>
           <p>{t('site.rights', { year: data.updatedAt.slice(0, 4), name: artist.name })}</p>
           <p>{t('site.updated', { date: text.day(data.updatedAt.slice(0, 10)) })}</p>
         </div>
@@ -122,6 +167,8 @@ export function Showcase({ data, Img, lang, onLang, theme, onTheme, route, go }:
     </div>
   )
 }
+
+const sameRoute = (a: SiteRoute, b: SiteRoute) => JSON.stringify(a) === JSON.stringify(b)
 
 /** Whether a marker at the top of the page is on screen. */
 function useVisible(ref: RefObject<HTMLElement | null>, on: boolean) {
@@ -133,45 +180,6 @@ function useVisible(ref: RefObject<HTMLElement | null>, on: boolean) {
     return () => watch.disconnect()
   }, [ref, on])
   return visible
-}
-
-function Works({ works, Img, text: { t, day } }: { works: ShowcaseWork[]; Img: SiteImage; text: SiteText }) {
-  const [tag, setTag] = useState<string>()
-  const [openId, setOpenId] = useState<string>()
-  const tags = useMemo(() => tagsOf(works), [works])
-  const shown = works.filter((w) => !tag || w.tags.includes(tag))
-  const index = shown.findIndex((w) => w.id === openId)
-  if (!works.length) return <EmptyState icon={Palette} title={t('site.works.empty')} />
-  return (
-    <section>
-      <p className="mb-4 text-sm text-ink-soft">{t(shown.length === 1 ? 'site.works_one' : 'site.works_other', { n: shown.length })}</p>
-      {tags.length > 0 && (
-        <div className="mb-4 flex flex-wrap gap-2" role="group" aria-label={t('site.filter')}>
-          {[undefined, ...tags].map((x) => (
-            <button key={x ?? ''} type="button" aria-pressed={tag === x} onClick={() => setTag(x)} className={`${PILL} ${tag === x ? STRONG : SOFT}`}>
-              <span className="truncate">{x ?? t('site.all')}</span>
-            </button>
-          ))}
-        </div>
-      )}
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4 2xl:grid-cols-5">
-        {shown.map((w) => (
-          <li key={w.id} className="min-w-0">
-            <button type="button" onClick={() => setOpenId(w.id)} className="card group flex size-full flex-col gap-2 p-2 text-left transition-colors hover:border-soft-purple sm:p-2.5">
-              <span className="block aspect-square w-full overflow-hidden rounded-xl bg-lavender-light">
-                <Img path={w.thumb} alt="" className="size-full object-contain transition-transform group-hover:scale-[1.03] motion-reduce:transition-none" />
-              </span>
-              <span className="w-full truncate px-1 text-sm font-semibold">{w.title}</span>
-              {w.tags.length > 0 && (
-                <span className="flex max-w-full flex-wrap gap-1 px-1 pb-1">{w.tags.map((x) => <Tag key={x}>{x}</Tag>)}</span>
-              )}
-            </button>
-          </li>
-        ))}
-      </ul>
-      {index >= 0 && <Viewer work={shown[index]} Img={Img} t={t} day={day} onClose={() => setOpenId(undefined)} onPrev={index > 0 ? () => setOpenId(shown[index - 1].id) : undefined} onNext={index < shown.length - 1 ? () => setOpenId(shown[index + 1].id) : undefined} />}
-    </section>
-  )
 }
 
 /** What a visitor can set for their own device: the studio's themes and the language. */
@@ -198,34 +206,6 @@ function SettingsDialog({ theme, onTheme, lang, onLang, t, onClose }: { theme: T
         <Segments current="pressed" value={lang} onChange={onLang} options={[{ value: 'it', label: 'Italiano' }, { value: 'en', label: 'English' }]} />
       </div>
       <p className="text-xs text-ink-soft">{t('site.settings.note')}</p>
-    </SiteDialog>
-  )
-}
-
-function Viewer({ work, Img, t, day, onClose, onPrev, onNext }: { work: ShowcaseWork; Img: SiteImage; t: SiteText['t']; day: SiteText['day']; onClose: () => void; onPrev?: () => void; onNext?: () => void }) {
-  return (
-    <SiteDialog
-      wide
-      title={work.title}
-      t={t}
-      onClose={onClose}
-      onKey={(key) => {
-        if (key === 'ArrowLeft') onPrev?.()
-        if (key === 'ArrowRight') onNext?.()
-      }}
-    >
-      <div className="grid max-h-[58dvh] w-full place-items-center overflow-hidden rounded-xl bg-lavender-light sm:h-[58dvh]">
-        <Img key={work.image} path={work.image} alt={work.title} className="max-h-[58dvh] max-w-full object-contain" />
-      </div>
-      {work.description && <p className="whitespace-pre-line text-sm">{work.description}</p>}
-      <div className="flex flex-wrap items-center gap-2">
-        {work.tags.map((x) => <Tag key={x}>{x}</Tag>)}
-        {work.date && <span className="text-xs text-ink-soft">{day(work.date)}</span>}
-      </div>
-      <div className="flex justify-between gap-2">
-        <Button variant="secondary" icon={<ArrowLeft className="size-4" />} disabled={!onPrev} onClick={onPrev}>{t('site.work.prev')}</Button>
-        <Button variant="secondary" disabled={!onNext} onClick={onNext}>{t('site.work.next')} <ArrowRight className="size-4" /></Button>
-      </div>
     </SiteDialog>
   )
 }

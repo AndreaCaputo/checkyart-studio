@@ -23,6 +23,12 @@ export function cleanLinks(links: ArtistProfile['links']): ArtistProfile['links'
     .map((l) => ({ label: l.label || hostOf(l.url), url: /^https?:\/\//i.test(l.url) ? l.url : `https://${l.url}` }))
 }
 
+/** Undefined, never an empty list: nothing written = nothing stored. */
+export function cleanAbout(about: ArtistProfile['about']): ArtistProfile['about'] {
+  const kept = (about ?? []).map((x) => ({ title: x.title.trim(), text: x.text.trim() })).filter((x) => x.title || x.text)
+  return kept.length ? kept : undefined
+}
+
 function hostOf(url: string) {
   try {
     return new URL(/^https?:\/\//i.test(url) ? url : `https://${url}`).hostname.replace(/^www\./, '')

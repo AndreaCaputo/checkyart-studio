@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react'
+import { useMemo } from 'react'
 import { Plus, RotateCcw, Trash2, UserRound } from 'lucide-react'
 import { browserTimeZone } from '@/db/settings'
 import { DEFAULT_PRICING_RULES, type ArtistProfile, type PricingRules } from '@/db/types'
@@ -9,10 +9,10 @@ import { Combobox } from '@/ui/Combobox'
 import { Checkbox, Field, Input, Textarea } from '@/ui/Field'
 import { useT } from '@/i18n'
 import { DragHandle } from '@/modules/catalog/parts'
-import { useSortable } from '@/modules/catalog/useSortable'
 import { ProfileImages } from './ProfileImages'
 import { Section } from './Section'
 import { validatePricing, validateProfile } from './profileLogic'
+import { useRows } from './useRows'
 
 /* ---------------- Artist Profile ---------------- */
 
@@ -78,21 +78,9 @@ export function ArtistProfileSection({ value: p, onChange: setP }: { value: Arti
 }
 
 type Links = ArtistProfile['links']
-let nextKey = 0
-const newKey = () => `link-${nextKey++}`
-
-/** Links have no id of their own: a key for each row keeps focus and dragging on the right one. */
 function LinksEditor({ links, errors, onChange }: { links: Links; errors?: Record<number, string>; onChange: (links: Links) => void }) {
   const { t } = useT()
-  const [stored, setKeys] = useState<string[]>([])
-  const fresh = useMemo(() => links.map(newKey), [links.length]) // eslint-disable-line react-hooks/exhaustive-deps
-  const keys = stored.length === links.length ? stored : fresh
-  const change = (nextLinks: Links, nextKeys: string[]) => {
-    setKeys(nextKeys)
-    onChange(nextLinks)
-  }
-  const edit = (i: number, patch: Partial<Links[number]>) => change(links.map((l, j) => (j === i ? { ...l, ...patch } : l)), keys)
-  const sortable = useSortable(keys, (next) => change(next.map((k) => links[keys.indexOf(k)]), next))
+  const { keys, sortable, edit, add, remove } = useRows(links, onChange)
   return (
     <div className="grid gap-2">
       <span className="text-sm font-semibold">{t('settings.profile.links')}</span>
@@ -123,13 +111,13 @@ function LinksEditor({ links, errors, onChange }: { links: Links; errors?: Recor
                 className="size-11 shrink-0 px-0"
                 aria-label={t('settings.profile.removeLink')}
                 icon={<Trash2 className="size-4" />}
-                onClick={() => change(links.filter((_, j) => j !== i), keys.filter((_, j) => j !== i))}
+                onClick={() => remove(i)}
               />
             </li>
           )
         })}
       </ul>
-      <Button variant="secondary" className="justify-self-start" icon={<Plus className="size-4" />} onClick={() => change([...links, { label: '', url: '' }], [...keys, newKey()])}>
+      <Button variant="secondary" className="justify-self-start" icon={<Plus className="size-4" />} onClick={() => add({ label: '', url: '' })}>
         {t('settings.profile.addLink')}
       </Button>
     </div>

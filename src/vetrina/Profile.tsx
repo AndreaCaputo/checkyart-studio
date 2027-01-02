@@ -69,7 +69,7 @@ export function ProfileCard({ artist, Img, text }: { artist: Artist; Img: SiteIm
 }
 
 /** The bio as written, with the email addresses ready to tap. */
-const Bio = ({ text }: { text: string }) =>
+export const Bio = ({ text }: { text: string }) =>
   splitEmails(text).map((part, i) =>
     i % 2 ? <a key={i} href={`mailto:${part}`} className="-my-2 inline-block break-all py-2 font-semibold text-deep-purple underline underline-offset-4">{part}</a> : part,
   )

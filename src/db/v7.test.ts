@@ -73,6 +73,8 @@ describe('profile photo and banner', () => {
     expect(await isFileReferenced(first)).toBe(true)
     await setProfileImage('avatarFileId', pic('two'))
     await setProfileImage('bannerFileId', pic('top'))
+    await setProfileImage('aboutFileId', pic('desk'))
+    expect(await isFileReferenced((await getArtistProfile()).aboutFileId!)).toBe(true)
     expect(await db.files.get(first)).toBeUndefined()
     const before = await getArtistProfile()
     expect(before.bio).toBe('mine')

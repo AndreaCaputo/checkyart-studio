@@ -5,7 +5,7 @@ import type { StudioStatus } from '@/db/types'
 import type { ShowcaseData, ShowcaseService } from '@/lib/showcase'
 import type { SiteText } from './text'
 
-export type SiteRoute = { page: 'portfolio' } | { page: 'services'; id?: string; /** The request page of that service. */ compose?: boolean }
+export type SiteRoute = { page: 'portfolio' | 'about' | 'search' } | { page: 'services'; id?: string; /** The request page of that service. */ compose?: boolean }
 /** Draws a published image: a plain file on the site, a fresh signed copy in the preview. */
 export type SiteImage = ComponentType<{ path: string; alt: string; className?: string; style?: CSSProperties }>
 

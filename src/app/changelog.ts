@@ -26,6 +26,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '3.11.0',
+    date: '2027-01-02',
+    it: {
+      headline: 'Ricerca e pagina “Su di me” sulla vetrina',
+      sections: [
+        { title: 'Studio', items: ['In Impostazioni → Profilo puoi scrivere la pagina “Su di me”: sezioni con titolo e testo, da riordinare come vuoi, e un’immagine.'] },
+        { title: 'Sito clienti', items: ['Ricerca in alto: trova lavori e servizi per nome, tag, categoria, design ed extra.', 'Nuova scheda “Su di me”: compare quando hai scritto e pubblicato qualcosa.'] },
+      ],
+    },
+    en: {
+      headline: 'Search and an “About me” page on the showcase',
+      sections: [
+        { title: 'Studio', items: ['In Settings → Profile you can write the “About me” page: sections with a title and text, in the order you like, and a picture.'] },
+        { title: 'Client site', items: ['Search at the top: it finds works and services by name, tag, category, design and extra.', 'New “About me” tab: it appears once you have written and published something.'] },
+      ],
+    },
+  },
+  {
     version: '3.10.0',
     date: '2027-01-02',
     it: {

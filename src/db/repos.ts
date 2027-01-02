@@ -63,8 +63,8 @@ export async function isFileReferenced(fileId: UUID, ignore: { catalogItemId?: U
   if (await db.portfolio.filter((w) => w.fileId === fileId || w.thumbFileId === fileId).count()) return true
   if (await db.sliceSets.filter((x) => x.sourceFileId === fileId || x.items.some((i) => i.fileId === fileId)).count())
     return true
-  const { avatarFileId, bannerFileId } = await getArtistProfile()
-  return fileId === avatarFileId || fileId === bannerFileId
+  const { avatarFileId, bannerFileId, aboutFileId } = await getArtistProfile()
+  return [avatarFileId, bannerFileId, aboutFileId].includes(fileId)
 }
 
 export async function deleteIfUnreferenced(fileId: UUID | undefined, ignore: { catalogItemId?: UUID; serviceId?: UUID } = {}) {
@@ -188,7 +188,7 @@ export const portfolioRepo = {
 
 /* ---------------- Profile pictures ---------------- */
 
-export type ProfileImage = 'avatarFileId' | 'bannerFileId'
+export type ProfileImage = 'avatarFileId' | 'bannerFileId' | 'aboutFileId'
 /** Saved at once, outside the "Save changes" of Settings. Without an image, the picture is removed. */
 export async function setProfileImage(field: ProfileImage, image?: { name: string; blob: Blob; width: number; height: number }) {
   const file = image && portfolioFile(image.name, image)

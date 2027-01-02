@@ -31,6 +31,7 @@ import { AppearanceSection } from './AppearanceSection'
 import { carryDrafts, useCodesDraft, useFormatsDraft, usePricingDraft, useProfileDraft, type Draft } from './drafts'
 import { LanguageSection } from './LanguageSection'
 import { PaletteLibrary } from './PaletteLibrary'
+import { AboutSection } from './AboutSettings'
 import { ProfileCard } from './ProfileCard'
 import { validatePricing } from './profileLogic'
 import { ArtistProfileSection, PricingRulesSection } from './ProfileSettings'
@@ -363,7 +364,12 @@ function SettingsBody({ onRestored }: { onRestored: () => void }) {
           <ProfileCard profile={profile.value} onEdit={tab === 'profile' ? undefined : () => setTab('profile')} />
         </div>
         <div className="grid min-w-0 gap-4">
-          {tab === 'profile' && <ArtistProfileSection value={profile.value} onChange={profile.set} />}
+          {tab === 'profile' && (
+            <>
+              <ArtistProfileSection value={profile.value} onChange={profile.set} />
+              <AboutSection value={profile.value} onChange={profile.set} />
+            </>
+          )}
           {tab === 'look' && (
             <>
               <AppearanceSection />

@@ -7,12 +7,13 @@ import { getArtistProfile, patchArtistProfile } from '@/db/settings'
 import type { ArtistProfile } from '@/db/types'
 import { useT } from '@/i18n'
 import { PortfolioImageError, prepareProfileImage } from '@/lib/portfolioImage'
-import { PLAIN_SIDE } from '@/lib/showcase'
+import { COPY_SIDE, PLAIN_SIDE } from '@/lib/showcase'
 import { Button } from '@/ui/Button'
 import { useToast } from '@/ui/Toast'
 import { useFileUrl } from '@/ui/useFileUrl'
 
-const SIDE: Record<ProfileImage, number> = { avatarFileId: PLAIN_SIDE.avatar, bannerFileId: PLAIN_SIDE.banner }
+const SIDE: Record<ProfileImage, number> = { avatarFileId: PLAIN_SIDE.avatar, bannerFileId: PLAIN_SIDE.banner, aboutFileId: COPY_SIDE.l }
+const LABEL = { avatarFileId: 'settings.profile.avatar', bannerFileId: 'settings.profile.banner', aboutFileId: 'settings.about.image' } as const
 
 /** Photo and banner of the public site. Each change is saved at once, apart from "Save changes". */
 export function ProfileImages({ name }: { name: string }) {
@@ -30,14 +31,14 @@ export function ProfileImages({ name }: { name: string }) {
         <div className="grid min-w-0 flex-1 basis-56 gap-2">
           <p className="text-sm font-semibold">{t('settings.profile.avatar')}</p>
           <p className="text-xs text-ink-soft">{t('settings.profile.avatarHint')}</p>
-          <Pick field="avatarFileId" has={!!profile.avatarFileId} />
+          <PickImage field="avatarFileId" has={!!profile.avatarFileId} />
         </div>
       </div>
       <div role="group" aria-label={t('settings.profile.banner')} className="grid gap-2">
         <p className="text-sm font-semibold">{t('settings.profile.banner')}</p>
         <p className="text-xs text-ink-soft">{t('settings.profile.bannerHint')}</p>
         {banner && <BannerView key={profile.bannerFileId} url={banner} profile={profile} />}
-        <Pick field="bannerFileId" has={!!profile.bannerFileId} />
+        <PickImage field="bannerFileId" has={!!profile.bannerFileId} />
       </div>
       <p className="text-xs text-ink-soft">{t('settings.profile.imagesNote')}</p>
     </div>
@@ -68,7 +69,7 @@ function BannerView({ url, profile }: { url: string; profile: ArtistProfile }) {
   )
 }
 
-function Pick({ field, has }: { field: ProfileImage; has: boolean }) {
+export function PickImage({ field, has }: { field: ProfileImage; has: boolean }) {
   const { t } = useT()
   const toast = useToast()
   const input = useRef<HTMLInputElement>(null)
@@ -95,7 +96,7 @@ function Pick({ field, has }: { field: ProfileImage; has: boolean }) {
         type="file"
         accept="image/*"
         className="hidden"
-        aria-label={t(field === 'avatarFileId' ? 'settings.profile.avatar' : 'settings.profile.banner')}
+        aria-label={t(LABEL[field])}
         onChange={(e) => {
           const [file] = e.target.files ?? []
           e.target.value = ''

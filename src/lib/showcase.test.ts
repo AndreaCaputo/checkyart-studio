@@ -69,6 +69,16 @@ describe('public data', () => {
     const other = buildShowcase(source({ profile: full, watermark: { text: 'x', strength: 'light' } })).data.artist
     expect([other.avatar, other.banner]).toEqual([data.artist.avatar, data.artist.banner])
   })
+  it('publishes "About me" only with a text, and signs its picture', () => {
+    const { profile } = source()
+    const build = (about: { title: string; text: string }[]) => buildShowcase(source({ profile: { ...profile, about, aboutFileId: 'desk' } }))
+    const empty = build([{ title: 'Me', text: ' ' }])
+    expect(empty.data.artist.about).toBeUndefined()
+    expect([...empty.images.values()].some((i) => i.fileId === 'desk')).toBe(false)
+    const { data, images } = build([{ title: 'Me', text: '' }, { title: '', text: ' hi ' }])
+    expect(data.artist.about!.sections).toEqual([{ title: '', text: 'hi' }])
+    expect(images.get(data.artist.about!.image!)).toEqual({ fileId: 'desk', size: 'l' })
+  })
   it('finds where to write: the profile email, or the one in the bio', () => {
     expect(contactEmails({ email: 'a@b.it', bio: 'old c@d.it' })).toEqual(['a@b.it'])
     expect(contactEmails({ bio: 'write c@d.it' })).toEqual(['c@d.it'])

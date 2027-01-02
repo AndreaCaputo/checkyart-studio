@@ -12,7 +12,7 @@ import { getArtistProfile, getPricingRules, setArtistProfile, setPricingRules } 
 import { PLATFORM_LABEL, type ArtistProfile, type CodePrefixes, type ExportFormatPreset, type Platform, type PricingRules } from '@/db/types'
 import { DEFAULT_EXPORT_SPECS, assetTypeLabel, specKey, squareSize } from '@/modules/export/platformSpecs'
 import { sameSpec } from '@/modules/export/specEdit'
-import { cleanLinks, validateCodes, validatePricing, validateProfile } from './profileLogic'
+import { cleanAbout, cleanLinks, validateCodes, validatePricing, validateProfile } from './profileLogic'
 
 export interface Draft {
   dirty: boolean
@@ -66,9 +66,9 @@ export function useProfileDraft() {
       if (!s.value) return
       // Studio status is edited from the top bar: keep the latest stored value.
       // Photo and banner are saved as soon as they are chosen: same rule.
-      const { studioStatus, avatarFileId, bannerFileId, bannerY } = await getArtistProfile()
+      const { studioStatus, avatarFileId, bannerFileId, bannerY, aboutFileId } = await getArtistProfile()
       const p = s.value
-      const value = { ...p, name: p.name.trim(), bio: p.bio.trim(), links: cleanLinks(p.links), email: p.email?.trim() || undefined, studioStatus, avatarFileId, bannerFileId, bannerY }
+      const value = { ...p, name: p.name.trim(), bio: p.bio.trim(), links: cleanLinks(p.links), email: p.email?.trim() || undefined, studioStatus, avatarFileId, bannerFileId, bannerY, aboutFileId, about: cleanAbout(p.about) }
       await setArtistProfile(value)
       s.put(value)
     },

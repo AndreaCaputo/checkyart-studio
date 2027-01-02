@@ -12,7 +12,8 @@ import type { SiteText } from './text'
 
 const STEPS = ['choose', 'price', 'send'] as const
 
-export function Services({ data, Img, text: { t, euro }, go }: { data: ShowcaseData; Img: SiteImage; text: SiteText; go: (r: SiteRoute) => void }) {
+export function Services({ data, Img, text, go }: { data: ShowcaseData; Img: SiteImage; text: SiteText; go: (r: SiteRoute) => void }) {
+  const { t } = text
   const groups = useMemo(() => [...new Set(data.services.map((s) => s.category))], [data.services])
   const [only, setOnly] = useState<string>()
   if (!data.services.length) return <EmptyState icon={Brush} title={t('site.services.empty')} />
@@ -40,37 +41,7 @@ export function Services({ data, Img, text: { t, euro }, go }: { data: ShowcaseD
                 <span className="rounded-full bg-lavender-light px-2.5 py-0.5 text-xs tracking-normal">{services.length}</span>
               </h2>
             )}
-            <ul className="grid grid-cols-1 gap-4">
-              {services.map((s) => {
-                const status = publicStatus(s, data.artist.status)
-                const cover = s.cover ?? s.designs[0]?.image
-                const price = lowestPrice(s)
-                const facts = [slotsText(s, status, t), s.deliveryTime && `${t('site.delivery')} ${t(`site.delivery.${s.deliveryTime}`)}`].filter(Boolean).join(' · ')
-                return (
-                  <li key={s.id} className="min-w-0">
-                    <button type="button" onClick={() => go({ page: 'services', id: s.id })} className="card group flex size-full flex-col p-2.5 text-left transition-colors hover:border-soft-purple sm:flex-row sm:gap-3">
-                      <span className="relative grid aspect-video w-full shrink-0 place-items-center overflow-hidden rounded-xl bg-lavender-light text-soft-purple sm:w-2/5 sm:max-w-md sm:self-start">
-                        {cover ? <Img path={cover} alt="" className={`size-full ${s.cover ? 'object-cover' : 'object-contain'} transition-transform group-hover:scale-[1.02] motion-reduce:transition-none`} /> : <Brush className="size-8" aria-hidden />}
-                      </span>
-                      <span className="flex min-w-0 flex-1 flex-col gap-2 self-stretch px-2 pb-2 pt-3.5 sm:py-2">
-                        <span className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
-                          <span className="min-w-0 wrap-anywhere font-display text-xl font-semibold leading-tight xl:text-2xl">{s.name}</span>
-                          <StatusPill status={status}>{t(`site.service.${status}`)}</StatusPill>
-                        </span>
-                        <span className={price === undefined ? 'text-sm font-semibold text-ink-soft' : 'font-display text-xl font-semibold text-deep-purple'}>{price === undefined ? t('site.compose.unknown') : t('site.from', { price: euro(price) })}</span>
-                        {s.description.trim() && <span className="line-clamp-2 wrap-anywhere text-sm text-ink-soft max-lg:hidden">{s.description.trim()}</span>}
-                        <span className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-1">
-                          <span className="text-sm text-ink-soft empty:hidden">{facts}</span>
-                          <span className={`${PILL} ml-auto justify-center max-sm:w-full lg:min-w-44 ${status === 'closed' ? SOFT : 'bg-deep-purple text-on-accent group-hover:bg-deep-purple-dark'}`}>
-                            {t(status === 'closed' ? 'site.details' : 'site.compose.short')} <ArrowRight className="size-4" aria-hidden />
-                          </span>
-                        </span>
-                      </span>
-                    </button>
-                  </li>
-                )
-              })}
-            </ul>
+            <ServiceList services={services} data={data} Img={Img} text={text} go={go} />
           </section>
         )
       })}
@@ -91,6 +62,43 @@ export function Services({ data, Img, text: { t, euro }, go }: { data: ShowcaseD
         </section>
       )}
     </div>
+  )
+}
+
+/** Wide rows: cover, price, delivery. Also the results of a search. */
+export function ServiceList({ services, data, Img, text: { t, euro }, go }: { services: ShowcaseService[]; data: ShowcaseData; Img: SiteImage; text: SiteText; go: (r: SiteRoute) => void }) {
+  return (
+    <ul className="grid grid-cols-1 gap-4">
+      {services.map((s) => {
+        const status = publicStatus(s, data.artist.status)
+        const cover = s.cover ?? s.designs[0]?.image
+        const price = lowestPrice(s)
+        const facts = [slotsText(s, status, t), s.deliveryTime && `${t('site.delivery')} ${t(`site.delivery.${s.deliveryTime}`)}`].filter(Boolean).join(' · ')
+        return (
+          <li key={s.id} className="min-w-0">
+            <button type="button" onClick={() => go({ page: 'services', id: s.id })} className="card group flex size-full flex-col p-2.5 text-left transition-colors hover:border-soft-purple sm:flex-row sm:gap-3">
+              <span className="relative grid aspect-video w-full shrink-0 place-items-center overflow-hidden rounded-xl bg-lavender-light text-soft-purple sm:w-2/5 sm:max-w-md sm:self-start">
+                {cover ? <Img path={cover} alt="" className={`size-full ${s.cover ? 'object-cover' : 'object-contain'} transition-transform group-hover:scale-[1.02] motion-reduce:transition-none`} /> : <Brush className="size-8" aria-hidden />}
+              </span>
+              <span className="flex min-w-0 flex-1 flex-col gap-2 self-stretch px-2 pb-2 pt-3.5 sm:py-2">
+                <span className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                  <span className="min-w-0 wrap-anywhere font-display text-xl font-semibold leading-tight xl:text-2xl">{s.name}</span>
+                  <StatusPill status={status}>{t(`site.service.${status}`)}</StatusPill>
+                </span>
+                <span className={price === undefined ? 'text-sm font-semibold text-ink-soft' : 'font-display text-xl font-semibold text-deep-purple'}>{price === undefined ? t('site.compose.unknown') : t('site.from', { price: euro(price) })}</span>
+                {s.description.trim() && <span className="line-clamp-2 wrap-anywhere text-sm text-ink-soft max-lg:hidden">{s.description.trim()}</span>}
+                <span className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-1">
+                  <span className="text-sm text-ink-soft empty:hidden">{facts}</span>
+                  <span className={`${PILL} ml-auto justify-center max-sm:w-full lg:min-w-44 ${status === 'closed' ? SOFT : 'bg-deep-purple text-on-accent group-hover:bg-deep-purple-dark'}`}>
+                    {t(status === 'closed' ? 'site.details' : 'site.compose.short')} <ArrowRight className="size-4" aria-hidden />
+                  </span>
+                </span>
+              </span>
+            </button>
+          </li>
+        )
+      })}
+    </ul>
   )
 }
 

@@ -5,7 +5,7 @@
  * Never here: notes, clients, commissions, original file names, deliverable files.
  */
 import type {
-  ArtistProfile, AssetType, CatalogItem, DeliveryTime, LicenseKey, PortfolioWork, PricingRules, Service, ServiceCategory, ServiceStatus, ServiceTimer, StudioStatus, UUID,
+  AboutSection, ArtistProfile, AssetType, CatalogItem, DeliveryTime, LicenseKey, PortfolioWork, PricingRules, Service, ServiceCategory, ServiceStatus, ServiceTimer, StudioStatus, UUID,
 } from '@/db/types'
 import { publicPortfolio, type PublicPortfolio } from './publicPortfolio'
 import { licensesOf } from './serviceOptions'
@@ -65,7 +65,7 @@ export interface ShowcaseService {
 export interface ShowcaseData {
   version: 1
   updatedAt: string
-  artist: PublicPortfolio['artist'] & { avatar?: string; banner?: { image: string; y: number } }
+  artist: PublicPortfolio['artist'] & { avatar?: string; banner?: { image: string; y: number }; about?: { sections: AboutSection[]; image?: string } }
   works: ShowcaseWork[]
   services: ShowcaseService[]
 }
@@ -114,7 +114,8 @@ export function buildShowcase(src: ShowcaseSource, now: Date = new Date()): { da
     images.set(path, { fileId, size })
     return path
   }
-  const { avatarFileId, bannerFileId, bannerY = 50 } = src.profile
+  const { avatarFileId, bannerFileId, bannerY = 50, aboutFileId } = src.profile
+  const about = (src.profile.about ?? []).map((x) => ({ title: x.title.trim(), text: x.text.trim() })).filter((x) => x.text)
   const folio = publicPortfolio(src.works, src.profile)
   const itemById = new Map(src.items.map((i) => [i.id, i]))
   const categories = new Map(src.categories.map((c) => [c.id, c]))
@@ -171,6 +172,8 @@ export function buildShowcase(src: ShowcaseSource, now: Date = new Date()): { da
         ...folio.artist,
         ...(avatarFileId && { avatar: plain(avatarFileId, 'avatar') }),
         ...(bannerFileId && { banner: { image: plain(bannerFileId, 'banner'), y: bannerY } }),
+        // Without a text there is no page. Its picture is signed like the works.
+        ...(about.length > 0 && { about: { sections: about, ...(aboutFileId && { image: copy(aboutFileId, 'l') }) } }),
       },
       works: folio.works.map((w) => ({
         id: w.id, title: w.title, description: w.description, tags: w.tags, date: w.date, image: copy(w.fileId, 'l'), thumb: copy(w.thumbFileId, 's'),

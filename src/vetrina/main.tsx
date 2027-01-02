@@ -34,13 +34,14 @@ function firstTheme(): ThemeId {
   return DEFAULT_THEME
 }
 
-/** "#/services/ID", "#/services/ID/compose" */
+/** "#/services/ID", "#/services/ID/compose", "#/about", "#/search" */
 function readRoute(): SiteRoute {
   const [page, id, sub] = location.hash.replace(/^#\/?/, '').split('/')
-  return page === 'services' ? { page, id: id || undefined, compose: sub === 'compose' } : { page: 'portfolio' }
+  return page === 'services' ? { page, id: id || undefined, compose: sub === 'compose' } : { page: page === 'about' || page === 'search' ? page : 'portfolio' }
 }
-const go = (r: SiteRoute) => {
-  location.hash = r.page === 'portfolio' ? '#/' : `#/services${r.id ? `/${r.id}${r.compose ? '/compose' : ''}` : ''}`
+const hashOf = (r: SiteRoute) => {
+  if (r.page === 'portfolio') return '#/'
+  return r.page === 'services' ? `#/services${r.id ? `/${r.id}${r.compose ? '/compose' : ''}` : ''}` : `#/${r.page}`
 }
 
 const Img: SiteImage = ({ path, alt, className, style }) => (
@@ -85,6 +86,11 @@ function Site() {
         />
       </main>
     )
+  }
+  // At once, not when the address has changed: a letter typed in the search must not get lost.
+  const go = (r: SiteRoute) => {
+    setRoute(r)
+    location.hash = hashOf(r)
   }
   const changeLang = (l: SiteLang) => {
     setLang(l)

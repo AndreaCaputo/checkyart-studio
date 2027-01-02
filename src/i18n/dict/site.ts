@@ -161,6 +161,15 @@ export const it = {
   'site.write.hello': 'Ciao {name}!',
   'site.write.copy': 'Copia indirizzo',
   'site.write.copyFailed': 'Copia non riuscita: seleziona l’indirizzo qui sopra.',
+  'site.nav.about': 'Su di me',
+  'site.search': 'Cerca',
+  'site.search.placeholder': 'Cerca lavori e servizi',
+  'site.search.close': 'Chiudi la ricerca',
+  'site.search.hint': 'Scrivi un nome, un tag o un tipo di disegno.',
+  'site.search.none': 'Nessun risultato per “{query}”',
+  'site.search.noneHint': 'Prova con una parola più corta o diversa.',
+  'site.search.count_one': '{n} risultato',
+  'site.search.count_other': '{n} risultati',
 }
 
 export const en: Record<keyof typeof it, string> = {
@@ -325,4 +334,13 @@ export const en: Record<keyof typeof it, string> = {
   'site.write.hello': 'Hi {name}!',
   'site.write.copy': 'Copy address',
   'site.write.copyFailed': 'Could not copy: select the address above.',
+  'site.nav.about': 'About me',
+  'site.search': 'Search',
+  'site.search.placeholder': 'Search works and services',
+  'site.search.close': 'Close search',
+  'site.search.hint': 'Type a name, a tag or a kind of drawing.',
+  'site.search.none': 'No results for “{query}”',
+  'site.search.noneHint': 'Try a shorter or different word.',
+  'site.search.count_one': '{n} result',
+  'site.search.count_other': '{n} results',
 }

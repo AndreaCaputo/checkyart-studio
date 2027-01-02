@@ -592,6 +592,11 @@ export const DEFAULT_CODE_PREFIXES: CodePrefixes = {
   catalog: { ych: 'YSU', custom: 'A', badge: 'BDG' },
 }
 
+export interface AboutSection {
+  title: string
+  text: string
+}
+
 /** Artist profile (Settings). Name, bio, links and the optional fields feed the public site. */
 export interface ArtistProfile {
   name: string
@@ -605,6 +610,9 @@ export interface ArtistProfile {
   bannerY?: number
   /** Where clients write. Older profiles keep it inside the bio. */
   email?: string
+  /** The "About me" page of the public site: as many titled texts as wanted, and one picture. */
+  about?: AboutSection[]
+  aboutFileId?: UUID
   /** Show the artist's local time (and so the time zone) to clients. */
   showLocalTime?: boolean
   /** Commission availability shown to clients (display/state only; does not change services). */

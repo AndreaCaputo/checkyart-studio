@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_CODE_PREFIXES, DEFAULT_PRICING_RULES } from '@/db/types'
-import { cleanLinks, isValidUrl, validateCodes, validatePricing, validateProfile } from './profileLogic'
+import { cleanAbout, cleanLinks, isValidUrl, validateCodes, validatePricing, validateProfile } from './profileLogic'
 
 describe('profile', () => {
   it('validates urls, accepting missing scheme', () => {
@@ -18,6 +18,10 @@ describe('profile', () => {
     const e = validateProfile({ name: ' ', timezone: 'UTC', bio: '', links: [{ label: 'X', url: 'nope' }, { label: '', url: '' }], studioStatus: 'open' })
     expect(e.name).toBeTruthy()
     expect(e.links).toEqual({ 0: 'URL non valido.' })
+  })
+  it('stores no "About me" when nothing is written', () => {
+    expect([cleanAbout(undefined), cleanAbout([]), cleanAbout([{ title: ' ', text: '' }])]).toEqual([undefined, undefined, undefined])
+    expect(cleanAbout([{ title: ' a ', text: '' }, { title: '', text: '' }])).toEqual([{ title: 'a', text: '' }])
   })
   it('accepts no email or a whole one', () => {
     const email = (x?: string) => validateProfile({ name: 'a', timezone: 'UTC', bio: '', links: [], studioStatus: 'open', email: x }).email
