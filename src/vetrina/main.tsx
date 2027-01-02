@@ -88,9 +88,10 @@ function Site() {
     )
   }
   // At once, not when the address has changed: a letter typed in the search must not get lost.
-  const go = (r: SiteRoute) => {
+  const go = (r: SiteRoute, replace = false) => {
     setRoute(r)
-    location.hash = hashOf(r)
+    if (replace) history.replaceState(null, '', hashOf(r))
+    else location.hash = hashOf(r)
   }
   const changeLang = (l: SiteLang) => {
     setLang(l)

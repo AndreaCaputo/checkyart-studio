@@ -51,7 +51,7 @@ export function SearchResults({ data, query, Img, text, go }: { data: ShowcaseDa
   return (
     <main className={`${WIDE} flex-1 py-6 sm:py-8`}>
       <h1 className="text-3xl font-semibold tracking-tight">{t('site.search')}</h1>
-      <p role="status" className="mt-1 text-sm text-ink-soft">{!typed ? t('site.search.hint') : n > 0 && t(n === 1 ? 'site.search.count_one' : 'site.search.count_other', { n })}</p>
+      <p role="status" className="mt-1 text-sm text-ink-soft">{!typed ? t('site.search.hint') : t(n === 1 ? 'site.search.count_one' : 'site.search.count_other', { n })}</p>
       {typed && !n && <div className="mt-6"><EmptyState icon={SearchX} title={t('site.search.none', { query: typed })} description={t('site.search.noneHint')} /></div>}
       {services.length > 0 && (
         <section className="mt-6">

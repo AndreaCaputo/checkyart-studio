@@ -65,7 +65,7 @@ export function ShowcasePreviewPage() {
               theme={theme}
               onTheme={setTheme}
               route={route}
-              go={setRoute}
+              go={(r) => setRoute(r)}
             />
           </div>
         </Source>

@@ -29,7 +29,8 @@ export function Showcase({ data, Img, lang, onLang, theme, onTheme, route, go }:
   theme: ThemeId
   onTheme: (theme: ThemeId) => void
   route: SiteRoute
-  go: (route: SiteRoute) => void
+  /** `replace`: the page left must not come back with the Back button. */
+  go: (route: SiteRoute, replace?: boolean) => void
 }) {
   const text = useMemo(() => siteText(lang), [lang])
   const { t } = text
@@ -56,7 +57,7 @@ export function Showcase({ data, Img, lang, onLang, theme, onTheme, route, go }:
   }
   const closeSearch = () => {
     setQuery('')
-    go(from.current.route)
+    go(from.current.route, true)
   }
 
   const nav = useRef<HTMLElement>(null)
