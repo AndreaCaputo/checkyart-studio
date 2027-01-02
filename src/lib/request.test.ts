@@ -96,6 +96,7 @@ describe('request on the public site', () => {
     const words = { hello: 'Ciao!', service: 'Servizio', designs: 'Design', addons: 'Extra', packages: 'Ricevo', license: 'Uso', licenseName: 'Personale', estimate: 'Stima', notes: 'Note', from: 'Nome', item: 'Pezzo' }
     const body = requestText(publish(), draft, words, '50 €')
     expect(body).toBe('Ciao!\n\nServizio: Summer & co\n\nDesign (3):\n• Eating\n   - Half\n   - Hat color: rosso & blu #ff0000 #0000ff\n• Beach\n   - Hat\n• Eating\n\nExtra: Fast\nRicevo: Badges, Source file\nUso: Personale\nStima: 50 €\n\nNote:\nPerché no?\nEntro il 5 + grazie #1\n\nNome: Zoë')
+    expect(requestText(publish(), draft, { ...words, terms: 'Accetto' }, '50 €')).toBe(`${body}\n\nAccetto`)
     const url = new URL(mailto('a@b.it', 'Oggetto & co', body))
     expect([url.pathname, url.hash]).toEqual(['a@b.it', ''])
     const [, subject, text] = /^\?subject=(.*)&body=(.*)$/.exec(url.search)!

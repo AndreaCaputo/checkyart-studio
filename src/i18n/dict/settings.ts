@@ -190,6 +190,16 @@ export const it = {
   'settings.about.idea.work': 'Come lavoro',
   'settings.about.idea.tools': 'I miei strumenti',
   'settings.about.idea.rules': 'Cosa disegno e cosa no',
+  'settings.terms.title': 'Termini di servizio',
+  'settings.terms.description': 'Le tue regole per le commissioni. Se le scrivi, sul sito il cliente deve accettarle prima di inviare la richiesta.',
+  'settings.terms.idea.general': 'Regole generali',
+  'settings.terms.idea.draw': 'Cosa disegno e cosa no',
+  'settings.terms.idea.revisions': 'Revisioni',
+  'settings.terms.idea.payments': 'Pagamenti',
+  'settings.terms.idea.times': 'Tempi e urgenze',
+  'settings.terms.idea.use': 'Uso dei disegni',
+  'settings.terms.idea.refunds': 'Rimborsi',
+  'settings.terms.idea.contact': 'Comunicazioni',
 }
 
 export const en: Record<keyof typeof it, string> = {
@@ -383,4 +393,14 @@ export const en: Record<keyof typeof it, string> = {
   'settings.about.idea.work': 'How I work',
   'settings.about.idea.tools': 'My tools',
   'settings.about.idea.rules': 'What I draw and what I don’t',
+  'settings.terms.title': 'Terms of service',
+  'settings.terms.description': 'Your rules for commissions. If you write them, clients must accept them on the site before sending a request.',
+  'settings.terms.idea.general': 'General rules',
+  'settings.terms.idea.draw': 'What I draw and what I don’t',
+  'settings.terms.idea.revisions': 'Revisions',
+  'settings.terms.idea.payments': 'Payments',
+  'settings.terms.idea.times': 'Times and rush orders',
+  'settings.terms.idea.use': 'Use of the artwork',
+  'settings.terms.idea.refunds': 'Refunds',
+  'settings.terms.idea.contact': 'Communication',
 }

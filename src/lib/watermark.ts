@@ -43,6 +43,32 @@ export async function signedCopy(file: Blob, side: number, mark: Watermark): Pro
   return jpegCopy(file, side, (ctx, width, height) => drawWatermark(ctx, width, height, mark))
 }
 
+/** Drawn large on a transparent background, signed only over the drawing, then made small. */
+export async function chatCopy(file: Blob, side: number, mark: Watermark): Promise<Blob> {
+  if (!mark.text.trim()) throw new Error('watermark')
+  await document.fonts?.load(`700 20px ${FONT}`, mark.text).catch(() => {})
+  const src = await loadBitmap(file)
+  const full = bitmapSize(src)
+  const big = fitWithin(full.width, full.height, side * 8)
+  const small = fitWithin(full.width, full.height, side)
+  const work = createCanvas(big.width, big.height)
+  const canvas = createCanvas(small.width, small.height)
+  try {
+    const ctx = work.getContext('2d')!
+    ctx.imageSmoothingQuality = 'high'
+    ctx.drawImage(src, 0, 0, big.width, big.height)
+    ctx.globalCompositeOperation = 'source-atop'
+    drawWatermark(ctx, big.width, big.height, mark)
+    const out = canvas.getContext('2d')!
+    out.imageSmoothingQuality = 'high'
+    out.drawImage(work, 0, 0, small.width, small.height)
+    return await canvasToBlob(canvas)
+  } finally {
+    work.width = work.height = canvas.width = canvas.height = 0
+    if ('close' in src) src.close()
+  }
+}
+
 /** Only for the profile photo and the banner: everything else goes out signed. */
 export const plainCopy = (file: Blob, side: number) => jpegCopy(file, side)
 

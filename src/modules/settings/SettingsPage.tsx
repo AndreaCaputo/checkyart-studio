@@ -31,7 +31,7 @@ import { AppearanceSection } from './AppearanceSection'
 import { carryDrafts, useCodesDraft, useFormatsDraft, usePricingDraft, useProfileDraft, type Draft } from './drafts'
 import { LanguageSection } from './LanguageSection'
 import { PaletteLibrary } from './PaletteLibrary'
-import { AboutSection } from './AboutSettings'
+import { AboutSection, TermsSection } from './AboutSettings'
 import { ProfileCard } from './ProfileCard'
 import { validatePricing } from './profileLogic'
 import { ArtistProfileSection, PricingRulesSection } from './ProfileSettings'
@@ -368,6 +368,7 @@ function SettingsBody({ onRestored }: { onRestored: () => void }) {
             <>
               <ArtistProfileSection value={profile.value} onChange={profile.set} />
               <AboutSection value={profile.value} onChange={profile.set} />
+              <TermsSection value={profile.value} onChange={profile.set} />
             </>
           )}
           {tab === 'look' && (

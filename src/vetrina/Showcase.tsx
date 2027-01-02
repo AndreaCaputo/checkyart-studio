@@ -8,7 +8,7 @@ import { Check, Search, Settings } from 'lucide-react'
 import { publicStatus, type ShowcaseData } from '@/lib/showcase'
 import { THEMES, type ThemeId } from '@/lib/themes'
 import { ThemeSwatch } from '@/ui/ThemeSwatch'
-import { About } from './About'
+import { About, TermsPage } from './About'
 import { Composer } from './Composer'
 import { EYEBROW, Segments, StatusPill, WIDE, WIDTH, type SiteImage, type SiteRoute } from './parts'
 import { Banner, ProfileCard, Wordmark } from './Profile'
@@ -40,7 +40,8 @@ export function Showcase({ data, Img, lang, onLang, theme, onTheme, route, go }:
   // Nothing can be asked to a closed service: its page says so.
   const composing = !!service && route.page === 'services' && !!route.compose && publicStatus(service, artist.status) !== 'closed'
   const searching = route.page === 'search'
-  const home = !service && !searching
+  const terms = route.page === 'terms' ? artist.terms : undefined
+  const home = !service && !searching && !terms
   const tabs = ['portfolio', 'services', ...(artist.about ? (['about'] as const) : [])] as const
   // An address without its page (nothing written yet) shows the portfolio.
   const tab = tabs.find((x) => x === route.page) ?? 'portfolio'
@@ -61,7 +62,7 @@ export function Showcase({ data, Img, lang, onLang, theme, onTheme, route, go }:
   }
 
   const nav = useRef<HTMLElement>(null)
-  const where = searching ? 'search' : service ? `${service.id}|${composing}` : 'home'
+  const where = searching ? 'search' : terms ? 'terms' : service ? `${service.id}|${composing}` : 'home'
   const last = useRef(where)
   const toTop = useRef(false)
   const focusSearch = useRef(false)
@@ -158,9 +159,15 @@ export function Showcase({ data, Img, lang, onLang, theme, onTheme, route, go }:
           )}
         </main>
       )}
+      {terms && (
+        <main className={`${WIDTH} flex-1 py-6 sm:py-8`}>
+          <TermsPage terms={terms} t={t} onBack={() => go({ page: 'services' })} />
+        </main>
+      )}
       {settings && <SettingsDialog theme={theme} onTheme={onTheme} lang={lang} onLang={onLang} t={t} onClose={() => setSettings(false)} />}
       <footer className="border-t border-line bg-surface">
-        <div className={`${service ? WIDTH : WIDE} grid gap-1 py-6 text-xs text-ink-soft`}>
+        <div className={`${service || terms ? WIDTH : WIDE} grid justify-items-start gap-1 py-6 text-xs text-ink-soft`}>
+          {artist.terms && !terms && <button type="button" onClick={() => go({ page: 'terms' })} className="min-h-11 text-sm font-semibold text-deep-purple underline underline-offset-2">{t('site.terms')}</button>}
           <p>{t('site.rights', { year: data.updatedAt.slice(0, 4), name: artist.name })}</p>
           <p>{t('site.updated', { date: text.day(data.updatedAt.slice(0, 10)) })}</p>
         </div>

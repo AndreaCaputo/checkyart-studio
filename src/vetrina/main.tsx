@@ -34,10 +34,10 @@ function firstTheme(): ThemeId {
   return DEFAULT_THEME
 }
 
-/** "#/services/ID", "#/services/ID/compose", "#/about", "#/search" */
+/** "#/services/ID", "#/services/ID/compose", "#/about", "#/search", "#/terms" */
 function readRoute(): SiteRoute {
   const [page, id, sub] = location.hash.replace(/^#\/?/, '').split('/')
-  return page === 'services' ? { page, id: id || undefined, compose: sub === 'compose' } : { page: page === 'about' || page === 'search' ? page : 'portfolio' }
+  return page === 'services' ? { page, id: id || undefined, compose: sub === 'compose' } : { page: page === 'about' || page === 'search' || page === 'terms' ? page : 'portfolio' }
 }
 const hashOf = (r: SiteRoute) => {
   if (r.page === 'portfolio') return '#/'

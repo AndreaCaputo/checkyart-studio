@@ -11,15 +11,16 @@ import {
 import { licenseExtra } from '@/lib/serviceOptions'
 import { contactEmails, publicStatus, type ShowcaseData, type ShowcaseService } from '@/lib/showcase'
 import { Button } from '@/ui/Button'
+import { TermsLink } from './About'
 import { readDraft, saveDraft } from './draft'
-import { Block, BottomBar, Links, PILL, STRONG, type SiteImage } from './parts'
+import { afterSteps, Block, BottomBar, Links, PILL, Steps, STRONG, type SiteImage } from './parts'
 import type { SiteText } from './text'
 
 const SWATCH =
   'size-8 cursor-pointer appearance-none rounded-full border-0 bg-transparent p-0 [&::-moz-color-swatch]:rounded-full [&::-moz-color-swatch]:border-line [&::-webkit-color-swatch-wrapper]:p-0 [&::-webkit-color-swatch]:rounded-full [&::-webkit-color-swatch]:border-line'
 const FIELD = 'w-full rounded-xl border border-line bg-surface px-3.5 py-2.5 text-base text-ink placeholder:text-ink-soft focus:border-deep-purple'
 
-export function Composer({ service: s, data: { artist }, Img, text, onBack }: { service: ShowcaseService; data: ShowcaseData; Img: SiteImage; text: SiteText; onBack: () => void }) {
+export function Composer({ service: s, data: { artist, updatedAt }, Img, text, onBack }: { service: ShowcaseService; data: ShowcaseData; Img: SiteImage; text: SiteText; onBack: () => void }) {
   const { t, euro } = text
   const [draft, change] = useState(() => readDraft(s))
   /** The draft before choices were thrown away, until the next edit. */
@@ -37,6 +38,8 @@ export function Composer({ service: s, data: { artist }, Img, text, onBack }: { 
     drop({ ...draft, picks: draft.picks.filter((p) => !gone(p)) }, out.length > 1 || out.some((p) => p.addons.length > 0 || p.customs.length > 0))
   }
   const summary = useRef<HTMLElement>(null)
+  /** Not kept in the draft: the terms may change before the next visit. */
+  const [accepted, setAccepted] = useState(false)
   useEffect(() => saveDraft(s.id, draft), [s.id, draft])
 
   const editPick = (key: string, fn: (p: Pick) => Partial<Pick>) => setDraft((d) => ({ ...d, picks: d.picks.map((p) => (p.key === key ? { ...p, ...fn(p) } : p)) }))
@@ -194,6 +197,10 @@ export function Composer({ service: s, data: { artist }, Img, text, onBack }: { 
               <textarea className={`${FIELD} min-h-28 font-normal`} value={draft.notes} maxLength={2000} placeholder={t('site.compose.notes.hint')} onChange={(e) => setDraft((d) => ({ ...d, notes: e.target.value }))} />
             </label>
           </Block>
+          <section className="rounded-[var(--radius-card)] bg-lavender p-5 sm:p-6">
+            <h2 className="text-xl font-semibold">{t('site.after')}</h2>
+            <Steps className="mt-4 sm:grid-cols-2" items={afterSteps(t, artist.name, waitlist)} />
+          </section>
         </div>
 
         <section ref={summary} className="card grid min-w-0 scroll-mt-32 grid-cols-1 gap-4 p-5 sm:p-6 lg:sticky lg:top-22 lg:max-h-[calc(100dvh-7rem)] lg:overflow-y-auto" aria-label={t('site.compose.summary')}>
@@ -216,7 +223,7 @@ export function Composer({ service: s, data: { artist }, Img, text, onBack }: { 
                 </p>
                 {price && <p className="text-xs text-ink-soft">{t('site.compose.estimate.note', { name: artist.name })}</p>}
               </div>
-              <Send service={s} draft={draft} artist={artist} waitlist={waitlist} total={total} t={t} />
+              <Send service={s} draft={draft} artist={artist} waitlist={waitlist} total={total} termsDate={text.day(updatedAt.slice(0, 10))} accepted={accepted} onAccept={setAccepted} t={t} />
               <Button variant="ghost" size="sm" className="min-h-11" icon={<RotateCcw className="size-4" />} onClick={() => drop(emptyDraft(s), true)}>{t('site.compose.reset')}</Button>
             </>
           )}
@@ -309,18 +316,28 @@ function CustomRow({ name, note, max, value, t, onChange }: { name: string; note
   )
 }
 
-function Send({ service, draft, artist, waitlist, total, t }: { service: ShowcaseService; draft: RequestDraft; artist: ShowcaseData['artist']; waitlist: boolean; total: string; t: SiteText['t'] }) {
+function Send({ service, draft, artist, waitlist, total, termsDate, accepted, onAccept, t }: { service: ShowcaseService; draft: RequestDraft; artist: ShowcaseData['artist']; waitlist: boolean; total: string; termsDate: string; accepted: boolean; onAccept: (v: boolean) => void; t: SiteText['t'] }) {
+  const box = useRef<HTMLInputElement>(null)
+  const [missing, setMissing] = useState(false)
   const [copied, setCopied] = useState<{ ok: boolean; body: string }>()
   const { name } = artist
   const body = requestText(service, draft, {
     hello: t(waitlist ? 'site.mail.helloWaitlist' : 'site.mail.hello', { name }),
     service: t('site.mail.service'), designs: t(service.designs.length ? 'site.mail.designs' : 'site.mail.pieces'), addons: t('site.mail.addons'), packages: t('site.mail.packages'),
     license: t('site.mail.license'), licenseName: t(`site.license.${draft.license}`), estimate: t('site.mail.estimate'), notes: t('site.mail.notes'), from: t('site.mail.from'), item: t('site.compose.item'),
+    terms: artist.terms && accepted ? t('site.mail.terms', { date: termsDate }) : undefined,
   }, total)
   const [email] = contactEmails(artist)
   const subject = t('site.mail.subject', { service: service.name })
   const full = email ? mailto(email, subject, body) : ''
   const long = full.length > MAX_MAILTO
+  /** Without the tick nothing is sent or copied: the page says what is missing. */
+  const allowed = () => {
+    if (!artist.terms || accepted) return true
+    setMissing(true)
+    box.current?.focus()
+    return false
+  }
   const copy = async () => setCopied({ ok: await copyText(body), body })
   // Whatever was copied before the last change no longer counts.
   const state = copied?.body === body ? copied : undefined
@@ -329,15 +346,28 @@ function Send({ service, draft, artist, waitlist, total, t }: { service: Showcas
   else if (state) status = t('site.compose.copyFailed')
   return (
     <div className="grid gap-2">
+      {artist.terms && (
+        <div className={`rounded-xl border-2 px-3.5 py-1.5 ${missing && !accepted ? 'border-rose-ink' : 'border-line'}`}>
+          <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm font-semibold">
+            <input ref={box} type="checkbox" checked={accepted} aria-invalid={missing && !accepted} aria-describedby="terms-missing" onChange={(e) => onAccept(e.target.checked)} className="size-4.5 shrink-0 accent-deep-purple" />
+            {t('site.terms.accept')}
+          </label>
+          <TermsLink terms={artist.terms} t={t} />
+          <p id="terms-missing" role="alert" className="pb-1 text-xs font-semibold text-rose-ink empty:hidden">{missing && !accepted ? t('site.terms.missing') : ''}</p>
+        </div>
+      )}
       {email && (
         <>
-          <a href={long ? mailto(email, subject, t('site.mail.paste')) : full} onClick={long ? () => void copy() : undefined} className={`${PILL} min-h-12 justify-center ${STRONG}`}>
+          <a href={long ? mailto(email, subject, t('site.mail.paste')) : full} onClick={(e) => {
+              if (!allowed()) e.preventDefault()
+              else if (long) void copy()
+            }} className={`${PILL} min-h-12 justify-center ${STRONG}`}>
             <Mail className="size-4 shrink-0" aria-hidden /> {t('site.compose.send')}
           </a>
           <p className="text-xs text-ink-soft">{t(long ? 'site.compose.send.long' : 'site.compose.send.hint')}</p>
         </>
       )}
-      <Button size="lg" variant={email ? 'secondary' : 'primary'} icon={state?.ok ? <Check className="size-4" /> : <Copy className="size-4" />} onClick={() => void copy()}>{state?.ok ? t('site.compose.copied') : t('site.compose.copy')}</Button>
+      <Button size="lg" variant={email ? 'secondary' : 'primary'} icon={state?.ok ? <Check className="size-4" /> : <Copy className="size-4" />} onClick={() => allowed() && void copy()}>{state?.ok ? t('site.compose.copied') : t('site.compose.copy')}</Button>
       <p className="sr-only" role="status">{status}</p>
       {state && !state.ok && (
         <>

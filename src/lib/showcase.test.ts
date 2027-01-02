@@ -49,7 +49,8 @@ describe('public data', () => {
   })
   it('lists every image once, and gives it a new path only when the signature changes', () => {
     const a = buildShowcase(source())
-    expect([...a.images.values()].map((i) => i.fileId).sort()).toEqual(['big-w1', 'cover', 'f-a', 'f-b', 'small-w1'])
+    expect([...a.images.values()].filter((i) => i.size !== 'chat').map((i) => i.fileId).sort()).toEqual(['big-w1', 'cover', 'f-a', 'f-b', 'small-w1'])
+    expect([...a.images.values()].filter((i) => i.size === 'chat').map((i) => i.fileId).sort()).toEqual(['f-a', 'f-b'])
     expect([...buildShowcase(source({ profile: { ...source().profile, bio: 'new' } })).images.keys()]).toEqual([...a.images.keys()])
     const b = buildShowcase(source({ watermark: { text: '© Other', strength: 'medium' } }))
     expect([...b.images.keys()].some((p) => a.images.has(p))).toBe(false)
@@ -78,6 +79,20 @@ describe('public data', () => {
     const { data, images } = build([{ title: 'Me', text: '' }, { title: '', text: ' hi ' }])
     expect(data.artist.about!.sections).toEqual([{ title: '', text: 'hi' }])
     expect(images.get(data.artist.about!.image!)).toEqual({ fileId: 'desk', size: 'l' })
+  })
+  it('publishes the terms only when written', () => {
+    const { profile } = source()
+    const terms = (text: string) => buildShowcase(source({ profile: { ...profile, terms: [{ title: ' T ', text }] } })).data.artist.terms
+    expect(terms(' ')).toBeUndefined()
+    expect(terms(' rule ')).toEqual([{ title: 'T', text: 'rule' }])
+  })
+  it('adds the small chat copy only to emotes', () => {
+    const build = (assetType: 'emote' | 'illustration') => buildShowcase(source({ services: [{ ...source().services[0], assetType }] }))
+    const { data, images } = build('emote')
+    expect(images.get(data.services[0].designs[0].chat!)?.size).toBe('chat')
+    const other = build('illustration')
+    expect(other.data.services[0].designs[0].chat).toBeUndefined()
+    expect([...other.images.values()].some((i) => i.size === 'chat')).toBe(false)
   })
   it('finds where to write: the profile email, or the one in the bio', () => {
     expect(contactEmails({ email: 'a@b.it', bio: 'old c@d.it' })).toEqual(['a@b.it'])

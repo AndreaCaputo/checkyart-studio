@@ -5,7 +5,7 @@ import type { StudioStatus } from '@/db/types'
 import type { ShowcaseData, ShowcaseService } from '@/lib/showcase'
 import type { SiteText } from './text'
 
-export type SiteRoute = { page: 'portfolio' | 'about' | 'search' } | { page: 'services'; id?: string; /** The request page of that service. */ compose?: boolean }
+export type SiteRoute = { page: 'portfolio' | 'about' | 'search' | 'terms' } | { page: 'services'; id?: string; /** The request page of that service. */ compose?: boolean }
 /** Draws a published image: a plain file on the site, a fresh signed copy in the preview. */
 export type SiteImage = ComponentType<{ path: string; alt: string; className?: string; style?: CSSProperties }>
 
@@ -84,3 +84,22 @@ export const BottomBar = ({ label, value, small, children }: { label: string; va
     </div>
   </div>
 )
+
+/** Numbered steps, side by side where there is room. */
+export const Steps = ({ items, from = 1, className }: { items: { title: string; body: string }[]; from?: number; className: string }) => (
+  <ol start={from} className={`grid gap-4 ${className}`}>
+    {items.map((x, i) => (
+      <li key={x.title} className="flex items-start gap-3">
+        <span className="grid size-9 shrink-0 place-items-center rounded-full bg-surface font-display text-lg font-semibold text-deep-purple" aria-hidden>{i + from}</span>
+        <span className="min-w-0">
+          <span className="block text-sm font-semibold">{x.title}</span>
+          <span className="block text-sm">{x.body}</span>
+        </span>
+      </li>
+    ))}
+  </ol>
+)
+
+/** What the client can expect once the request is sent. Payment rules are in the artist's terms. */
+export const afterSteps = (t: SiteText['t'], name: string, waitlist: boolean) =>
+  (['confirm', 'pay', 'sketch', 'final'] as const).map((x) => ({ title: t(`site.after.${x}`), body: t(x === 'confirm' && waitlist ? 'site.after.confirm.waitlist' : `site.after.${x}.body`, { name }) }))

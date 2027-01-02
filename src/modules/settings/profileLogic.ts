@@ -1,6 +1,6 @@
 /** Pure validation for Settings → Artist Profile / Pricing Rules. */
 import { ASSET_PREFIX_RE } from '@/db/codes'
-import type { ArtistProfile, CodePrefixes, PricingRules, Service } from '@/db/types'
+import type { AboutSection, ArtistProfile, CodePrefixes, PricingRules, Service } from '@/db/types'
 import { t } from '@/i18n'
 import { emailsIn } from '@/lib/showcase'
 
@@ -24,8 +24,8 @@ export function cleanLinks(links: ArtistProfile['links']): ArtistProfile['links'
 }
 
 /** Undefined, never an empty list: nothing written = nothing stored. */
-export function cleanAbout(about: ArtistProfile['about']): ArtistProfile['about'] {
-  const kept = (about ?? []).map((x) => ({ title: x.title.trim(), text: x.text.trim() })).filter((x) => x.title || x.text)
+export function cleanSections(sections: AboutSection[] | undefined): AboutSection[] | undefined {
+  const kept = (sections ?? []).map((x) => ({ title: x.title.trim(), text: x.text.trim() })).filter((x) => x.title || x.text)
   return kept.length ? kept : undefined
 }
 

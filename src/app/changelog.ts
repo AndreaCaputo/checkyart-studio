@@ -26,6 +26,24 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '3.12.0',
+    date: '2027-01-02',
+    it: {
+      headline: 'Termini di servizio ed emote in chat sulla vetrina',
+      sections: [
+        { title: 'Studio', items: ['In Impostazioni → Profilo puoi scrivere i termini di servizio, divisi in sezioni.'] },
+        { title: 'Sito clienti', items: ['Pagina con i termini di servizio: se li hai scritti, il cliente deve accettarli prima di inviare la richiesta.', '“Cosa succede dopo”: conferma, pagamento, bozza e consegna spiegati in breve.', 'Nei servizi di emote, anteprima in una chat chiara o scura. Le emote con sfondo trasparente rendono meglio.'] },
+      ],
+    },
+    en: {
+      headline: 'Terms of service and emotes in chat on the showcase',
+      sections: [
+        { title: 'Studio', items: ['In Settings → Profile you can write your terms of service, split into sections.'] },
+        { title: 'Client site', items: ['Terms of service page: if you have written them, clients must accept them before sending a request.', '“What happens next”: confirmation, payment, sketch and delivery in short.', 'In emote services, a preview in a light or dark chat. Emotes with a transparent background look best.'] },
+      ],
+    },
+  },
+  {
     version: '3.11.0',
     date: '2027-01-02',
     it: {

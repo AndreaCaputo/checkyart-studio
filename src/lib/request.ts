@@ -155,6 +155,8 @@ export interface RequestWords {
   from: string
   /** Used for a line with no design. */
   item: string
+  /** Only when the terms were accepted. */
+  terms?: string
 }
 export function requestText(s: ShowcaseService, d: RequestDraft, w: RequestWords, total: string): string {
   const customs = (p: Pick) =>
@@ -182,6 +184,7 @@ export function requestText(s: ShowcaseService, d: RequestDraft, w: RequestWords
     ].filter(Boolean).join('\n'),
     d.notes.trim() && `${w.notes}:\n${d.notes.trim()}`,
     d.name.trim() && `${w.from}: ${d.name.trim()}`,
+    w.terms,
   ].filter(Boolean).join('\n\n')
 }
 

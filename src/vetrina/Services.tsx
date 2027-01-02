@@ -7,7 +7,9 @@ import { contactEmails, lowestPrice, publicStatus, type ShowcaseData, type Showc
 import { Button } from '@/ui/Button'
 import { EmptyState } from '@/ui/plain'
 import { pickDesign } from './draft'
-import { Block, BottomBar, EYEBROW, Links, PILL, slotsText, SOFT, StatusPill, STRONG, type SiteImage, type SiteRoute } from './parts'
+import { TermsLink } from './About'
+import { ChatPreview } from './ChatPreview'
+import { afterSteps, Block, BottomBar, EYEBROW, Links, PILL, slotsText, SOFT, StatusPill, Steps, STRONG, type SiteImage, type SiteRoute } from './parts'
 import type { SiteText } from './text'
 
 const STEPS = ['choose', 'price', 'send'] as const
@@ -48,17 +50,10 @@ export function Services({ data, Img, text, go }: { data: ShowcaseData; Img: Sit
       {bookable && (
         <section className="rounded-[var(--radius-card)] bg-lavender p-5 sm:p-6">
           <h2 className="text-xl font-semibold">{t('site.how')}</h2>
-          <ol className="mt-4 grid gap-4 sm:grid-cols-3">
-            {STEPS.map((step, i) => (
-              <li key={step} className="flex items-start gap-3">
-                <span className="grid size-9 shrink-0 place-items-center rounded-full bg-surface font-display text-lg font-semibold text-deep-purple" aria-hidden>{i + 1}</span>
-                <span className="min-w-0">
-                  <span className="block text-sm font-semibold">{t(`site.how.${step}`)}</span>
-                  <span className="block text-sm">{step === 'send' && !contactEmails(data.artist).length ? t('site.how.send.copy', { name: data.artist.name }) : t(`site.how.${step}.body`)}</span>
-                </span>
-              </li>
-            ))}
-          </ol>
+          <Steps className="mt-4 sm:grid-cols-3" items={STEPS.map((x) => ({ title: t(`site.how.${x}`), body: x === 'send' && !contactEmails(data.artist).length ? t('site.how.send.copy', { name: data.artist.name }) : t(`site.how.${x}.body`) }))} />
+          <h3 className="mt-6 text-lg font-semibold">{t('site.after')}</h3>
+          <Steps className="mt-4 sm:grid-cols-2 2xl:grid-cols-4" from={STEPS.length + 1} items={afterSteps(t, data.artist.name, data.artist.status === 'waitlist')} />
+          {data.artist.terms && <div className="mt-3"><TermsLink terms={data.artist.terms} t={t} /></div>}
         </section>
       )}
     </div>
@@ -235,6 +230,7 @@ export function ServiceView({ service: s, data, Img, text, onBack, onCompose }: 
               </ul>
             </Block>
           )}
+          <ChatPreview designs={s.designs} Img={Img} t={t} />
           {every.groups.length + every.customs.length > 0 && (
             <Block title={t(designs.length ? 'site.everyDesign' : 'site.customize')}>
               <Options groups={every.groups} customs={every.customs} titled text={text} />

@@ -612,6 +612,8 @@ export interface ArtistProfile {
   email?: string
   /** The "About me" page of the public site: as many titled texts as wanted, and one picture. */
   about?: AboutSection[]
+  /** Terms of service of the public site, accepted by clients before they ask for a commission. */
+  terms?: AboutSection[]
   aboutFileId?: UUID
   /** Show the artist's local time (and so the time zone) to clients. */
   showLocalTime?: boolean

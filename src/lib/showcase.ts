@@ -23,7 +23,10 @@ export type CopySize = keyof typeof COPY_SIDE
 /** Profile photo and banner: resized too, but without the signature across them. */
 export const PLAIN_SIDE = { avatar: 512, banner: 1920 } as const
 export type PlainSize = keyof typeof PLAIN_SIDE
-export const isPlain = (size: CopySize | PlainSize): size is PlainSize => size in PLAIN_SIDE
+/** Drawing on a transparent background for the chat preview. Small on purpose: emotes are sold at 112 px. */
+export const CHAT_SIDE = 56
+type ImageSize = CopySize | PlainSize | 'chat'
+export const isPlain = (size: ImageSize): size is PlainSize => size in PLAIN_SIDE
 
 export interface ShowcaseWork {
   id: UUID
@@ -40,6 +43,8 @@ export interface ShowcaseDesign {
   /** Only when it differs from the price of the service. */
   price?: number
   image: string
+  /** Only for emotes: see CHAT_SIDE. */
+  chat?: string
 }
 export interface ShowcaseService {
   id: UUID
@@ -65,7 +70,7 @@ export interface ShowcaseService {
 export interface ShowcaseData {
   version: 1
   updatedAt: string
-  artist: PublicPortfolio['artist'] & { avatar?: string; banner?: { image: string; y: number }; about?: { sections: AboutSection[]; image?: string } }
+  artist: PublicPortfolio['artist'] & { avatar?: string; banner?: { image: string; y: number }; about?: { sections: AboutSection[]; image?: string }; terms?: AboutSection[] }
   works: ShowcaseWork[]
   services: ShowcaseService[]
 }
@@ -85,7 +90,7 @@ export interface ShowcaseSource {
 }
 export interface ShowcaseImage {
   fileId: UUID
-  size: CopySize | PlainSize
+  size: ImageSize
 }
 
 /** Raise when the drawing of the watermark changes: every copy is then published again. */
@@ -115,7 +120,14 @@ export function buildShowcase(src: ShowcaseSource, now: Date = new Date()): { da
     return path
   }
   const { avatarFileId, bannerFileId, bannerY = 50, aboutFileId } = src.profile
-  const about = (src.profile.about ?? []).map((x) => ({ title: x.title.trim(), text: x.text.trim() })).filter((x) => x.text)
+  const chat = (fileId: UUID) => {
+    const path = `data/img/${fileId}-${look}-chat.png`
+    images.set(path, { fileId, size: 'chat' })
+    return path
+  }
+  const written = (sections: AboutSection[] = []) => sections.map((x) => ({ title: x.title.trim(), text: x.text.trim() })).filter((x) => x.text)
+  const about = written(src.profile.about)
+  const terms = written(src.profile.terms)
   const folio = publicPortfolio(src.works, src.profile)
   const itemById = new Map(src.items.map((i) => [i.id, i]))
   const categories = new Map(src.categories.map((c) => [c.id, c]))
@@ -127,7 +139,7 @@ export function buildShowcase(src: ShowcaseSource, now: Date = new Date()): { da
     .map((s): ShowcaseService => {
       const designs = s.catalogItemIds
         .map((id) => itemById.get(id))
-        .flatMap((i) => (i?.imageFileId && i.status === 'active' ? [{ id: i.id, name: i.name, price: i.price !== undefined && i.price !== s.price ? i.price : undefined, image: copy(i.imageFileId, 's') }] : []))
+        .flatMap((i) => (i?.imageFileId && i.status === 'active' ? [{ id: i.id, name: i.name, price: i.price !== undefined && i.price !== s.price ? i.price : undefined, image: copy(i.imageFileId, 's'), ...(s.assetType === 'emote' && { chat: chat(i.imageFileId) }) }] : []))
       const shown = new Set(designs.map((d) => d.id))
       // An option tied only to designs that are not published must not look valid for all of them.
       const linked = <T extends { assetIds: UUID[] }>(x: T) => !x.assetIds.length || x.assetIds.some((id) => shown.has(id))
@@ -174,6 +186,7 @@ export function buildShowcase(src: ShowcaseSource, now: Date = new Date()): { da
         ...(bannerFileId && { banner: { image: plain(bannerFileId, 'banner'), y: bannerY } }),
         // Without a text there is no page. Its picture is signed like the works.
         ...(about.length > 0 && { about: { sections: about, ...(aboutFileId && { image: copy(aboutFileId, 'l') }) } }),
+        ...(terms.length > 0 && { terms }),
       },
       works: folio.works.map((w) => ({
         id: w.id, title: w.title, description: w.description, tags: w.tags, date: w.date, image: copy(w.fileId, 'l'), thumb: copy(w.thumbFileId, 's'),
