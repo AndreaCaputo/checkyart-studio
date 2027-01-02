@@ -1,4 +1,4 @@
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Plus, RotateCcw, Trash2, UserRound } from 'lucide-react'
 import { browserTimeZone } from '@/db/settings'
 import { DEFAULT_PRICING_RULES, type ArtistProfile, type PricingRules } from '@/db/types'
@@ -6,8 +6,11 @@ import { formatEUR, priceOrder } from '@/lib/pricing'
 import { formatClock, listTimeZones, tzOffsetLabel } from '@/lib/time'
 import { Button } from '@/ui/Button'
 import { Combobox } from '@/ui/Combobox'
-import { Field, Input, Textarea } from '@/ui/Field'
+import { Checkbox, Field, Input, Textarea } from '@/ui/Field'
 import { useT } from '@/i18n'
+import { DragHandle } from '@/modules/catalog/parts'
+import { useSortable } from '@/modules/catalog/useSortable'
+import { ProfileImages } from './ProfileImages'
 import { Section } from './Section'
 import { validatePricing, validateProfile } from './profileLogic'
 
@@ -29,8 +32,6 @@ export function ArtistProfileSection({ value: p, onChange: setP }: { value: Arti
       : zones
 
   const errors = validateProfile(p)
-  const setLink = (i: number, patch: Partial<ArtistProfile['links'][number]>) =>
-    setP({ ...p, links: p.links.map((l, j) => (j === i ? { ...l, ...patch } : l)) })
 
   return (
     <Section
@@ -39,6 +40,7 @@ export function ArtistProfileSection({ value: p, onChange: setP }: { value: Arti
       description={t('settings.profile.description')}
     >
       <div className="grid gap-4">
+        <ProfileImages name={p.name} />
         <Field label={t('settings.profile.name')} error={errors.name}>
           <Input value={p.name} onChange={(e) => setP({ ...p, name: e.target.value })} placeholder="Checkyart" />
         </Field>
@@ -60,45 +62,77 @@ export function ArtistProfileSection({ value: p, onChange: setP }: { value: Arti
           <Textarea value={p.bio} onChange={(e) => setP({ ...p, bio: e.target.value })} maxLength={1000} />
         </Field>
 
-        <div className="grid gap-2">
-          <span className="text-sm font-semibold">{t('settings.profile.links')}</span>
-          {p.links.length === 0 && <p className="text-xs text-ink-soft">{t('settings.profile.noLinks')}</p>}
-          {p.links.map((l, i) => (
-            <div key={i} className="grid grid-cols-[minmax(0,2fr)_minmax(0,3fr)_auto] gap-2 items-start">
-              <Input aria-label={t('settings.profile.labelAria')} value={l.label} placeholder="Twitch" onChange={(e) => setLink(i, { label: e.target.value })} />
-              <div>
-                <Input
-                  aria-label="URL"
-                  type="url"
-                  inputMode="url"
-                  value={l.url}
-                  placeholder="https://…"
-                  onChange={(e) => setLink(i, { url: e.target.value })}
-                  className={errors.links?.[i] ? 'border-rose-ink' : ''}
-                />
-                {errors.links?.[i] && <p className="text-xs text-rose-ink mt-1">{errors.links[i]}</p>}
+        <Field label={t('settings.profile.email')} hint={t('settings.profile.emailHint')} error={errors.email}>
+          <Input type="email" autoComplete="off" value={p.email ?? ''} placeholder="name@example.com" onChange={(e) => setP({ ...p, email: e.target.value || undefined })} />
+        </Field>
+        <Checkbox
+          label={t('settings.profile.showTime')}
+          description={t('settings.profile.showTimeHint')}
+          checked={!!p.showLocalTime}
+          onChange={(on) => setP({ ...p, showLocalTime: on || undefined })}
+        />
+        <LinksEditor links={p.links} errors={errors.links} onChange={(links) => setP({ ...p, links })} />
+      </div>
+    </Section>
+  )
+}
+
+type Links = ArtistProfile['links']
+let nextKey = 0
+const newKey = () => `link-${nextKey++}`
+
+/** Links have no id of their own: a key for each row keeps focus and dragging on the right one. */
+function LinksEditor({ links, errors, onChange }: { links: Links; errors?: Record<number, string>; onChange: (links: Links) => void }) {
+  const { t } = useT()
+  const [stored, setKeys] = useState<string[]>([])
+  const fresh = useMemo(() => links.map(newKey), [links.length]) // eslint-disable-line react-hooks/exhaustive-deps
+  const keys = stored.length === links.length ? stored : fresh
+  const change = (nextLinks: Links, nextKeys: string[]) => {
+    setKeys(nextKeys)
+    onChange(nextLinks)
+  }
+  const edit = (i: number, patch: Partial<Links[number]>) => change(links.map((l, j) => (j === i ? { ...l, ...patch } : l)), keys)
+  const sortable = useSortable(keys, (next) => change(next.map((k) => links[keys.indexOf(k)]), next))
+  return (
+    <div className="grid gap-2">
+      <span className="text-sm font-semibold">{t('settings.profile.links')}</span>
+      <p className="text-xs text-ink-soft">{t(links.length ? 'settings.profile.linksHint' : 'settings.profile.noLinks')}</p>
+      <ul ref={sortable.containerRef} className="grid gap-2 empty:hidden">
+        {links.map((l, i) => {
+          const key = keys[i]
+          return (
+            <li key={key} ref={sortable.rowRef(key)} style={sortable.rowStyle(key)} className="flex items-center gap-1 rounded-2xl border border-line bg-surface p-2">
+              <DragHandle label={t('catalog.services.reorder', { name: l.label || l.url })} active={sortable.draggingId === key} {...sortable.handleProps(key)} />
+              <div className="grid min-w-0 flex-1 gap-2 sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)]">
+                <Input aria-label={t('settings.profile.labelAria')} value={l.label} placeholder="Twitch" onChange={(e) => edit(i, { label: e.target.value })} />
+                <div>
+                  <Input
+                    aria-label="URL"
+                    type="url"
+                    inputMode="url"
+                    value={l.url}
+                    placeholder="https://…"
+                    onChange={(e) => edit(i, { url: e.target.value })}
+                    className={errors?.[i] ? 'border-rose-ink' : ''}
+                  />
+                  {errors?.[i] && <p className="mt-1 text-xs text-rose-ink">{errors[i]}</p>}
+                </div>
               </div>
               <Button
                 variant="ghost"
-                className="size-11 px-0"
+                className="size-11 shrink-0 px-0"
                 aria-label={t('settings.profile.removeLink')}
                 icon={<Trash2 className="size-4" />}
-                onClick={() => setP({ ...p, links: p.links.filter((_, j) => j !== i) })}
+                onClick={() => change(links.filter((_, j) => j !== i), keys.filter((_, j) => j !== i))}
               />
-            </div>
-          ))}
-          <Button
-            variant="secondary"
-            size="sm"
-            className="justify-self-start h-11"
-            icon={<Plus className="size-4" />}
-            onClick={() => setP({ ...p, links: [...p.links, { label: '', url: '' }] })}
-          >
-            {t('settings.profile.addLink')}
-          </Button>
-        </div>
-      </div>
-    </Section>
+            </li>
+          )
+        })}
+      </ul>
+      <Button variant="secondary" className="justify-self-start" icon={<Plus className="size-4" />} onClick={() => change([...links, { label: '', url: '' }], [...keys, newKey()])}>
+        {t('settings.profile.addLink')}
+      </Button>
+    </div>
   )
 }
 

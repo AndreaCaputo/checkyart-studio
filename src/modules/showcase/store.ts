@@ -6,8 +6,8 @@ import { getArtistProfile, getPricingRules } from '@/db/settings'
 import type { UUID } from '@/db/types'
 import { publishToGithub, type GithubTarget } from '@/lib/githubPublish'
 import { queueByService } from '@/lib/queue'
-import { buildShowcase, contentKey, COPY_SIDE, STRENGTHS, type ShowcaseData, type ShowcaseImage, type Watermark } from '@/lib/showcase'
-import { signedCopy } from '@/lib/watermark'
+import { buildShowcase, contentKey, COPY_SIDE, isPlain, PLAIN_SIDE, STRENGTHS, type ShowcaseData, type ShowcaseImage, type Watermark } from '@/lib/showcase'
+import { plainCopy, signedCopy } from '@/lib/watermark'
 
 const CHOICES = 'showcase'
 const PUBLISHED = 'showcasePublished'
@@ -63,7 +63,7 @@ export async function drawImage({ fileId, size }: ShowcaseImage, mark: Watermark
   const file = await db.files.get(fileId)
   if (!file) throw new ImageProblem(fileId)
   try {
-    return await signedCopy(file.blob, COPY_SIDE[size], mark)
+    return isPlain(size) ? await plainCopy(file.blob, PLAIN_SIDE[size]) : await signedCopy(file.blob, COPY_SIDE[size], mark)
   } catch {
     throw new ImageProblem(file.name)
   }

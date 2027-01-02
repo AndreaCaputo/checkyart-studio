@@ -33,6 +33,12 @@ export async function getArtistProfile(database: CheckyartDB = db): Promise<Arti
 export const setArtistProfile = (value: ArtistProfile, database: CheckyartDB = db) =>
   database.settings.put({ key: 'artistProfile', value })
 
+/** Changes only some fields, reading the rest inside the write. */
+export const patchArtistProfile = (patch: Partial<ArtistProfile>, database: CheckyartDB = db) =>
+  database.transaction('rw', database.settings, async () => {
+    await setArtistProfile({ ...(await getArtistProfile(database)), ...patch }, database)
+  })
+
 /** Surcharges applied to NEW orders (each order keeps its own snapshot). */
 export async function getPricingRules(database: CheckyartDB = db): Promise<PricingRules> {
   const r = await getSetting('pricingRules', DEFAULT_PRICING_RULES, database)
@@ -43,8 +49,7 @@ export const setPricingRules = (value: PricingRules, database: CheckyartDB = db)
 
 /** Read-then-merge so other profile fields are never lost. */
 export async function setStudioStatus(status: StudioStatus, database: CheckyartDB = db) {
-  const current = await getArtistProfile(database)
-  await setArtistProfile({ ...current, studioStatus: status }, database)
+  await patchArtistProfile({ studioStatus: status }, database)
 }
 
 /* ---------------- Backup reminder ---------------- */

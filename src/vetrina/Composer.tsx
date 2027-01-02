@@ -9,7 +9,7 @@ import {
   addonGroups, addPick, customsFor, emptyDraft, estimate, mailto, MAX_COLORS, MAX_MAILTO, MAX_PICKS, requestText, toggleOption, type Pick, type PickedCustom, type RequestDraft,
 } from '@/lib/request'
 import { licenseExtra } from '@/lib/serviceOptions'
-import { emailsIn, publicStatus, type ShowcaseData, type ShowcaseService } from '@/lib/showcase'
+import { contactEmails, publicStatus, type ShowcaseData, type ShowcaseService } from '@/lib/showcase'
 import { Button } from '@/ui/Button'
 import { readDraft, saveDraft } from './draft'
 import { Block, BottomBar, Links, PILL, STRONG, type SiteImage } from './parts'
@@ -317,7 +317,7 @@ function Send({ service, draft, artist, waitlist, total, t }: { service: Showcas
     service: t('site.mail.service'), designs: t(service.designs.length ? 'site.mail.designs' : 'site.mail.pieces'), addons: t('site.mail.addons'), packages: t('site.mail.packages'),
     license: t('site.mail.license'), licenseName: t(`site.license.${draft.license}`), estimate: t('site.mail.estimate'), notes: t('site.mail.notes'), from: t('site.mail.from'), item: t('site.compose.item'),
   }, total)
-  const [email] = emailsIn(artist.bio)
+  const [email] = contactEmails(artist)
   const subject = t('site.mail.subject', { service: service.name })
   const full = email ? mailto(email, subject, body) : ''
   const long = full.length > MAX_MAILTO

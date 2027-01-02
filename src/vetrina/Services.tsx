@@ -3,7 +3,7 @@ import { useId, useMemo, useRef, useState, type ComponentType, type ReactNode } 
 import { ArrowLeft, ArrowRight, Brush, CalendarClock, ChevronDown, Mail, Plus, RefreshCw, Sparkles, Users } from 'lucide-react'
 import { optionsByDesign, type AddonGroup, type CustomChange } from '@/lib/request'
 import { foldTimer } from '@/lib/serviceStatus'
-import { emailsIn, lowestPrice, publicStatus, type ShowcaseData, type ShowcaseDesign, type ShowcaseService } from '@/lib/showcase'
+import { contactEmails, lowestPrice, publicStatus, type ShowcaseData, type ShowcaseDesign, type ShowcaseService } from '@/lib/showcase'
 import { Button } from '@/ui/Button'
 import { EmptyState } from '@/ui/plain'
 import { pickDesign } from './draft'
@@ -14,35 +14,54 @@ const STEPS = ['choose', 'price', 'send'] as const
 
 export function Services({ data, Img, text: { t, euro }, go }: { data: ShowcaseData; Img: SiteImage; text: SiteText; go: (r: SiteRoute) => void }) {
   const groups = useMemo(() => [...new Set(data.services.map((s) => s.category))], [data.services])
+  const [only, setOnly] = useState<string>()
   if (!data.services.length) return <EmptyState icon={Brush} title={t('site.services.empty')} />
   const bookable = data.services.some((s) => publicStatus(s, data.artist.status) !== 'closed')
+  const shown = only !== undefined && groups.includes(only) ? [only] : groups
   return (
-    <div className="grid gap-10">
-      {groups.map((g) => {
+    <div className="grid grid-cols-1 gap-8">
+      <p className="text-sm text-ink-soft">{t(bookable ? 'site.services.lead' : 'site.services.leadClosed')}</p>
+      {groups.length > 1 && (
+        <div className="-mt-4 flex flex-wrap gap-2" role="group" aria-label={t('site.filter.category')}>
+          {[undefined, ...groups].map((g) => (
+            <button key={g ?? '*'} type="button" aria-pressed={only === g} onClick={() => setOnly(g)} className={`${PILL} ${only === g ? STRONG : SOFT}`}>
+              <span className="truncate">{g === undefined ? t('site.all') : g || t('site.other')}</span>
+            </button>
+          ))}
+        </div>
+      )}
+      {shown.map((g) => {
         const services = data.services.filter((s) => s.category === g)
         return (
-          <section key={g}>
-            {g && <h2 className={`${EYEBROW} mb-3 wrap-anywhere font-sans`}>{g}</h2>}
-            <ul className={`grid gap-4 sm:grid-cols-2 ${services.length > 2 ? 'lg:grid-cols-3' : ''}`}>
+          <section key={g} className="min-w-0">
+            {g && (
+              <h2 className={`${EYEBROW} mb-3 flex items-center gap-2 font-sans`}>
+                <span className="min-w-0 wrap-anywhere">{g}</span>
+                <span className="rounded-full bg-lavender-light px-2.5 py-0.5 text-xs tracking-normal">{services.length}</span>
+              </h2>
+            )}
+            <ul className="grid grid-cols-1 gap-4">
               {services.map((s) => {
                 const status = publicStatus(s, data.artist.status)
                 const cover = s.cover ?? s.designs[0]?.image
                 const price = lowestPrice(s)
+                const facts = [slotsText(s, status, t), s.deliveryTime && `${t('site.delivery')} ${t(`site.delivery.${s.deliveryTime}`)}`].filter(Boolean).join(' · ')
                 return (
                   <li key={s.id} className="min-w-0">
-                    <button type="button" onClick={() => go({ page: 'services', id: s.id })} className="card group flex size-full flex-col p-2.5 text-left transition-colors hover:border-soft-purple">
-                      <span className="relative grid aspect-video w-full place-items-center overflow-hidden rounded-xl bg-lavender-light text-soft-purple">
+                    <button type="button" onClick={() => go({ page: 'services', id: s.id })} className="card group flex size-full flex-col p-2.5 text-left transition-colors hover:border-soft-purple sm:flex-row sm:gap-3">
+                      <span className="relative grid aspect-video w-full shrink-0 place-items-center overflow-hidden rounded-xl bg-lavender-light text-soft-purple sm:w-2/5 sm:max-w-md sm:self-start">
                         {cover ? <Img path={cover} alt="" className={`size-full ${s.cover ? 'object-cover' : 'object-contain'} transition-transform group-hover:scale-[1.02] motion-reduce:transition-none`} /> : <Brush className="size-8" aria-hidden />}
                       </span>
-                      <span className="flex w-full flex-1 flex-col gap-2 px-2 pb-2 pt-3.5">
-                        <span className="flex items-start justify-between gap-3">
-                          <span className="min-w-0 wrap-anywhere font-display text-xl font-semibold leading-tight">{s.name}</span>
+                      <span className="flex min-w-0 flex-1 flex-col gap-2 self-stretch px-2 pb-2 pt-3.5 sm:py-2">
+                        <span className="flex flex-wrap items-start justify-between gap-x-3 gap-y-2">
+                          <span className="min-w-0 wrap-anywhere font-display text-xl font-semibold leading-tight xl:text-2xl">{s.name}</span>
                           <StatusPill status={status}>{t(`site.service.${status}`)}</StatusPill>
                         </span>
-                        <span className="text-sm text-ink-soft empty:hidden">{[slotsText(s, status, t), s.deliveryTime && t(`site.delivery.${s.deliveryTime}`)].filter(Boolean).join(' · ')}</span>
-                        <span className="mt-auto flex flex-wrap items-center justify-between gap-x-3 gap-y-2 border-t border-line pt-3">
-                          <span className={price === undefined ? 'text-sm font-semibold text-ink-soft' : 'font-display text-xl font-semibold text-deep-purple'}>{price === undefined ? t('site.compose.unknown') : t('site.from', { price: euro(price) })}</span>
-                          <span className={`${PILL} ml-auto ${status === 'closed' ? SOFT : 'bg-deep-purple text-on-accent group-hover:bg-deep-purple-dark'}`}>
+                        <span className={price === undefined ? 'text-sm font-semibold text-ink-soft' : 'font-display text-xl font-semibold text-deep-purple'}>{price === undefined ? t('site.compose.unknown') : t('site.from', { price: euro(price) })}</span>
+                        {s.description.trim() && <span className="line-clamp-2 wrap-anywhere text-sm text-ink-soft max-lg:hidden">{s.description.trim()}</span>}
+                        <span className="mt-auto flex flex-wrap items-center justify-between gap-x-4 gap-y-2 pt-1">
+                          <span className="text-sm text-ink-soft empty:hidden">{facts}</span>
+                          <span className={`${PILL} ml-auto justify-center max-sm:w-full lg:min-w-44 ${status === 'closed' ? SOFT : 'bg-deep-purple text-on-accent group-hover:bg-deep-purple-dark'}`}>
                             {t(status === 'closed' ? 'site.details' : 'site.compose.short')} <ArrowRight className="size-4" aria-hidden />
                           </span>
                         </span>
@@ -64,7 +83,7 @@ export function Services({ data, Img, text: { t, euro }, go }: { data: ShowcaseD
                 <span className="grid size-9 shrink-0 place-items-center rounded-full bg-surface font-display text-lg font-semibold text-deep-purple" aria-hidden>{i + 1}</span>
                 <span className="min-w-0">
                   <span className="block text-sm font-semibold">{t(`site.how.${step}`)}</span>
-                  <span className="block text-sm">{step === 'send' && !emailsIn(data.artist.bio).length ? t('site.how.send.copy', { name: data.artist.name }) : t(`site.how.${step}.body`)}</span>
+                  <span className="block text-sm">{step === 'send' && !contactEmails(data.artist).length ? t('site.how.send.copy', { name: data.artist.name }) : t(`site.how.${step}.body`)}</span>
                 </span>
               </li>
             ))}
@@ -137,7 +156,7 @@ export function ServiceView({ service: s, data, Img, text, onBack, onCompose }: 
   const { timer } = foldTimer(s)
   const when = artist.status === 'closed' ? '' : timer?.start ? t('site.opens', { date: day(timer.start, true) }) : timer?.end && open ? t('site.closes', { date: day(timer.end, true) }) : ''
   const slots = slotsText(s, status, t)
-  const emails = emailsIn(artist.bio)
+  const emails = contactEmails(artist)
   const reachable = emails.length + artist.links.length > 0
   const lowest = lowestPrice(s)
   const price = lowest === undefined ? t('site.compose.unknown') : t('site.from', { price: euro(lowest) })

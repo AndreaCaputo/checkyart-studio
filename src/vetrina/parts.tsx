@@ -1,5 +1,5 @@
 /** Pieces shared by the pages of the public site. */
-import type { ComponentType, ReactNode } from 'react'
+import type { ComponentType, CSSProperties, ReactNode } from 'react'
 import { ExternalLink } from 'lucide-react'
 import type { StudioStatus } from '@/db/types'
 import type { ShowcaseData, ShowcaseService } from '@/lib/showcase'
@@ -7,7 +7,7 @@ import type { SiteText } from './text'
 
 export type SiteRoute = { page: 'portfolio' } | { page: 'services'; id?: string; /** The request page of that service. */ compose?: boolean }
 /** Draws a published image: a plain file on the site, a fresh signed copy in the preview. */
-export type SiteImage = ComponentType<{ path: string; alt: string; className?: string }>
+export type SiteImage = ComponentType<{ path: string; alt: string; className?: string; style?: CSSProperties }>
 
 export const TONE: Record<StudioStatus, { dot: string; pill: string }> = {
   open: { dot: 'bg-mint-ink', pill: 'bg-mint text-mint-ink' },
@@ -15,15 +15,17 @@ export const TONE: Record<StudioStatus, { dot: string; pill: string }> = {
   closed: { dot: 'bg-rose-ink', pill: 'bg-rose text-rose-ink' },
 }
 export const WIDTH = 'mx-auto w-full max-w-6xl px-4 sm:px-6'
+/** Top bar and home: nearly the whole screen, with a small margin. */
+export const WIDE = 'mx-auto w-full max-w-[100rem] px-4 sm:px-6'
 export const PILL = 'inline-flex min-h-11 max-w-full items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors'
 export const SOFT = 'bg-lavender-light text-deep-purple hover:bg-lavender'
 export const STRONG = 'bg-deep-purple text-on-accent hover:bg-deep-purple-dark'
 export const EYEBROW = 'text-sm font-bold uppercase tracking-[0.18em] text-deep-purple'
 
-export function StatusPill({ status, children }: { status: StudioStatus; children: ReactNode }) {
+export function StatusPill({ status, big, className = '', children }: { status: StudioStatus; big?: boolean; className?: string; children: ReactNode }) {
   return (
-    <span className={`inline-flex shrink-0 items-center gap-1.5 whitespace-nowrap rounded-full px-3 py-1 text-xs font-semibold ${TONE[status].pill}`}>
-      <span className={`size-2 rounded-full ${TONE[status].dot}`} aria-hidden /> {children}
+    <span className={`inline-flex shrink-0 items-center whitespace-nowrap rounded-full font-semibold ${big ? 'min-h-11 justify-center gap-2.5 px-5 text-base' : 'gap-1.5 px-3 py-1 text-xs'} ${TONE[status].pill} ${className}`}>
+      <span className={`${big ? 'size-2.5' : 'size-2'} rounded-full ${TONE[status].dot}`} aria-hidden /> {children}
     </span>
   )
 }

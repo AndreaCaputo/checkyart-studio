@@ -72,6 +72,22 @@ async function encode(canvas: HTMLCanvasElement, transparent: boolean) {
   return { blob, width, height }
 }
 
+/** One light still copy, for the profile photo and the banner. */
+export async function prepareProfileImage(file: Blob, name: string, side: number) {
+  let src: Drawable
+  try {
+    src = await loadBitmap(file)
+  } catch {
+    throw new PortfolioImageError('unreadable')
+  }
+  try {
+    const copy = await withCanvas(src, side, async (c, ctx) => encode(c, isTransparent(ctx, c.width, c.height)))
+    return { name, ...copy }
+  } finally {
+    if ('close' in src) src.close()
+  }
+}
+
 /**
  * Light copies of an artwork for the portfolio. Full-size originals would soon make the
  * backup too large to restore on an iPad; redrawing also drops hidden data such as GPS.

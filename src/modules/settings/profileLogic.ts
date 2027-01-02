@@ -2,6 +2,7 @@
 import { ASSET_PREFIX_RE } from '@/db/codes'
 import type { ArtistProfile, CodePrefixes, PricingRules, Service } from '@/db/types'
 import { t } from '@/i18n'
+import { emailsIn } from '@/lib/showcase'
 
 export function isValidUrl(raw: string): boolean {
   const s = raw.trim()
@@ -30,9 +31,11 @@ function hostOf(url: string) {
   }
 }
 
-export function validateProfile(p: ArtistProfile): { name?: string; links?: Record<number, string> } {
-  const out: { name?: string; links?: Record<number, string> } = {}
+export function validateProfile(p: ArtistProfile): { name?: string; email?: string; links?: Record<number, string> } {
+  const out: { name?: string; email?: string; links?: Record<number, string> } = {}
   if (!p.name.trim()) out.name = t('settings.validation.nameRequired')
+  const email = p.email?.trim()
+  if (email && emailsIn(email)[0] !== email) out.email = t('settings.validation.invalidEmail')
   const links: Record<number, string> = {}
   p.links.forEach((l, i) => {
     if (!l.label.trim() && !l.url.trim()) return // empty row, dropped on save

@@ -19,6 +19,12 @@ describe('profile', () => {
     expect(e.name).toBeTruthy()
     expect(e.links).toEqual({ 0: 'URL non valido.' })
   })
+  it('accepts no email or a whole one', () => {
+    const email = (x?: string) => validateProfile({ name: 'a', timezone: 'UTC', bio: '', links: [], studioStatus: 'open', email: x }).email
+    expect([email(), email(' a@b.it ')]).toEqual([undefined, undefined])
+    expect(email('a@b')).toBeTruthy()
+    expect(email('a@b.it, c@d.it')).toBeTruthy()
+  })
 })
 
 describe('code prefixes', () => {

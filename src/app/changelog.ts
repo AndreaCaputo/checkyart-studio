@@ -26,6 +26,58 @@ export interface ChangelogEntry {
 
 export const CHANGELOG: ChangelogEntry[] = [
   {
+    version: '3.10.0',
+    date: '2027-01-02',
+    it: {
+      headline: 'Un profilo tutto tuo sulla vetrina',
+      sections: [
+        {
+          title: 'Studio',
+          items: [
+            'In Impostazioni → Profilo puoi caricare foto e banner, e scegliere quale parte del banner mostrare.',
+            'Nuova email per i clienti: apre il pulsante accanto al nome, così non serve più scriverla nella bio.',
+            'I link social si spostano trascinando i sei puntini.',
+            'Puoi mostrare la tua ora ai clienti: di base è spenta.',
+            'Nella pagina Vetrina c’è il link del sito da copiare.',
+          ],
+        },
+        {
+          title: 'Sito clienti',
+          items: [
+            'Banner in alto, profilo a lato, Portfolio e Servizi sotto il banner, e pagina più larga.',
+            'Lo stato delle commissioni è più grande e sempre visibile su PC.',
+            'I servizi sono in righe larghe, con copertina, prezzo e consegna.',
+            'La lingua si cambia dalle impostazioni del sito.',
+          ],
+        },
+      ],
+    },
+    en: {
+      headline: 'A showcase profile of your own',
+      sections: [
+        {
+          title: 'Studio',
+          items: [
+            'In Settings → Profile you can upload a photo and a banner, and choose which part of the banner to show.',
+            'New email for clients: it powers the button next to your name, so it no longer has to be in the bio.',
+            'Social links are moved by dragging the six dots.',
+            'You can show clients your local time: it is off by default.',
+            'The Showcase page has the site link ready to copy.',
+          ],
+        },
+        {
+          title: 'Client site',
+          items: [
+            'Banner on top, profile on the side, Portfolio and Services under the banner, and a wider page.',
+            'The commission status is larger and always visible on a PC.',
+            'Services are wide rows with cover, price and delivery.',
+            'The language is changed from the site settings.',
+          ],
+        },
+      ],
+    },
+  },
+  {
     version: '3.9.0',
     date: '2026-12-31',
     it: {

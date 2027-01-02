@@ -20,6 +20,10 @@ export interface Watermark {
 /** Longest side of each published copy: never the size of the stored file. */
 export const COPY_SIDE = { s: 600, m: 900, l: 1400 } as const
 export type CopySize = keyof typeof COPY_SIDE
+/** Profile photo and banner: resized too, but without the signature across them. */
+export const PLAIN_SIDE = { avatar: 512, banner: 1920 } as const
+export type PlainSize = keyof typeof PLAIN_SIDE
+export const isPlain = (size: CopySize | PlainSize): size is PlainSize => size in PLAIN_SIDE
 
 export interface ShowcaseWork {
   id: UUID
@@ -61,7 +65,7 @@ export interface ShowcaseService {
 export interface ShowcaseData {
   version: 1
   updatedAt: string
-  artist: PublicPortfolio['artist']
+  artist: PublicPortfolio['artist'] & { avatar?: string; banner?: { image: string; y: number } }
   works: ShowcaseWork[]
   services: ShowcaseService[]
 }
@@ -81,7 +85,7 @@ export interface ShowcaseSource {
 }
 export interface ShowcaseImage {
   fileId: UUID
-  size: CopySize
+  size: CopySize | PlainSize
 }
 
 /** Raise when the drawing of the watermark changes: every copy is then published again. */
@@ -105,6 +109,12 @@ export function buildShowcase(src: ShowcaseSource, now: Date = new Date()): { da
     images.set(path, { fileId, size })
     return path
   }
+  const plain = (fileId: UUID, size: PlainSize) => {
+    const path = `data/img/${fileId}-${RENDER_VERSION}-${size}.jpg`
+    images.set(path, { fileId, size })
+    return path
+  }
+  const { avatarFileId, bannerFileId, bannerY = 50 } = src.profile
   const folio = publicPortfolio(src.works, src.profile)
   const itemById = new Map(src.items.map((i) => [i.id, i]))
   const categories = new Map(src.categories.map((c) => [c.id, c]))
@@ -157,7 +167,11 @@ export function buildShowcase(src: ShowcaseSource, now: Date = new Date()): { da
     data: {
       version: 1,
       updatedAt: now.toISOString(),
-      artist: folio.artist,
+      artist: {
+        ...folio.artist,
+        ...(avatarFileId && { avatar: plain(avatarFileId, 'avatar') }),
+        ...(bannerFileId && { banner: { image: plain(bannerFileId, 'banner'), y: bannerY } }),
+      },
       works: folio.works.map((w) => ({
         id: w.id, title: w.title, description: w.description, tags: w.tags, date: w.date, image: copy(w.fileId, 'l'), thumb: copy(w.thumbFileId, 's'),
       })),
@@ -177,6 +191,12 @@ export const lowestPrice = (s: ShowcaseService): number | undefined => {
 }
 
 export const emailsIn = (text: string): string[] => [...new Set(splitEmails(text).filter((_, i) => i % 2))]
+
+/** Where clients write: the address of the profile, or those still written in the bio. */
+export const contactEmails = ({ email, bio }: Pick<ShowcaseData['artist'], 'email' | 'bio'>): string[] => (email ? [email] : emailsIn(bio))
+
+/** Address of the public site. Also written in vetrina.html, for the card of shared links. */
+export const SITE_URL = 'https://checkyart.pages.dev'
 
 /** Same content = same text, whenever it was built. */
 export const contentKey = (d: ShowcaseData) => fingerprint(JSON.stringify({ ...d, updatedAt: '' }))

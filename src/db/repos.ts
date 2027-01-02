@@ -8,6 +8,7 @@ import { db } from './db'
 import { getCodePrefixes, nextAssetCode, nextCode, validatePrefix, PREFIX_RE } from './codes'
 import { newRecord, nowISO, touch, uuid } from './records'
 import { deleteFiles } from './files'
+import { getArtistProfile, patchArtistProfile } from './settings'
 import { localTimeIn } from '@/lib/queue'
 import { paymentsOnStatus } from '@/lib/payments'
 import {
@@ -62,7 +63,8 @@ export async function isFileReferenced(fileId: UUID, ignore: { catalogItemId?: U
   if (await db.portfolio.filter((w) => w.fileId === fileId || w.thumbFileId === fileId).count()) return true
   if (await db.sliceSets.filter((x) => x.sourceFileId === fileId || x.items.some((i) => i.fileId === fileId)).count())
     return true
-  return false
+  const { avatarFileId, bannerFileId } = await getArtistProfile()
+  return fileId === avatarFileId || fileId === bannerFileId
 }
 
 export async function deleteIfUnreferenced(fileId: UUID | undefined, ignore: { catalogItemId?: UUID; serviceId?: UUID } = {}) {
@@ -182,6 +184,21 @@ export const portfolioRepo = {
     await db.portfolio.delete(id)
     for (const f of [w.fileId, w.thumbFileId]) await deleteIfUnreferenced(f)
   },
+}
+
+/* ---------------- Profile pictures ---------------- */
+
+export type ProfileImage = 'avatarFileId' | 'bannerFileId'
+/** Saved at once, outside the "Save changes" of Settings. Without an image, the picture is removed. */
+export async function setProfileImage(field: ProfileImage, image?: { name: string; blob: Blob; width: number; height: number }) {
+  const file = image && portfolioFile(image.name, image)
+  const old = await db.transaction('rw', db.settings, db.files, async () => {
+    const before = (await getArtistProfile())[field]
+    if (file) await db.files.add(file)
+    await patchArtistProfile({ [field]: file?.id, ...(field === 'bannerFileId' ? { bannerY: undefined } : {}) })
+    return before
+  })
+  await deleteIfUnreferenced(old)
 }
 
 /* ---------------- Categories ---------------- */

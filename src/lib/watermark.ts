@@ -40,6 +40,13 @@ export function drawWatermark(ctx: CanvasRenderingContext2D, width: number, heig
 export async function signedCopy(file: Blob, side: number, mark: Watermark): Promise<Blob> {
   if (!mark.text.trim()) throw new Error('watermark')
   await document.fonts?.load(`700 20px ${FONT}`, mark.text).catch(() => {})
+  return jpegCopy(file, side, (ctx, width, height) => drawWatermark(ctx, width, height, mark))
+}
+
+/** Only for the profile photo and the banner: everything else goes out signed. */
+export const plainCopy = (file: Blob, side: number) => jpegCopy(file, side)
+
+async function jpegCopy(file: Blob, side: number, finish?: (ctx: CanvasRenderingContext2D, width: number, height: number) => void): Promise<Blob> {
   const src = await loadBitmap(file)
   const full = bitmapSize(src)
   const { width, height } = fitWithin(full.width, full.height, side)
@@ -50,7 +57,7 @@ export async function signedCopy(file: Blob, side: number, mark: Watermark): Pro
     ctx.fillRect(0, 0, width, height)
     ctx.imageSmoothingQuality = 'high'
     ctx.drawImage(src, 0, 0, width, height)
-    drawWatermark(ctx, width, height, mark)
+    finish?.(ctx, width, height)
     return await canvasToBlob(canvas, 'image/jpeg', 0.84)
   } finally {
     canvas.width = canvas.height = 0 // Safari has little memory for canvases

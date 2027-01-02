@@ -592,12 +592,21 @@ export const DEFAULT_CODE_PREFIXES: CodePrefixes = {
   catalog: { ych: 'YSU', custom: 'A', badge: 'BDG' },
 }
 
-/** Artist profile (Settings). Structured for a future public Client Portal. */
+/** Artist profile (Settings). Name, bio, links and the optional fields feed the public site. */
 export interface ArtistProfile {
   name: string
   timezone: string // IANA
   bio: string
   links: { label: string; url: string }[]
+  /** Everything below goes on the public site, and is optional. Images are ids in `files`. */
+  avatarFileId?: UUID
+  bannerFileId?: UUID
+  /** Which part of a tall banner stays in view: 0 = top, 100 = bottom. Missing = 50. */
+  bannerY?: number
+  /** Where clients write. Older profiles keep it inside the bio. */
+  email?: string
+  /** Show the artist's local time (and so the time zone) to clients. */
+  showLocalTime?: boolean
   /** Commission availability shown to clients (display/state only; does not change services). */
   studioStatus: StudioStatus
 }

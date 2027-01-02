@@ -43,8 +43,8 @@ const go = (r: SiteRoute) => {
   location.hash = r.page === 'portfolio' ? '#/' : `#/services${r.id ? `/${r.id}${r.compose ? '/compose' : ''}` : ''}`
 }
 
-const Img: SiteImage = ({ path, alt, className }) => (
-  <img src={`./${path}`} alt={alt} className={className} loading="lazy" decoding="async" draggable={false} onContextMenu={(e) => e.preventDefault()} />
+const Img: SiteImage = ({ path, alt, className, style }) => (
+  <img src={`./${path}`} alt={alt} className={className} style={style} loading="lazy" decoding="async" draggable={false} onContextMenu={(e) => e.preventDefault()} />
 )
 
 function Site() {
@@ -61,10 +61,7 @@ function Site() {
       setData(d)
     }
     load().catch(() => setData(null))
-    const onHash = () => {
-      setRoute(readRoute())
-      window.scrollTo(0, 0)
-    }
+    const onHash = () => setRoute(readRoute())
     window.addEventListener('hashchange', onHash)
     return () => window.removeEventListener('hashchange', onHash)
   }, [])

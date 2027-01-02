@@ -151,6 +151,16 @@ export const it = {
   'site.mail.notes': 'Note',
   'site.mail.from': 'Nome',
   'site.mail.paste': '(Incolla qui la richiesta copiata dal sito.)',
+  'site.filter.category': 'Filtra per categoria',
+  'site.other': 'Altro',
+  'site.copyLink': 'Copia il link del sito',
+  'site.localTime': 'Da me sono le {time} ({city})',
+  'site.write.title': 'Scrivi a {name}',
+  'site.write.body': 'Hai una domanda o un’idea su misura? Scrivi un’email.',
+  'site.write.subject': 'Richiesta dal sito',
+  'site.write.hello': 'Ciao {name}!',
+  'site.write.copy': 'Copia indirizzo',
+  'site.write.copyFailed': 'Copia non riuscita: seleziona l’indirizzo qui sopra.',
 }
 
 export const en: Record<keyof typeof it, string> = {
@@ -305,4 +315,14 @@ export const en: Record<keyof typeof it, string> = {
   'site.mail.notes': 'Notes',
   'site.mail.from': 'Name',
   'site.mail.paste': '(Paste here the request copied from the site.)',
+  'site.filter.category': 'Filter by category',
+  'site.other': 'Other',
+  'site.copyLink': 'Copy the site link',
+  'site.localTime': 'It’s {time} for me ({city})',
+  'site.write.title': 'Write to {name}',
+  'site.write.body': 'Have a question or a custom idea? Send an email.',
+  'site.write.subject': 'Request from your site',
+  'site.write.hello': 'Hi {name}!',
+  'site.write.copy': 'Copy address',
+  'site.write.copyFailed': 'Could not copy: select the address above.',
 }

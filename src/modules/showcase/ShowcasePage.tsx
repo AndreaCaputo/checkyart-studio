@@ -1,11 +1,12 @@
 import { useEffect, useState } from 'react'
 import { Link } from 'react-router-dom'
 import { useLiveQuery } from 'dexie-react-hooks'
-import { Eye, KeyRound, ListChecks, Signature, UploadCloud } from 'lucide-react'
+import { Copy, ExternalLink, Eye, Globe, KeyRound, ListChecks, Signature, UploadCloud, UserRound } from 'lucide-react'
 import { useT } from '@/i18n'
 import { db } from '@/db/db'
 import { checkTarget, parseRepo, PublishError } from '@/lib/githubPublish'
-import { canPublish, STRENGTHS } from '@/lib/showcase'
+import { copyText } from '@/lib/clipboard'
+import { canPublish, SITE_URL, STRENGTHS } from '@/lib/showcase'
 import { formatEUR } from '@/lib/pricing'
 import { Section } from '@/modules/settings/Section'
 import { Button } from '@/ui/Button'
@@ -84,6 +85,7 @@ export function ShowcasePage() {
         </section>
       )}
       <div className="grid items-start gap-6 xl:grid-cols-2">
+        <SiteCard />
         <ServicesCard />
         <SignatureCard />
         <GithubCard connection={connection} onChange={setConnection} busy={!!progress} />
@@ -95,6 +97,31 @@ export function ShowcasePage() {
         {t('showcase.replace.body')}
       </ConfirmDialog>
     </div>
+  )
+}
+
+/** The address to share, and the way to the profile clients see. */
+function SiteCard() {
+  const { t } = useT()
+  const toast = useToast()
+  const copy = async () => {
+    const ok = await copyText(SITE_URL)
+    toast(t(ok ? 'showcase.site.copied' : 'showcase.site.copyFailed'), ok ? undefined : 'error')
+  }
+  return (
+    <Section icon={Globe} title={t('showcase.site.title')} description={t('showcase.site.description')}>
+      <div className="grid justify-items-start gap-4">
+        <a href={SITE_URL} target="_blank" rel="noopener noreferrer" className="inline-flex min-h-11 max-w-full items-center gap-2 break-all font-semibold text-deep-purple underline underline-offset-4">
+          {SITE_URL.replace('https://', '')} <ExternalLink className="size-4 shrink-0" aria-hidden />
+        </a>
+        <div className="flex flex-wrap gap-2">
+          <Button icon={<Copy className="size-4" />} onClick={() => void copy()}>{t('showcase.site.copy')}</Button>
+          <Link to="/settings?tab=profile" className="inline-flex h-11 items-center gap-2 rounded-full bg-lavender-light px-4 text-sm font-semibold text-deep-purple hover:bg-lavender">
+            <UserRound className="size-4" /> {t('showcase.site.edit')}
+          </Link>
+        </div>
+      </div>
+    </Section>
   )
 }
 

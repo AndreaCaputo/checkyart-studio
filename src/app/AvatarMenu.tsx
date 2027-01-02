@@ -5,6 +5,7 @@ import { Palette, Settings, Sparkles, Store } from 'lucide-react'
 import { useT } from '@/i18n'
 import { getArtistProfile } from '@/db/settings'
 import { APP_VERSION } from '@/db/backup'
+import { useFileUrl } from '@/ui/useFileUrl'
 import { useDismiss } from './useDismiss'
 
 export function initials(name: string | undefined): string {
@@ -16,7 +17,9 @@ export function initials(name: string | undefined): string {
 
 export function AvatarMenu() {
   const { t } = useT()
-  const name = useLiveQuery(() => getArtistProfile().then((p) => p.name), [])
+  const profile = useLiveQuery(() => getArtistProfile(), [])
+  const name = profile?.name
+  const photo = useFileUrl(profile?.avatarFileId)
   const [open, setOpen] = useState(false)
   const ref = useRef<HTMLDivElement>(null)
   const close = useCallback(() => setOpen(false), [])
@@ -30,9 +33,9 @@ export function AvatarMenu() {
         aria-haspopup="menu"
         aria-expanded={open}
         aria-label={t('app.avatar.menuAria')}
-        className="grid place-items-center size-11 rounded-full bg-deep-purple text-on-accent text-sm font-bold ring-2 ring-surface hover:bg-deep-purple-dark transition-colors"
+        className="grid place-items-center size-11 overflow-hidden rounded-full bg-deep-purple text-on-accent text-sm font-bold ring-2 ring-surface hover:bg-deep-purple-dark transition-colors"
       >
-        {initials(name)}
+        {photo ? <img src={photo} alt="" className="size-full bg-lavender-light object-cover" /> : initials(name)}
       </button>
       {open && (
         <div role="menu" aria-label={t('app.avatar.profile')} className="card absolute right-0 top-full mt-2 w-60 p-2 z-40">

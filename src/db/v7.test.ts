@@ -5,8 +5,8 @@ import { fitWithin, isAnimated } from '@/lib/portfolioImage'
 import { parseTags, publicPortfolio, tagsOf } from '@/lib/publicPortfolio'
 import { exportBackup, parseBackupFile, restoreBackup } from './backup'
 import { db } from './db'
-import { catalogRepo, isFileReferenced, portfolioRepo, type PortfolioImages } from './repos'
-import { defaultArtistProfile, getBackupState } from './settings'
+import { catalogRepo, isFileReferenced, portfolioRepo, setProfileImage, type PortfolioImages } from './repos'
+import { defaultArtistProfile, getArtistProfile, getBackupState, patchArtistProfile, setArtistProfile } from './settings'
 
 beforeEach(async () => {
   await db.delete()
@@ -60,6 +60,32 @@ describe('portfolio works', () => {
     await restoreBackup(await parseBackupFile(new Blob([JSON.stringify({ ...doc, formatVersion: 4, schemaVersion: 6 })])))
     expect(await db.portfolio.count()).toBe(0)
     expect(await db.categories.count()).toBeGreaterThan(0)
+  })
+})
+
+describe('profile photo and banner', () => {
+  const pic = (name: string) => ({ name, blob: new Blob([name], { type: 'image/jpeg' }), width: 1, height: 1 })
+  it('are saved at once, replace the old file, and travel in backups', async () => {
+    await setArtistProfile({ ...defaultArtistProfile(), bio: 'mine' })
+    await setProfileImage('avatarFileId', pic('one'))
+    await patchArtistProfile({ bannerY: 10 })
+    const first = (await getArtistProfile()).avatarFileId!
+    expect(await isFileReferenced(first)).toBe(true)
+    await setProfileImage('avatarFileId', pic('two'))
+    await setProfileImage('bannerFileId', pic('top'))
+    expect(await db.files.get(first)).toBeUndefined()
+    const before = await getArtistProfile()
+    expect(before.bio).toBe('mine')
+    expect(before.bannerY).toBeUndefined() // a new banner starts from the middle
+
+    const doc = await parseBackupFile(await exportBackup())
+    await setProfileImage('avatarFileId')
+    expect(await db.files.get(before.avatarFileId!)).toBeUndefined()
+    await restoreBackup(doc)
+    const after = await getArtistProfile()
+    expect(after.avatarFileId).toBe(before.avatarFileId)
+    expect((await db.files.get(after.avatarFileId!))?.name).toBe('two')
+    expect((await db.files.get(after.bannerFileId!))?.name).toBe('top')
   })
 })
 

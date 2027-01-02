@@ -10,7 +10,7 @@ export interface PublicWork {
   thumbFileId: UUID
 }
 export interface PublicPortfolio {
-  artist: { name: string; bio: string; status: StudioStatus; links: { label: string; url: string }[] }
+  artist: { name: string; bio: string; status: StudioStatus; links: { label: string; url: string }[]; email?: string; timezone?: string }
   works: PublicWork[]
 }
 
@@ -25,6 +25,9 @@ export function publicPortfolio(works: readonly PortfolioWork[], profile: Artist
       bio: profile.bio,
       status: profile.studioStatus,
       links: profile.links.filter((l) => /^https?:\/\//i.test(l.url)).map((l) => ({ label: l.label, url: l.url })),
+      // Only when set: an older site and this one must read the same data.
+      ...(profile.email?.trim() && { email: profile.email.trim() }),
+      ...(profile.showLocalTime && { timezone: profile.timezone }),
     },
     works: works
       .filter((w) => w.visible)

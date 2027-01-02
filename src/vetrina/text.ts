@@ -13,6 +13,14 @@ export function siteText(lang: SiteLang) {
   return {
     t,
     euro: (n: number) => new Intl.NumberFormat(loc, { style: 'currency', currency: 'EUR', minimumFractionDigits: Number.isInteger(n) ? 0 : 2 }).format(n),
+    /** The time now in another time zone; empty when the zone is unknown. */
+    clock: (timeZone: string, now: Date) => {
+      try {
+        return new Intl.DateTimeFormat(loc, { hour: '2-digit', minute: '2-digit', timeZone }).format(now)
+      } catch {
+        return ''
+      }
+    },
     /** From "YYYY-MM-DD" or a local "YYYY-MM-DDTHH:mm". */
     day: (d: string, time = false) => {
       const at = new Date(d.length === 10 ? `${d}T00:00:00Z` : `${d}:00Z`)

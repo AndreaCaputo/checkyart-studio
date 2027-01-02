@@ -32,10 +32,10 @@ export function useSignedCopy(image: ShowcaseImage | undefined, mark: Watermark 
 }
 
 const Source = createContext<{ images: Map<string, ShowcaseImage>; mark: Watermark } | undefined>(undefined)
-const Img: SiteImage = ({ path, alt, className }) => {
+const Img: SiteImage = ({ path, alt, className, style }) => {
   const src = useContext(Source)
   const url = useSignedCopy(src?.images.get(path), src?.mark)
-  return url ? <img src={url} alt={alt} className={className} draggable={false} /> : <span className={`block ${className}`} />
+  return url ? <img src={url} alt={alt} className={className} style={style} draggable={false} /> : <span className={`block ${className}`} />
 }
 
 /** The public site exactly as it would be published now, on this device only. */
@@ -65,10 +65,7 @@ export function ShowcasePreviewPage() {
               theme={theme}
               onTheme={setTheme}
               route={route}
-              go={(r) => {
-                setRoute(r)
-                window.scrollTo(0, 0)
-              }}
+              go={setRoute}
             />
           </div>
         </Source>

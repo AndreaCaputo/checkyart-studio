@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { DEFAULT_PRICING_RULES, type CatalogItem, type PortfolioWork, type Service, type ServiceCategory } from '@/db/types'
 import { DATA_FILE, MARKER, parseRepo, publishToGithub, checkTarget, type PublishInput } from './githubPublish'
-import { buildShowcase, contentKey, publicStatus, splitEmails, type ShowcaseSource } from './showcase'
+import { buildShowcase, contactEmails, contentKey, isPlain, publicStatus, splitEmails, type ShowcaseSource } from './showcase'
 
 const base = { schemaVersion: 7, createdAt: 'SECRET', updatedAt: 'SECRET' }
 const item = (id: string, x: Partial<CatalogItem> = {}): CatalogItem => ({ ...base, id, code: 'SECRET', assetType: 'emote', name: id, description: 'SECRET', notes: 'SECRET', tags: ['SECRET'], status: 'active', imageFileId: `f-${id}`, ...x })
@@ -53,6 +53,26 @@ describe('public data', () => {
     expect([...buildShowcase(source({ profile: { ...source().profile, bio: 'new' } })).images.keys()]).toEqual([...a.images.keys()])
     const b = buildShowcase(source({ watermark: { text: '© Other', strength: 'medium' } }))
     expect([...b.images.keys()].some((p) => a.images.has(p))).toBe(false)
+  })
+  it('publishes photo and banner clean, and the profile extras only when set', () => {
+    const { profile } = source()
+    const plain = buildShowcase(source()).data.artist
+    expect(Object.keys(plain).sort()).toEqual(['bio', 'links', 'name', 'status'])
+    const full = { ...profile, timezone: 'Europe/Rome', avatarFileId: 'me', bannerFileId: 'top', bannerY: 20, email: ' a@b.it ', showLocalTime: true }
+    const { data, images } = buildShowcase(source({ profile: full }))
+    expect(data.artist).toMatchObject({ email: 'a@b.it', timezone: 'Europe/Rome', banner: { y: 20 } })
+    expect(images.get(data.artist.avatar!)).toEqual({ fileId: 'me', size: 'avatar' })
+    expect(images.get(data.artist.banner!.image)).toEqual({ fileId: 'top', size: 'banner' })
+    // Nothing else may ever go out without the signature.
+    expect([...images.values()].filter((i) => isPlain(i.size)).map((i) => i.fileId).sort()).toEqual(['me', 'top'])
+    // A new signature text must not upload them again.
+    const other = buildShowcase(source({ profile: full, watermark: { text: 'x', strength: 'light' } })).data.artist
+    expect([other.avatar, other.banner]).toEqual([data.artist.avatar, data.artist.banner])
+  })
+  it('finds where to write: the profile email, or the one in the bio', () => {
+    expect(contactEmails({ email: 'a@b.it', bio: 'old c@d.it' })).toEqual(['a@b.it'])
+    expect(contactEmails({ bio: 'write c@d.it' })).toEqual(['c@d.it'])
+    expect(contactEmails({ bio: 'hi' })).toEqual([])
   })
   it('spots real changes, not the passing of time', () => {
     const at = (d: string, x = {}) => contentKey(buildShowcase(source(x), new Date(d)).data)

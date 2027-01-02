@@ -65,9 +65,10 @@ export function useProfileDraft() {
     save: async () => {
       if (!s.value) return
       // Studio status is edited from the top bar: keep the latest stored value.
-      const { studioStatus } = await getArtistProfile()
+      // Photo and banner are saved as soon as they are chosen: same rule.
+      const { studioStatus, avatarFileId, bannerFileId, bannerY } = await getArtistProfile()
       const p = s.value
-      const value = { ...p, name: p.name.trim(), bio: p.bio.trim(), links: cleanLinks(p.links), studioStatus }
+      const value = { ...p, name: p.name.trim(), bio: p.bio.trim(), links: cleanLinks(p.links), email: p.email?.trim() || undefined, studioStatus, avatarFileId, bannerFileId, bannerY }
       await setArtistProfile(value)
       s.put(value)
     },
