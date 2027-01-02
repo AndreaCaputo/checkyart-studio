@@ -35,7 +35,7 @@ export function ProfileCard({ artist, Img, text }: { artist: Artist; Img: SiteIm
   const [email] = contactEmails(artist)
   const bio = artist.bio.trim()
   return (
-    <section className="card relative grid grid-cols-1 gap-4 p-5 max-lg:-mt-10 sm:p-6 lg:[@media(min-height:48rem)]:sticky lg:top-20">
+    <section className="card relative grid grid-cols-1 gap-4 p-5 max-lg:-mt-10 sm:p-6 lg:[@media(min-height:48rem)]:sticky lg:[@media(min-height:48rem)]:top-20 lg:[@media(min-height:48rem)]:max-h-[calc(100dvh-6rem)] lg:[@media(min-height:48rem)]:overflow-y-auto">
       <div className="flex items-end gap-4 max-[22.5rem]:gap-3 lg:flex-col lg:items-stretch">
         <span className="-mt-12 grid size-24 max-[22.5rem]:size-20 shrink-0 place-items-center overflow-hidden rounded-full bg-deep-purple text-2xl font-bold uppercase text-on-accent ring-4 ring-surface lg:mx-auto lg:mt-0 lg:size-44 lg:text-5xl" aria-hidden>
           {artist.avatar ? <Img path={artist.avatar} alt="" className="size-full object-cover" /> : artist.name.trim().slice(0, 2)}

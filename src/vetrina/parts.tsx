@@ -16,7 +16,7 @@ export const TONE: Record<StudioStatus, { dot: string; pill: string }> = {
 }
 export const WIDTH = 'mx-auto w-full max-w-6xl px-4 sm:px-6'
 /** Top bar and home: nearly the whole screen, with a small margin. */
-export const WIDE = 'mx-auto w-full max-w-[100rem] px-4 sm:px-6'
+export const WIDE = 'mx-auto w-full max-w-[118rem] px-4 sm:px-6'
 export const PILL = 'inline-flex min-h-11 max-w-full items-center gap-2 rounded-full px-4 text-sm font-semibold transition-colors'
 export const SOFT = 'bg-lavender-light text-deep-purple hover:bg-lavender'
 export const STRONG = 'bg-deep-purple text-on-accent hover:bg-deep-purple-dark'

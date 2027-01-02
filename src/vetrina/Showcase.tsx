@@ -43,19 +43,22 @@ export function Showcase({ data, Img, lang, onLang, theme, onTheme, route, go }:
   const wasHome = useRef(home)
   const where = `${service?.id ?? ''}|${composing}`
   const last = useRef(where)
+  const fromLogo = useRef(false)
   // Changing tab keeps the place; leaving a service goes back to the list, not up to the banner.
   useEffect(() => {
     if (last.current === where) return
     last.current = where
-    if (home && !wasHome.current) tabs.current?.scrollIntoView()
+    if (home && !wasHome.current && !fromLogo.current) tabs.current?.scrollIntoView()
     else window.scrollTo(0, 0)
     wasHome.current = home
+    fromLogo.current = false
   }, [where, home])
   const top = useRef<HTMLDivElement>(null)
   const atTop = useVisible(top, home)
   const over = home && atTop
   const chip = over ? 'bg-surface/90 shadow-sm' : ''
   const toHome = () => {
+    fromLogo.current = !home
     go({ page: 'portfolio' })
     window.scrollTo(0, 0)
   }
@@ -151,7 +154,7 @@ function Works({ works, Img, text: { t, day } }: { works: ShowcaseWork[]; Img: S
           ))}
         </div>
       )}
-      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4">
+      <ul className="grid grid-cols-2 gap-3 sm:grid-cols-3 sm:gap-4 xl:grid-cols-4 2xl:grid-cols-5">
         {shown.map((w) => (
           <li key={w.id} className="min-w-0">
             <button type="button" onClick={() => setOpenId(w.id)} className="card group flex size-full flex-col gap-2 p-2 text-left transition-colors hover:border-soft-purple sm:p-2.5">
